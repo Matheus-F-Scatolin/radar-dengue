@@ -1,0 +1,494 @@
+"""Candidate Aedes breeding sites around one point, from imagery and OpenStreetMap.
+
+Run: .venv/bin/python scanner/scan.py LAT LON [--radius 500] [--out DIR]
+     [--zoom auto|18|19] [--no-s2] [--no-osm] [--no-context]
+
+Three sources, each optional except the first:
+  1. Esri World Imagery tiles (zoom 18 ~0.56 m/px, or 19 ~0.28 m/px where the source is that sharp):
+     colour detection of pools / open tanks and blue tarps. Capture date read from Esri's metadata.
+  2. Sentinel-2 L2A, latest scene in the last 120 days with a clear sky over the circle (Microsoft
+     Planetary Computer): open water from NDWI/MNDWI, rivers split from ponds by shape.
+  3. OpenStreetMap via Overpass: the "pontos estrategicos" the health service visits every 15 days
+     (tyre shops, scrap yards, recycling centres, cemeteries, building sites, landfills).
+
+Plus the area context (context.py): surface heat (Landsat) and houses on low ground by a stream (DEM).
+
+Writes to --out (default scanner/out/<lat>_<lon>_<radius>m/):
+  sites.json (everything, plus run metadata and "contexto"), sites.csv, sites.kml, map.jpg, gallery.jpg,
+  context.png
+Tiles are cached in scanner/cache/ and reused across runs.
+"""
+import argparse
+import concurrent.futures as cf
+import csv
+import datetime as dt
+import json
+import math
+import sys
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+CACHE = HERE / "cache"
+UA = {"User-Agent": "radar-dengue-prototype/0.1"}
+ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer"
+STAC = "https://planetarycomputer.microsoft.com/api/stac/v1"
+OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
+# Pool colour check: mean blue minus red on the blob core, after a gray-world white balance of the whole
+# mosaic (images from different sensors and seasons have different casts). Set on 94 hand-labelled hits
+# in two images; see findings.md.
+POOL_B_R = 80
+
+# What each kind means for the person who receives the list. priority: 1 high, 2 medium, 3 low.
+KINDS = {
+    "pool":        dict(prio=1, rotulo="Piscina", checar="Está tratada? Piscina sem cloro ou abandonada vira criadouro grande."),
+    "tank":        dict(prio=1, rotulo="Caixa d'água aberta ou piscina pequena", checar="Tem tampa? Caixa d'água destampada é criadouro clássico."),
+    "tyres":       dict(prio=1, rotulo="Borracharia", checar="Pneus guardados ao ar livre acumulam água."),
+    "scrap_yard":  dict(prio=1, rotulo="Ferro-velho / sucata", checar="Sucata ao ar livre acumula água em muitos recipientes."),
+    "recycling":   dict(prio=1, rotulo="Depósito de reciclagem", checar="Recipientes guardados ao ar livre."),
+    "cemetery":    dict(prio=1, rotulo="Cemitério", checar="Vasos de flores com água nos túmulos."),
+    "landfill":    dict(prio=1, rotulo="Lixão / aterro", checar="Lixo exposto acumula água."),
+    "construction": dict(prio=2, rotulo="Obra", checar="Lajes, tonéis e materiais expostos acumulam água; pior se a obra está parada."),
+    "brownfield":  dict(prio=2, rotulo="Terreno abandonado", checar="Entulho e lixo descartado."),
+    "car_repair":  dict(prio=2, rotulo="Oficina mecânica", checar="Pneus e peças ao ar livre."),
+    "tarp":        dict(prio=2, rotulo="Lona azul / cobertura plástica", checar="Dobras da lona prendem água da chuva. Pode ser telhado azul (confirmar)."),
+    "pond":        dict(prio=3, rotulo="Lagoa / represa", checar="Água grande e aberta raramente cria Aedes; olhar só margens paradas e entulho em volta."),
+}
+
+
+# ---------- geometry ----------
+
+def global_px(lat, lon, z):
+    n = 2 ** z * 256
+    x = (lon + 180) / 360 * n
+    y = (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
+    return x, y
+
+
+def global_ll(x, y, z):
+    n = 2 ** z * 256
+    lon = x / n * 360 - 180
+    lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / n))))
+    return lat, lon
+
+
+def dist_m(lat1, lon1, lat2, lon2):
+    p = math.pi / 180
+    a = math.sin((lat2 - lat1) * p / 2) ** 2 + math.cos(lat1 * p) * math.cos(lat2 * p) * math.sin((lon2 - lon1) * p / 2) ** 2
+    return 2 * 6371008.8 * math.asin(math.sqrt(a))
+
+
+def bbox(lat, lon, r):
+    dlat = r / 111320
+    dlon = r / (111320 * math.cos(math.radians(lat)))
+    return lat - dlat, lon - dlon, lat + dlat, lon + dlon
+
+
+# ---------- http ----------
+
+def get(url, data=None, timeout=60, headers=None):
+    h = dict(UA, **(headers or {}))
+    req = urllib.request.Request(url, data=data, headers=h)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except Exception:
+            if attempt == 2:
+                raise
+
+
+def get_json(url, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    return json.loads(get(url, data, headers={"Content-Type": "application/json"} if body else None))
+
+
+# ---------- 1. imagery ----------
+
+def esri_metadata(lat, lon):
+    """Capture date and resolution of the Esri imagery at this point (layer 10 covers zoom 12-18/19)."""
+    q = urllib.parse.urlencode(dict(geometry=f"{lon},{lat}", geometryType="esriGeometryPoint", inSR=4326,
+                                    spatialRel="esriSpatialRelIntersects", returnGeometry="false", f="json",
+                                    outFields="SRC_DATE2,SRC_RES,NICE_DESC,MaxMapLevel"))
+    try:
+        feats = get_json(f"{ESRI}/10/query?{q}").get("features", [])
+    except Exception:
+        return {}
+    if not feats:
+        return {}
+    a = feats[0]["attributes"]
+    d = dt.datetime.fromtimestamp(a["SRC_DATE2"] / 1000, dt.timezone.utc).date().isoformat() if a.get("SRC_DATE2") else None
+    return dict(date=d, source_res_m=a.get("SRC_RES"), provider=a.get("NICE_DESC"), max_level=a.get("MaxMapLevel"))
+
+
+def mosaic(lat, lon, r, z):
+    s, w, n, e = bbox(lat, lon, r + 40)  # margin for gallery crops at the edge
+    gx0, gy0 = global_px(n, w, z)
+    gx1, gy1 = global_px(s, e, z)
+    tx0, ty0, tx1, ty1 = int(gx0 // 256), int(gy0 // 256), int(gx1 // 256), int(gy1 // 256)
+    d = CACHE / f"esri{z}"
+    d.mkdir(parents=True, exist_ok=True)
+
+    def fetch(t):
+        x, y = t
+        p = d / f"{x}_{y}.jpg"
+        if not p.exists():
+            p.write_bytes(get(f"{ESRI}/tile/{z}/{y}/{x}"))
+        return t
+
+    tiles = [(x, y) for x in range(tx0, tx1 + 1) for y in range(ty0, ty1 + 1)]
+    with cf.ThreadPoolExecutor(12) as ex:
+        list(ex.map(fetch, tiles))
+    im = np.zeros(((ty1 - ty0 + 1) * 256, (tx1 - tx0 + 1) * 256, 3), np.uint8)
+    for x, y in tiles:
+        t = cv2.imread(str(d / f"{x}_{y}.jpg"))
+        if t is not None:
+            im[(y - ty0) * 256:(y - ty0 + 1) * 256, (x - tx0) * 256:(x - tx0 + 1) * 256] = t
+    return im, tx0 * 256, ty0 * 256, len(tiles)
+
+
+def gray_world(im):
+    """Per-channel gain (BGR) that makes the image's mean colour neutral."""
+    valid = im.reshape(-1, 3)[::7].astype(float)
+    valid = valid[valid.sum(1) > 0].mean(0)
+    return valid.mean() / valid
+
+
+def detect(im, ox, oy, z, mpp, gain=None):
+    """Colour blobs: pool cyan and tarp blue. Thresholds from the Brumadinho run, areas in m2."""
+    hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)
+    h, s, v = cv2.split(hsv)
+    b, g, r = [c.astype(np.int16) for c in cv2.split(im)]
+    pool = ((h >= 84) & (h <= 104) & (s >= 35) & (v >= 105) & (b - r >= 25) & (g - r >= 15)).astype(np.uint8)
+    blue = ((h > 104) & (h <= 125) & (s >= 60) & (v >= 70) & (b - r >= 35)).astype(np.uint8)
+    px_area = mpp ** 2
+    if gain is None:
+        gain = gray_world(im)  # white balance; callers scanning many blocks pass one gain per image source
+    out = []
+    for mask, kind in ((pool, "pool"), (blue, "tarp")):
+        m = cv2.morphologyEx(mask * 255, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+        m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+        n, lab, st, cen = cv2.connectedComponentsWithStats(m)
+        for i in range(1, n):
+            x, y, w, hh, a = st[i]
+            am = a * px_area
+            if am < 2.5 or am > 2500 or max(w, hh) / max(1, min(w, hh)) > 6:
+                continue
+            cx, cy = cen[i]
+            lat, lon = global_ll(ox + cx, oy + cy, z)
+            o = dict(kind=kind, lat=round(lat, 6), lon=round(lon, 6), area_m2=round(am, 1),
+                     px=int(cx), py=int(cy), fill=round(a / (w * hh), 2))
+            if kind == "pool":
+                # Grey-blue roofs, glass and solar panels pass the per-pixel hue test; pool water is
+                # much bluer than red once the image cast is removed.
+                R = max(1, int(math.sqrt(am) / mpp / 3))
+                core = im[max(0, int(cy) - R):int(cy) + R + 1, max(0, int(cx) - R):int(cx) + R + 1].reshape(-1, 3) * gain
+                o["b_r"] = int((core[:, 0] - core[:, 2]).mean())
+                if am < 6:
+                    o["kind"] = "tank"
+            if kind == "tarp":
+                # Shadows inside tree canopy and solar panels come out dark blue; real tarps and
+                # painted roofs are brighter. In Brumadinho the four canopy false hits had mean V 73-95,
+                # the rest 110+.
+                o["v_mean"] = int(v[y:y + hh, x:x + w][lab[y:y + hh, x:x + w] == i].mean())
+            out.append(o)
+    return out
+
+
+def dedupe(items, min_m):
+    items = sorted(items, key=lambda o: -o["area_m2"])
+    keep = []
+    for o in items:
+        if all(dist_m(o["lat"], o["lon"], k["lat"], k["lon"]) > min_m for k in keep):
+            keep.append(o)
+    return keep
+
+
+# ---------- 2. Sentinel-2 open water ----------
+
+def sentinel_water(lat, lon, r, days=120):
+    import rasterio
+    from pyproj import Transformer
+    from rasterio.warp import transform_bounds
+    from rasterio.windows import from_bounds
+
+    s, w, n, e = bbox(lat, lon, r)
+    end = dt.date.today()
+    body = {"collections": ["sentinel-2-l2a"], "intersects": {"type": "Point", "coordinates": [lon, lat]},
+            "datetime": f"{end - dt.timedelta(days=days)}T00:00:00Z/{end}T23:59:59Z",
+            "query": {"eo:cloud_cover": {"lt": 40}}, "sortby": [{"field": "datetime", "direction": "desc"}], "limit": 15}
+    items = get_json(f"{STAC}/search", body).get("features", [])
+    tok = get_json("https://planetarycomputer.microsoft.com/api/sas/v1/token/sentinel-2-l2a")["token"]
+
+    def read(item, band, shape=None):
+        with rasterio.open(item["assets"][band]["href"] + "?" + tok) as ds:
+            bb = transform_bounds("EPSG:4326", ds.crs, w, s, e, n)
+            win = from_bounds(*bb, ds.transform)
+            a = ds.read(1, window=win, out_shape=shape, boundless=True, fill_value=0).astype(float)
+            return a, ds.window_transform(win), ds.crs
+
+    for it in items:
+        b3, tr, crs = read(it, "B03")
+        shape = b3.shape
+        scl = read(it, "SCL", shape)[0]
+        cloud = float(np.isin(scl, [3, 8, 9, 10]).mean())
+        nodata = float((scl == 0).mean())
+        if cloud > 0.05 or nodata > 0.05:
+            continue
+        b8 = read(it, "B08", shape)[0]
+        b11 = read(it, "B11", shape)[0]
+        ndwi = (b3 - b8) / (b3 + b8 + 1e-6)
+        mndwi = (b3 - b11) / (b3 + b11 + 1e-6)
+        water = (((ndwi > 0.05) & (mndwi > 0.1)) | (scl == 6)).astype(np.uint8)
+        # transform of the resampled grid (window transform is in the native grid of B03, 10 m)
+        T = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
+        n_, lab, st, cen = cv2.connectedComponentsWithStats(water, connectivity=8)
+        H, W = water.shape
+        res = []
+        for i in range(1, n_):
+            x, y, ww, hh, a = st[i]
+            if a < 3:  # < 300 m2: too small to trust at 10 m
+                continue
+            fill = a / (ww * hh)
+            elong = max(ww, hh) / max(1, min(ww, hh))
+            edge = x == 0 or y == 0 or x + ww >= W or y + hh >= H
+            # Rivers: long and thin, or thin and leaving the frame. Ponds: compact.
+            river = (a >= 15 and fill < 0.25) or elong >= 4 or (edge and fill < 0.35 and a >= 8)
+            X, Y = tr * (cen[i][0] + 0.5, cen[i][1] + 0.5)
+            plon, plat = T.transform(X, Y)
+            res.append(dict(kind="river" if river else "pond", lat=round(plat, 6), lon=round(plon, 6),
+                            area_m2=int(a * 100), fill=round(fill, 2), elong=round(elong, 1), edge=bool(edge)))
+        meta = dict(scene=it["id"], date=it["properties"]["datetime"][:10], cloud_in_circle=round(cloud, 3),
+                    scenes_checked=items.index(it) + 1)
+        return res, meta
+    return [], dict(scene=None, scenes_checked=len(items), note="no clear scene in window")
+
+
+# ---------- 3. OpenStreetMap strategic points ----------
+
+def osm_points(lat, lon, r):
+    a = f"(around:{r},{lat},{lon})"
+    q = f"""[out:json][timeout:40];
+(
+ nwr{a}[shop~"^(tyres|car_repair)$"];
+ nwr{a}[craft=car_repair];
+ nwr{a}[industrial=scrap_yard];
+ nwr{a}[landuse~"^(landfill|construction|brownfield|cemetery)$"];
+ nwr{a}[amenity=grave_yard];
+ nwr{a}[amenity=recycling][recycling_type=centre];
+ nwr{a}[amenity~"^(waste_transfer_station|scrapyard)$"];
+);
+out center tags;"""
+    body = urllib.parse.urlencode({"data": q}).encode()
+    for i, url in enumerate(OVERPASS):  # the main instance often answers 502/504 under load
+        try:
+            js = json.loads(get(url, body, timeout=90))
+            break
+        except Exception:
+            if i == len(OVERPASS) - 1:
+                raise
+    out = []
+    for el in js.get("elements", []):
+        t = el.get("tags", {})
+        c = el.get("center") or {"lat": el.get("lat"), "lon": el.get("lon")}
+        if c.get("lat") is None:
+            continue
+        lu, shop, am = t.get("landuse"), t.get("shop"), t.get("amenity")
+        if shop == "tyres":
+            k = "tyres"
+        elif shop == "car_repair" or t.get("craft") == "car_repair":
+            k = "car_repair"
+        elif t.get("industrial") == "scrap_yard" or am == "scrapyard":
+            k = "scrap_yard"
+        elif lu == "cemetery" or am == "grave_yard":
+            k = "cemetery"
+        elif am in ("recycling", "waste_transfer_station"):
+            k = "recycling"
+        elif lu in ("landfill", "construction", "brownfield"):
+            k = lu
+        else:
+            continue
+        out.append(dict(kind=k, lat=round(c["lat"], 6), lon=round(c["lon"], 6), area_m2=None,
+                        name=t.get("name"), osm=f"https://www.openstreetmap.org/{el['type']}/{el['id']}"))
+    return out
+
+
+# ---------- drawing ----------
+
+COLOURS = {1: (40, 40, 230), 2: (0, 170, 255), 3: (230, 160, 40)}  # BGR: red, orange, blue
+
+
+def draw_map(im, ox, oy, z, lat, lon, r, mpp, sites, path):
+    cx, cy = global_px(lat, lon, z)
+    cx, cy = cx - ox, cy - oy
+    rp = r / mpp
+    x0, y0 = int(max(0, cx - rp - 20)), int(max(0, cy - rp - 20))
+    x1, y1 = int(min(im.shape[1], cx + rp + 20)), int(min(im.shape[0], cy + rp + 20))
+    crop = im[y0:y1, x0:x1].copy()
+    sc = min(1.0, 1800 / max(crop.shape[:2]))
+    crop = cv2.resize(crop, (int(crop.shape[1] * sc), int(crop.shape[0] * sc)), interpolation=cv2.INTER_AREA)
+    crop = cv2.addWeighted(crop, 0.75, np.zeros_like(crop), 0.25, 0)
+
+    def P(la, lo):
+        gx, gy = global_px(la, lo, z)
+        return int((gx - ox - x0) * sc), int((gy - oy - y0) * sc)
+
+    c = P(lat, lon)
+    cv2.circle(crop, c, int(rp * sc), (255, 255, 255), 2, cv2.LINE_AA)
+    cv2.drawMarker(crop, c, (255, 255, 255), cv2.MARKER_CROSS, 26, 3)
+    for o in sorted(sites, key=lambda o: -o["priority"]):
+        p = P(o["lat"], o["lon"])
+        col = COLOURS[o["priority"]]
+        cv2.circle(crop, p, 11, (0, 0, 0), 5, cv2.LINE_AA)
+        cv2.circle(crop, p, 11, col, 3, cv2.LINE_AA)
+        cv2.putText(crop, o["id"], (p[0] + 12, p[1] - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 4, cv2.LINE_AA)
+        cv2.putText(crop, o["id"], (p[0] + 12, p[1] - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
+    cv2.imwrite(str(path), crop, [cv2.IMWRITE_JPEG_QUALITY, 88])
+
+
+def draw_gallery(im, ox, oy, z, mpp, sites, path, limit=60):
+    tiles = []
+    for o in sites[:limit]:
+        span = 120 if o["kind"] == "pond" else 50  # metres shown
+        R = int(span / 2 / mpp)
+        gx, gy = global_px(o["lat"], o["lon"], z)
+        x, y = int(gx - ox), int(gy - oy)
+        cr = im[max(0, y - R):y + R, max(0, x - R):x + R]
+        cr = cv2.copyMakeBorder(cr, 0, max(0, 2 * R - cr.shape[0]), 0, max(0, 2 * R - cr.shape[1]), cv2.BORDER_CONSTANT)
+        cr = cv2.resize(cr, (220, 220), interpolation=cv2.INTER_CUBIC)
+        col = COLOURS[o["priority"]]
+        if o["kind"] != "pond":
+            cv2.circle(cr, (110, 110), 30, col, 2, cv2.LINE_AA)
+        cv2.rectangle(cr, (0, 0), (220, 24), (0, 0, 0), -1)
+        cv2.putText(cr, f"{o['id']}  {o['kind']}  {o['dist_m']} m", (6, 17), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (255, 255, 255), 1, cv2.LINE_AA)
+        tiles.append(cv2.copyMakeBorder(cr, 3, 3, 3, 3, cv2.BORDER_CONSTANT, value=(255, 255, 255)))
+    if not tiles:
+        return
+    ncol = 6
+    while len(tiles) % ncol:
+        tiles.append(np.full_like(tiles[0], 255))
+    g = np.vstack([np.hstack(tiles[i:i + ncol]) for i in range(0, len(tiles), ncol)])
+    cv2.imwrite(str(path), g, [cv2.IMWRITE_JPEG_QUALITY, 88])
+
+
+def write_kml(sites, path, title):
+    col = {1: "ff3333ff", 2: "ff00aaff", 3: "ffffaa33"}
+    k = ['<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>',
+         f"<name>{title}</name>"]
+    for p, c in col.items():
+        k.append(f'<Style id="p{p}"><IconStyle><color>{c}</color><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>')
+    for o in sites:
+        desc = f"{o['rotulo']} | {o['dist_m']} m | {o['checar']}".replace("&", "e").replace("<", "")
+        k.append(f"<Placemark><name>{o['id']}</name><description>{desc}</description><styleUrl>#p{o['priority']}</styleUrl>"
+                 f"<Point><coordinates>{o['lon']},{o['lat']},0</coordinates></Point></Placemark>")
+    k.append("</Document></kml>")
+    Path(path).write_text("".join(k), encoding="utf-8")
+
+
+# ---------- main ----------
+
+def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True, use_context=True, log=print):
+    meta = dict(center=dict(lat=lat, lon=lon), radius_m=radius, run_at=dt.datetime.now().isoformat(timespec="seconds"))
+    esri = esri_metadata(lat, lon)
+    z = int(zoom) if zoom != "auto" else (19 if (esri.get("max_level") or 18) >= 19 else 18)
+    mpp = 156543.03392 * math.cos(math.radians(lat)) / 2 ** z
+    meta["imagery"] = dict(esri, zoom=z, m_per_px=round(mpp, 3))
+    log(f"imagery: zoom {z} ({mpp:.2f} m/px), captured {esri.get('date')} by {esri.get('provider')}")
+
+    im, ox, oy, nt = mosaic(lat, lon, radius, z)
+    log(f"mosaic {im.shape[1]}x{im.shape[0]} from {nt} tiles")
+    blobs = detect(im, ox, oy, z, mpp)
+    pools_all = dedupe([o for o in blobs if o["kind"] in ("pool", "tank")], 8)
+    pools = [o for o in pools_all if o["b_r"] >= POOL_B_R]
+    meta["pools_dropped_not_cyan"] = len(pools_all) - len(pools)
+    tarps_all = dedupe([o for o in blobs if o["kind"] == "tarp" and o["area_m2"] <= 150], 8)
+    tarps = [o for o in tarps_all if o["v_mean"] >= 100]
+    meta["tarps_dropped_dark"] = len(tarps_all) - len(tarps)
+    sites = pools + tarps
+
+    if use_s2:
+        try:
+            water, s2meta = sentinel_water(lat, lon, radius)
+            meta["sentinel2"] = dict(s2meta, rivers=sum(1 for w in water if w["kind"] == "river"))
+            ponds = [w for w in water if w["kind"] == "pond"]
+            # a big pool can also show up as a few water pixels: keep the imagery detection
+            ponds = [p for p in ponds if all(dist_m(p["lat"], p["lon"], q["lat"], q["lon"]) > 25 for q in pools)]
+            sites += ponds
+            log(f"sentinel-2 {s2meta.get('date')}: {len(ponds)} ponds, {meta['sentinel2']['rivers']} river pieces dropped")
+        except Exception as ex:
+            meta["sentinel2"] = dict(error=repr(ex)[:300])
+            log(f"sentinel-2 failed: {ex!r}")
+    if use_osm:
+        try:
+            pts = osm_points(lat, lon, radius)
+            meta["osm"] = dict(count=len(pts))
+            sites += pts
+            log(f"osm: {len(pts)} strategic points")
+        except Exception as ex:
+            meta["osm"] = dict(error=repr(ex)[:300])
+            log(f"osm failed: {ex!r}")
+
+    for o in sites:
+        o["dist_m"] = int(round(dist_m(lat, lon, o["lat"], o["lon"])))
+    sites = [o for o in sites if o["dist_m"] <= radius]
+    for o in sites:
+        o.update(priority=KINDS[o["kind"]]["prio"], rotulo=KINDS[o["kind"]]["rotulo"], checar=KINDS[o["kind"]]["checar"],
+                 source="osm" if "osm" in o else ("sentinel-2" if o["kind"] == "pond" else "esri-imagery"),
+                 google_maps=f"https://www.google.com/maps?q={o['lat']},{o['lon']}&t=k")
+        for k in ("px", "py"):
+            o.pop(k, None)
+    sites.sort(key=lambda o: (o["priority"], o["dist_m"]))
+    for i, o in enumerate(sites, 1):
+        o["id"] = f"{i:02d}"
+    counts = {}
+    for o in sites:
+        counts[o["kind"]] = counts.get(o["kind"], 0) + 1
+    meta["counts"] = counts
+
+    out = Path(out) if out else HERE / "out" / f"{lat:.5f}_{lon:.5f}_{radius}m"
+    out.mkdir(parents=True, exist_ok=True)
+    if use_context:
+        try:
+            sys.path.insert(0, str(HERE))
+            from context import context
+            meta["contexto"], _ = context(lat, lon, radius, out, log=log)
+            for line in meta["contexto"]["texto"]:
+                log(line)
+        except Exception as ex:
+            meta["contexto"] = dict(error=repr(ex)[:300])
+            log(f"context failed: {ex!r}")
+    (out / "sites.json").write_text(json.dumps(dict(meta=meta, sites=sites), ensure_ascii=False, indent=1), encoding="utf-8")
+    cols = ["id", "priority", "kind", "rotulo", "dist_m", "lat", "lon", "area_m2", "name", "checar", "source", "google_maps", "osm"]
+    with open(out / "sites.csv", "w", newline="", encoding="utf-8") as f:
+        wr = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
+        wr.writeheader()
+        wr.writerows(sites)
+    write_kml(sites, out / "sites.kml", f"Focos candidatos {lat:.5f}, {lon:.5f} ({radius} m)")
+    draw_map(im, ox, oy, z, lat, lon, radius, mpp, sites, out / "map.jpg")
+    draw_gallery(im, ox, oy, z, mpp, sites, out / "gallery.jpg")
+    log(f"{len(sites)} sites within {radius} m: {counts} -> {out}")
+    return dict(meta=meta, sites=sites, out=str(out))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("lat", type=float)
+    ap.add_argument("lon", type=float)
+    ap.add_argument("--radius", type=int, default=500, help="metres, 100 to 1000 (default 500)")
+    ap.add_argument("--zoom", default="auto", choices=["auto", "18", "19"])
+    ap.add_argument("--out")
+    ap.add_argument("--no-s2", action="store_true")
+    ap.add_argument("--no-osm", action="store_true")
+    ap.add_argument("--no-context", action="store_true", help="skip the heat and low-ground layers")
+    a = ap.parse_args()
+    if not 100 <= a.radius <= 1000:
+        sys.exit("radius must be between 100 and 1000 m")
+    scan(a.lat, a.lon, a.radius, a.zoom, a.out, not a.no_s2, not a.no_osm, not a.no_context)
+
+
+if __name__ == "__main__":
+    main()

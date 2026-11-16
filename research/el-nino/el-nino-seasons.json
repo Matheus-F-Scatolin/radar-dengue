@@ -1,0 +1,170 @@
+{
+ "place": "Belo Horizonte (IBGE 3106200)",
+ "sources": {
+  "cases": "InfoDengue alertcity, reported dengue cases, January to June of each season",
+  "weather": "Open-Meteo archive, ERA5 reanalysis, one cell at -19.92, -43.94; October to March of each season",
+  "enso": "NOAA Oceanic Niño Index (ONI v5), Nov-Jan of each season: +0.5 °C or more = El Niño, -0.5 °C or less = La Niña. https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt (checked 11 Nov 2026)"
+ },
+ "summary": {
+  "seasons": 17,
+  "el_nino_seasons": 6,
+  "la_nina_seasons": 7,
+  "top4": [
+   "2023-24",
+   "2015-16",
+   "2018-19",
+   "2012-13"
+  ],
+  "top4_after_el_nino": 3,
+  "median_cases_el_nino": 105805,
+  "median_cases_la_nina": 6552,
+  "max_cases_la_nina": 55998,
+  "mean_temp_anom_el_nino_c": 0.52,
+  "mean_temp_anom_la_nina_c": -0.55,
+  "spearman_temp_vs_cases": 0.71,
+  "spearman_rain_vs_cases": -0.24,
+  "wettest": {
+   "season": "2025-26",
+   "rain_mm": 1588.0,
+   "cases": 19234
+  }
+ },
+ "rows": [
+  {
+   "season": "2009-10",
+   "oct_mar_rain_mm": 944.0,
+   "oct_mar_temp_anom_c": 0.232,
+   "jan_jun_cases": 67236,
+   "oni_ndj": 1.5,
+   "phase": "el_nino"
+  },
+  {
+   "season": "2010-11",
+   "oct_mar_rain_mm": 1118.0,
+   "oct_mar_temp_anom_c": -0.247,
+   "jan_jun_cases": 6552,
+   "oni_ndj": -1.48,
+   "phase": "la_nina"
+  },
+  {
+   "season": "2011-12",
+   "oct_mar_rain_mm": 1256.0,
+   "oct_mar_temp_anom_c": -1.22,
+   "jan_jun_cases": 4001,
+   "oni_ndj": -0.92,
+   "phase": "la_nina"
+  },
+  {
+   "season": "2012-13",
+   "oct_mar_rain_mm": 812.0,
+   "oct_mar_temp_anom_c": 0.201,
+   "jan_jun_cases": 134809,
+   "oni_ndj": -0.03,
+   "phase": "neutral"
+  },
+  {
+   "season": "2013-14",
+   "oct_mar_rain_mm": 753.0,
+   "oct_mar_temp_anom_c": -0.22,
+   "jan_jun_cases": 10634,
+   "oni_ndj": -0.11,
+   "phase": "neutral"
+  },
+  {
+   "season": "2014-15",
+   "oct_mar_rain_mm": 714.0,
+   "oct_mar_temp_anom_c": 0.465,
+   "jan_jun_cases": 27891,
+   "oni_ndj": 0.8,
+   "phase": "el_nino"
+  },
+  {
+   "season": "2015-16",
+   "oct_mar_rain_mm": 924.0,
+   "oct_mar_temp_anom_c": 1.455,
+   "jan_jun_cases": 188560,
+   "oni_ndj": 2.59,
+   "phase": "el_nino"
+  },
+  {
+   "season": "2016-17",
+   "oct_mar_rain_mm": 764.0,
+   "oct_mar_temp_anom_c": 0.19,
+   "jan_jun_cases": 8465,
+   "oni_ndj": -0.37,
+   "phase": "neutral"
+  },
+  {
+   "season": "2017-18",
+   "oct_mar_rain_mm": 867.0,
+   "oct_mar_temp_anom_c": -0.236,
+   "jan_jun_cases": 4896,
+   "oni_ndj": -0.76,
+   "phase": "la_nina"
+  },
+  {
+   "season": "2018-19",
+   "oct_mar_rain_mm": 798.0,
+   "oct_mar_temp_anom_c": 0.111,
+   "jan_jun_cases": 144374,
+   "oni_ndj": 1.05,
+   "phase": "el_nino"
+  },
+  {
+   "season": "2019-20",
+   "oct_mar_rain_mm": 1300.0,
+   "oct_mar_temp_anom_c": -0.05,
+   "jan_jun_cases": 16102,
+   "oni_ndj": 0.75,
+   "phase": "el_nino"
+  },
+  {
+   "season": "2020-21",
+   "oct_mar_rain_mm": 930.0,
+   "oct_mar_temp_anom_c": -0.308,
+   "jan_jun_cases": 5220,
+   "oni_ndj": -1.06,
+   "phase": "la_nina"
+  },
+  {
+   "season": "2021-22",
+   "oct_mar_rain_mm": 1527.0,
+   "oct_mar_temp_anom_c": -0.821,
+   "jan_jun_cases": 7690,
+   "oni_ndj": -0.83,
+   "phase": "la_nina"
+  },
+  {
+   "season": "2022-23",
+   "oct_mar_rain_mm": 1162.0,
+   "oct_mar_temp_anom_c": -0.712,
+   "jan_jun_cases": 55998,
+   "oni_ndj": -0.7,
+   "phase": "la_nina"
+  },
+  {
+   "season": "2023-24",
+   "oct_mar_rain_mm": 922.0,
+   "oct_mar_temp_anom_c": 0.912,
+   "jan_jun_cases": 332304,
+   "oni_ndj": 1.99,
+   "phase": "el_nino"
+  },
+  {
+   "season": "2024-25",
+   "oct_mar_rain_mm": 884.0,
+   "oct_mar_temp_anom_c": 0.567,
+   "jan_jun_cases": 23296,
+   "oni_ndj": -0.43,
+   "phase": "neutral"
+  },
+  {
+   "season": "2025-26",
+   "oct_mar_rain_mm": 1588.0,
+   "oct_mar_temp_anom_c": -0.317,
+   "jan_jun_cases": 19234,
+   "oni_ndj": -0.6,
+   "phase": "la_nina"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+/* Act 2, "Why": seasons as bars, El Niño in the focus colour. Every class starts with en-. */
+.en { margin: 0; min-width: 0; max-width: 860px; }
+.en-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+.en-title { font-size: 15px; font-weight: 500; letter-spacing: -0.01em; }
+.en-key { display: flex; gap: 18px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.en-key li { display: flex; align-items: center; gap: 7px; }
+.en-key i { width: 10px; height: 10px; border-radius: 2px; background: var(--g300); }
+.en-key i.is-nino { background: var(--focus); }
+
+.en-chart { display: grid; grid-template-columns: 34px minmax(0, 1fr); margin-top: 26px; }
+.en-y { position: relative; font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+.en-y span { position: absolute; right: 8px; translate: 0 50%; line-height: 1; }
+.en-plot { position: relative; height: clamp(220px, 26vw, 320px); display: grid; grid-template-columns: repeat(17, minmax(0, 1fr)); align-items: end; border-bottom: 1px solid var(--ink); }
+.en-grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--line); pointer-events: none; }
+.en-col { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 0 14%; border-radius: 4px; }
+.en-col:focus-visible { outline-offset: 0; }
+.en-bar { position: relative; width: 100%; height: var(--h); min-height: 2px; border-radius: 4px 4px 0 0; background: var(--g300); transition: background .15s, opacity .15s; }
+.en-col.is-nino .en-bar { background: var(--focus); }
+.en-plot:has(.is-on) .en-col:not(.is-on) .en-bar { opacity: .45; }
+.en-val { position: absolute; left: 50%; bottom: calc(100% + 6px); translate: -50% 0; font-family: var(--mono); font-size: 11.5px; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); white-space: nowrap; }
+.en-col.is-nino .en-val { color: var(--focus-ink); }
+.en-note { position: absolute; right: 0; bottom: calc(100% + 6px); font-family: var(--mono); font-size: 10.5px; line-height: 1.2; color: var(--water-ink); text-align: right; white-space: nowrap; }
+.en-x { grid-column: 2; display: grid; grid-template-columns: repeat(17, minmax(0, 1fr)); margin-top: 7px; font-family: var(--mono); font-size: 10.5px; color: var(--faint); text-align: center; }
+@media (max-width: 520px) { .en-x .en-odd { visibility: hidden; } .en-val { font-size: 10.5px; } .en-note { display: none; } }
+.en-cap { margin-top: 18px; font-size: 13.5px; line-height: 1.45; color: var(--muted); max-width: 46em; }
+.en-src { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .en-bar { transition: none; } }

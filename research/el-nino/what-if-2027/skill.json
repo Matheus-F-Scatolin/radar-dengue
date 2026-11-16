@@ -1,0 +1,66 @@
+{
+ "equal_3d": {
+  "spearman_pred_vs_actual": [
+   0.106,
+   0.696
+  ],
+  "mae_log": 1.263,
+  "mae_log_naive_median": 1.249,
+  "times_off_median": 2.47,
+  "band_coverage": "11/16",
+  "big_seasons_flagged": {
+   "2012-13": 16556,
+   "2015-16": 81350,
+   "2018-19": 16556,
+   "2023-24": 25593
+  }
+ },
+ "temp_only": {
+  "spearman_pred_vs_actual": [
+   0.388,
+   0.137
+  ],
+  "mae_log": 1.149,
+  "mae_log_naive_median": 1.249,
+  "times_off_median": 3.04,
+  "band_coverage": "9/16",
+  "big_seasons_flagged": {
+   "2012-13": 21996,
+   "2015-16": 81350,
+   "2018-19": 13368,
+   "2023-24": 81350
+  }
+ },
+ "temp_prior": {
+  "spearman_pred_vs_actual": [
+   0.399,
+   0.126
+  ],
+  "mae_log": 1.151,
+  "mae_log_naive_median": 1.249,
+  "times_off_median": 2.39,
+  "band_coverage": "10/16",
+  "big_seasons_flagged": {
+   "2012-13": 16556,
+   "2015-16": 81350,
+   "2018-19": 16556,
+   "2023-24": 25593
+  }
+ },
+ "temp_rain": {
+  "spearman_pred_vs_actual": [
+   0.28,
+   0.293
+  ],
+  "mae_log": 1.261,
+  "mae_log_naive_median": 1.249,
+  "times_off_median": 2.9,
+  "band_coverage": "10/16",
+  "big_seasons_flagged": {
+   "2012-13": 25593,
+   "2015-16": 81350,
+   "2018-19": 9549,
+   "2023-24": 81350
+  }
+ }
+}

@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.DS_Store
+*.log
+node_modules/
+dist/
+.vercel/
+
+# Scanner: tile cache and run outputs stay local (Esri terms forbid redistributing tiles)
+scanner/cache/
+scanner/out/
+
+# Research: raw downloads (InfoDengue, Open-Meteo) stay local
+research/*/*/raw/

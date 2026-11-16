@@ -1,0 +1,345 @@
+{
+ "n_weeks": 835,
+ "seasons": "2010-2026",
+ "n_seasons": 16,
+ "specs": {
+  "intercept_only": {
+   "loso_r2": -0.063
+  },
+  "temp_lags_8_12_16": {
+   "loso_r2": 0.099,
+   "in_sample_r2": 0.166,
+   "coef": {
+    "t8": [
+     0.118,
+     0.062,
+     0.173
+    ],
+    "t12": [
+     0.156,
+     0.082,
+     0.23
+    ],
+    "t16": [
+     0.18,
+     0.079,
+     0.282
+    ]
+   }
+  },
+  "prior_season_cases": {
+   "loso_r2": -0.098,
+   "in_sample_r2": 0.012,
+   "coef": {
+    "prior": [
+     0.081,
+     -0.12,
+     0.282
+    ]
+   }
+  },
+  "temp_lags_plus_prior": {
+   "loso_r2": 0.07,
+   "in_sample_r2": 0.167,
+   "coef": {
+    "t8": [
+     0.119,
+     0.063,
+     0.175
+    ],
+    "t12": [
+     0.158,
+     0.085,
+     0.23
+    ],
+    "t16": [
+     0.182,
+     0.087,
+     0.278
+    ],
+    "prior": [
+     -0.012,
+     -0.175,
+     0.151
+    ]
+   }
+  },
+  "temp_4wk_means_plus_prior": {
+   "loso_r2": 0.204,
+   "in_sample_r2": 0.29,
+   "coef": {
+    "t8m": [
+     0.212,
+     0.114,
+     0.31
+    ],
+    "t12m": [
+     0.265,
+     0.158,
+     0.372
+    ],
+    "t16m": [
+     0.337,
+     0.173,
+     0.502
+    ],
+    "prior": [
+     -0.087,
+     -0.234,
+     0.061
+    ]
+   }
+  },
+  "rain_lags_plus_prior": {
+   "loso_r2": -0.102,
+   "in_sample_r2": 0.02,
+   "coef": {
+    "r8": [
+     -0.001,
+     -0.004,
+     0.001
+    ],
+    "r12": [
+     -0.002,
+     -0.005,
+     0.001
+    ],
+    "r16": [
+     -0.002,
+     -0.006,
+     0.002
+    ],
+    "prior": [
+     0.079,
+     -0.12,
+     0.277
+    ]
+   }
+  },
+  "temp_and_rain_lags_plus_prior": {
+   "loso_r2": 0.064,
+   "in_sample_r2": 0.169,
+   "coef": {
+    "t8": [
+     0.128,
+     0.07,
+     0.187
+    ],
+    "t12": [
+     0.163,
+     0.093,
+     0.233
+    ],
+    "t16": [
+     0.191,
+     0.098,
+     0.285
+    ],
+    "r8": [
+     0.001,
+     -0.001,
+     0.004
+    ],
+    "r12": [
+     0.001,
+     -0.002,
+     0.004
+    ],
+    "r16": [
+     0.001,
+     -0.002,
+     0.005
+    ],
+    "prior": [
+     -0.015,
+     -0.18,
+     0.15
+    ]
+   }
+  }
+ },
+ "loso_r2_15_seasons_2010_11_to_2024_25": {
+  "intercept_only": -0.067,
+  "temp_lags_8_12_16": 0.103,
+  "prior_season_cases": -0.104,
+  "temp_lags_plus_prior": 0.074,
+  "temp_4wk_means_plus_prior": 0.207,
+  "rain_lags_plus_prior": -0.107,
+  "temp_and_rain_lags_plus_prior": 0.067,
+  "note": "same specs, brief's original date range"
+ },
+ "plus_1C": {
+  "log_effect": 0.459,
+  "cluster_ci": [
+   0.256,
+   0.663
+  ],
+  "bootstrap_ci": [
+   0.194,
+   0.614
+  ],
+  "pct_change_weekly_cases": 58.0,
+  "pct_ci_cluster": [
+   29.0,
+   94.0
+  ],
+  "pct_ci_bootstrap": [
+   21.0,
+   85.0
+  ],
+  "meaning": "a temperature anomaly of +1 C held at lags 8, 12 and 16 weeks, vs the week-of-year norm, holding prior-season cases fixed"
+ },
+ "residual_sd_log": 0.96,
+ "season_level_spearman": {
+  "n": 16,
+  "spearman_rain_vs_cases": [
+   -0.25,
+   0.35
+  ],
+  "spearman_temp_vs_cases": [
+   0.685,
+   0.003
+  ],
+  "spearman_prior_vs_cases": [
+   -0.044,
+   0.871
+  ]
+ },
+ "season_mean_anomaly_vs_fit": {
+  "2011": [
+   -0.63,
+   -0.28
+  ],
+  "2012": [
+   -1.08,
+   -0.42
+  ],
+  "2013": [
+   0.11,
+   -0.09
+  ],
+  "2014": [
+   -0.49,
+   -0.17
+  ],
+  "2015": [
+   -0.26,
+   0.07
+  ],
+  "2016": [
+   1.01,
+   0.44
+  ],
+  "2017": [
+   -0.44,
+   0.16
+  ],
+  "2018": [
+   -0.81,
+   -0.19
+  ],
+  "2019": [
+   0.49,
+   -0.02
+  ],
+  "2020": [
+   -0.04,
+   0.07
+  ],
+  "2021": [
+   -0.56,
+   -0.19
+  ],
+  "2022": [
+   -0.72,
+   -0.17
+  ],
+  "2023": [
+   0.5,
+   -0.22
+  ],
+  "2024": [
+   1.64,
+   0.23
+  ],
+  "2025": [
+   0.48,
+   0.37
+  ],
+  "2026": [
+   0.34,
+   -0.04
+  ]
+ },
+ "season_level": {
+  "n": 17,
+  "seasons": "2009-10 to 2025-26",
+  "temp": {
+   "loso_r2": 0.346,
+   "in_sample_r2": 0.466,
+   "coef": {
+    "oct_mar_temp_anom_c": [
+     1.499,
+     0.616,
+     2.383
+    ]
+   },
+   "times_per_1C": [
+    4.5,
+    2.0,
+    10.4
+   ],
+   "note": "multiplier on Jan-Jun cases per +1 C Oct-Mar anomaly, bootstrap 95% CI over seasons"
+  },
+  "rain": {
+   "loso_r2": -0.111,
+   "in_sample_r2": 0.08,
+   "coef": {
+    "oct_mar_rain_ratio": [
+     -1.522,
+     -4.367,
+     1.323
+    ]
+   }
+  },
+  "temp_plus_rain": {
+   "loso_r2": 0.317,
+   "in_sample_r2": 0.476,
+   "coef": {
+    "oct_mar_temp_anom_c": [
+     1.64,
+     0.559,
+     2.722
+    ],
+    "oct_mar_rain_ratio": [
+     0.642,
+     -2.011,
+     3.295
+    ]
+   }
+  },
+  "temp_without_2016_2024": {
+   "n": 15,
+   "coef": 1.172,
+   "ci": [
+    -0.106,
+    2.449
+   ],
+   "spearman": [
+    0.575,
+    0.025
+   ],
+   "loso_r2": 0.025
+  },
+  "spearman_all17": {
+   "temp": [
+    0.706,
+    0.002
+   ],
+   "rain": [
+    -0.24,
+    0.353
+   ]
+  }
+ }
+}
