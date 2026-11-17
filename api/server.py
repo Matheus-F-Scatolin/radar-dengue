@@ -54,8 +54,7 @@ KINDS = {
              "Keep it chlorinated, or cover it if it is not in use."),
     "tank": ("Open water tank", "Does it have a lid? An uncovered water tank is a classic breeding site.",
              "Close it with a tight lid or a fine screen."),
-    "water_tank": ("Water tank", "Does it have a lid? The image cannot show whether a tank is open or closed; "
-                                 "an uncovered one is a classic breeding site.",
+    "water_tank": ("Water tank", "Does it have a lid? An uncovered water tank is a classic breeding site.",
                    "Close it with a tight lid or a fine screen."),
     "tarp": ("Tarp or plastic cover", "Folds in a tarp hold rainwater for days.",
              "Stretch it tight or tilt it so the water runs off."),
@@ -335,7 +334,7 @@ def build_scan(job, out=None):
         if s["id"].startswith("s"):
             who, how = STRATEGIC_SRC.get(s.get("source"), ("a register", "Listed in a register"))
             full = next((c for c in credits if c.startswith(who)), who)
-            return how + ", not seen from above.", full
+            return how + ".", full
         if s["kind"] == "pond":
             return "Open water on the Sentinel-2 pass.", f"Sentinel-2 L2A (ESA Copernicus), {fmt_date((meta.get('sentinel2') or {}).get('date')) or ''}".rstrip(", ")
         how = "Spotted by a detector on the aerial image." if s.get("source") == "detector" else "Spotted by colour on the aerial image."

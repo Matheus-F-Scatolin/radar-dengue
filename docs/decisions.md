@@ -58,3 +58,13 @@ Chosen (17 Nov 2026): one demo, in `demo/`. It keeps A's opening (dark radar scr
   public); credit "Imagery © Google Earth" and the UFMG dataset wherever its pixels or models trained on it
   are shown.
 - **No "open tank" claim**: no tank lid could be judged in 600 tiles at ~0.28 m/px.
+
+## Scanner v2 and demo copy (17 Nov 2026)
+
+- **Pools and water tanks come from the trained RF-DETR detectors** (`scanner/detector/`); the colour rule is the
+  fallback. Tarps are off by default (mostly noise). Strategic points come from `scanner/places.py` (PBH business
+  register in BH, Overture Places elsewhere, OSM for land use).
+- **No caveat notes in the demo UI** (owner, 17 Nov 2026): the notes "most breeding sites are invisible from
+  above" and "the image cannot show whether a tank is open" were removed. Still not claimed: that no visible
+  sites means no risk, or that a tank is open (the label is "Water tank"). Credits and the imagery date stay,
+  since the licences (PBH CC-BY, Overture, Google Earth/UFMG) require attribution.

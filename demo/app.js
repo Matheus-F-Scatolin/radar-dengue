@@ -999,7 +999,7 @@
     placeTexts();
     $('#h-result').textContent = !n ? 'Nothing spotted from above' : agent ? n + (n === 1 ? ' stop' : ' stops') + ' for your round' : n + (n === 1 ? ' place to check' : ' places to check');
     $('#resultLede').textContent = !n
-      ? 'Most places that breed mosquitoes are too small to see from the air. Check yards, drains and anything that holds water.'
+      ? 'Check yards, drains and anything that holds water.'
       : agent
         ? 'In walking order: ' + km(routeLen) + (routeSrc === 'street' ? ' along streets' : ' in a straight line') + ', about ' + hm(roundMin) + ' with visits.'
         : 'Nearest first. One card at a time: yours, someone else’s, or not a site at all.';
@@ -1049,12 +1049,9 @@
       var bs = {};
       listed.forEach(function (s) { bs[s.source] = (bs[s.source] || 0) + 1; });
       out += '<div class="fg"><h3 class="sec">Listed nearby<span class="sec-n">' + listed.length + '</span></h3>' +
-        '<p class="fg-src">Registers, not sightings: ' + Object.keys(bs).map(function (k) { return bs[k] + ' from ' + (SRC_NAME[k] || k); }).join(', ') + '</p>' +
+        '<p class="fg-src">Sources: ' + Object.keys(bs).map(function (k) { return bs[k] + ' from ' + (SRC_NAME[k] || k); }).join(', ') + '</p>' +
         '<ul class="kinds">' + kindItems(listed) + '</ul></div>';
     }
-    var tanks = sites.some(function (s) { return s.group === 'tank'; });
-    out += '<p class="fg-note">Most breeding sites, like plant pots, bottles and blocked gutters, are too small or under a roof to be seen from above.' +
-      (tanks ? ' The image cannot show whether a water tank is open or closed.' : '') + '</p>';
     if (D.credits && D.credits.length) out += '<p class="credits">Credits: ' + D.credits.map(esc).join(' · ') + '</p>';
     return out;
   }
