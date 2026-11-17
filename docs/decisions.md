@@ -88,3 +88,10 @@ and cached Esri tiles). What changed in `scan.osm_points()` and `places.py`:
   (20 of 33 had material outdoors); Rio's cleaning-company garages cannot be told apart by tags and stay.
 - **Irregular dumps are not covered.** OSM has 11 of São Paulo's 1,499 recurring dump points. The best open
   source is GeoSampa `ponto_revitalizado` (2021, attribution required, licence not stated); not added.
+
+## Eval labels kept after the human audit (17 Nov 2026)
+
+The owner audited 67 of 305 sampled candidates on `scanner/eval_review/`: 96% agreement with the silver labels
+(55 of 57 scored, 95% CI 88–99%), pools 29/30, tarps 1/2. The owner kept the silver labels unchanged and stopped
+the audit. Tiles (0 audited) and water tanks (2 audited) rest on the silver labels alone; say so when quoting
+them. UFMG rows are left out of the audit: they carry UFMG's own human labels and no coordinates.

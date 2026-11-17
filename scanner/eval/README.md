@@ -6,7 +6,11 @@ Format and label set: `SPEC.md`. Rebuild the table: `.venv/bin/python scanner/ev
 
 **Labels are silver.** Claude Opus 5.5 labelled every crop by looking at contact sheets. A blind check of 18
 crops (BH and SP) agreed on 16; the two disagreements were ambiguous (shadow vs tarp, translucent roof vs
-pool enclosure). A human audit of a sample is needed before these numbers are quoted outside the team.
+pool enclosure). Human audit (owner, 17 Nov 2026; `scanner/eval_review/`): 67 of the 305 sampled candidates,
+no tiles. The human picked the model's class on 55 of 57 scored rows (96%, 95% CI 88–99%; 97% weighted for the
+oversampling); 9 were marked unsure. Pools 29/30, tarps 1/2, every not-a-target class confirmed; both
+disagreements are DF crops the human saw as roofs (one called tarp, one pool). The owner accepted the silver
+labels as they are. Tile counts and water tanks (2 audited) remain unaudited.
 
 ## Cities
 
@@ -60,7 +64,7 @@ are the next steps; neither can fix 5.
 
 ## Limits
 
-- Silver labels, one labeller, no human audit yet.
+- Silver labels, one labeller; a human audit of 67 candidates agreed on 96% (none of the tiles audited).
 - Small n per neighbourhood (9–60 candidates); 19 neighbourhoods; Recife and DF imagery is from 2015 and
   Recife's is 0.5 m native, so its numbers mix detector failure with coarse, hazy pixels.
 - BH covers only Venda Nova and Pampulha: the zoom-18 cache is a checkerboard, so no favela or central area.

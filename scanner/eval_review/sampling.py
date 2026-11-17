@@ -47,8 +47,14 @@ def parse_tile_label(s):
     return out
 
 
+# Folders with gold labels made by people (scanner/eval/bh_ufmg: UFMG's annotations, labeler = ufmg-human, no
+# lat/lon). There is nothing to audit, and the page cannot cut crops for them.
+GOLD = {"bh_ufmg"}
+
+
 def cities():
-    return sorted(p.name for p in EVAL.iterdir() if p.is_dir() and not p.name.startswith(("_", ".")))
+    return sorted(p.name for p in EVAL.iterdir()
+                  if p.is_dir() and not p.name.startswith(("_", ".", "__")) and p.name not in GOLD)
 
 
 def read_rows():
