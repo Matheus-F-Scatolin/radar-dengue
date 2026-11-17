@@ -12,19 +12,67 @@ Default radius is **500 m** (allowed 100–1000). Two reasons: *Ae. aegypti* rar
 metres in its life, so 500 m already covers every site that can reach the person's house; and it is about
 250 tiles at zoom 19 (one minute cold, seconds when cached) against ~1,000 for 1 km.
 
-Outputs in `out/<lat>_<lon>_<radius>m/`: `sites.json` (sites plus run metadata: imagery date, Sentinel-2 scene,
-counts, what was filtered), `sites.csv`, `sites.kml`, `map.jpg` (circle and numbered markers, red = high,
-orange = medium, blue = low priority), `gallery.jpg` (50 m crop per site, first 60) and, when the crop
-classifier runs, `gallery_dropped.jpg` (the colour-detector hits it rejected, captioned with its label and
-probability, for checking what it threw away).
+Outputs in `out/<lat>_<lon>_<radius>m/`: `sites.json` (`sites`, `strategic` and `meta`: imagery date,
+Sentinel-2 scene, counts, what was filtered, credits), `sites.csv`, `sites.kml`, `map.jpg` (circle and
+numbered markers, red = high, orange = medium, blue = low priority), `gallery.jpg` (crop per site, first 60:
+50 m, 25 m for water tanks, 120 m for ponds) and, when the crop classifier runs, `gallery_dropped.jpg` (the
+colour-detector hits it rejected, captioned with its label and probability, for checking what it threw away).
+
+## Pipeline (v2, 17 Nov 2026)
+
+Each detection is a place to check, never a focus.
+
+1. **Imagery.** Esri World Imagery mosaic around the point, zoom 19 (0.28 m/px) where Esri has it, else 18.
+2. **Pools and water tanks: trained detectors** (`detector/`, README there). Two RF-DETR Small models,
+   `pools028` and `tanks028`, trained on UFMG's BH-Pools / BH-WaterTanks (Google Earth imagery resampled to
+   0.28 m/px), run on the mosaic in 512 px tiles, score ≥ 0.4 (as in `detector/eval_tiles.py`, not tuned).
+   Sites get `kind` `pool` or `water_tank`, `source: "detector"`, `score`, `detector` (`rfdetr:<run>`), and
+   box size `w_m`, `h_m`. `meta.detector` has the runs, threshold, hits in the mosaic, seconds, how many
+   colour pool hits it replaced and how many of those it matched within 3 m, and the credit **"Imagery ©
+   Google Earth (training data) · UFMG BH-Pools/BH-WaterTanks"**, which is also in `meta.credits`.
+3. **Tarps: off by default.** The detectors have no tarp class. With `--tarps` (`use_tarps=True`) the colour
+   detector + crop classifier (section below) supply tarps; the classifier's pool and tank calls are
+   discarded and a tarp within 3 m of any detector hit is dropped as the same object. Off because in the
+   test scans below it was mostly noise: 28 tarps listed across three points, about 6–7 plausible from the
+   galleries. Most clearly blue tarps and blue covers are found anyway, by the pool detector (as `pool`). With
+   tarps off and the detectors on, the classifier does not run (saves about 6 s and its 600 MB model).
+4. **Ponds:** Sentinel-2 open water, minus anything within 25 m of a pool site.
+5. **Strategic points.** OpenStreetMap (Overpass) as before, plus business registers from `places.py`
+   (PBH Atividade Econômica in BH, Overture Maps Places elsewhere; `places/README.md`), deduplicated at 40 m
+   with OSM first. They go under their own key, `strategic`, ids `s01`…, each with `source` (`osm`,
+   `pbh-atividade-economica`, `overture`), `ref` (register id), `detail` (CNAE code or category) and
+   `confidence`. No names: `places.py` never reads them, and OSM names are removed in `strategic`. The OSM
+   points also stay in `sites`, as before, so `strategic` is a superset of the OSM sites. `meta.places` has
+   counts by source; the register credits are in `meta.credits`.
+6. **Area context** (`context.py`): surface heat and houses on low ground by a stream.
+
+**Requirements.** `detector/requirements.txt` (rfdetr 1.12.1, torch) in the same `.venv`; weights in
+`detector/runs/pools028` and `tanks028` (gitignored, never committed).
+
+**Fallbacks.** At zoom 18 (`meta.detector.skipped`; the models were trained at 0.28 m/px), with
+`--no-detector`, or when torch, rfdetr or the weights are missing (`meta.detector.error`), pools and open
+tanks come from the colour detector + classifier as before (kind `tank`, not `water_tank`). `--no-places`
+skips the registers; a `places.py` failure is recorded in `meta.places.error`.
+
+**Output changes for `api/`.** Nothing removed or renamed; `scan()` takes two new keyword arguments at the end
+(`use_detector=True`, `use_places=True`) and returns a new `strategic` key. New: site kind `water_tank`
+(priority 2, "Caixa d'água"), site `source` value `detector`, site fields `score`, `detector`, `w_m`, `h_m`,
+`meta.detector`, `meta.places`, `meta.credits`. Changed meaning: with the detector on, `pool` sites come from
+it, `tank` (the colour detector's "open tank or small pool") and `tarp` no longer appear, and rooftop tanks
+are `water_tank`; `meta.classifier` says `skipped`. A site's `source` is now kept when it arrives set
+(detector), instead of always being computed. New keyword arguments, at the end: `use_detector=True`,
+`use_places=True`, `use_tarps=False`. Cost: about 5 s per process to load both models (the API keeps them),
+then 9–13 s per 500 m scan on Apple MPS; peak memory 1.5–2.3 GB per scan process.
 
 ## Sources
 
 | Source | Finds | Notes |
 |---|---|---|
-| Esri World Imagery tiles | pools, open tanks, blue tarps | Zoom 19 (0.28 m/px) where Esri has it, else 18. Capture date read from Esri's metadata layer per point: BH centre 25 Dec 2025, Brumadinho 2 Jun 2023. |
+| Esri World Imagery tiles + RF-DETR detectors (`detector/`) | pools, rooftop water tanks | Zoom 19 only. Trained on UFMG BH-Pools / BH-WaterTanks; credit "Imagery © Google Earth (training data) · UFMG BH-Pools/BH-WaterTanks". |
+| Esri World Imagery tiles, colour + classifier | blue tarps (`--tarps`); pools and open tanks when the detectors do not run | Zoom 19 (0.28 m/px) where Esri has it, else 18. Capture date read from Esri's metadata layer per point: BH centre 25 Dec 2025, Brumadinho 2 Jun 2023. |
 | Sentinel-2 L2A (Planetary Computer) | ponds and reservoirs ≥ 300 m² | Latest scene in 120 days with < 5 % cloud in the circle. Rivers dropped by shape (long, thin or leaving the frame). |
 | OpenStreetMap (Overpass) | tyre shops, car repair, scrap yards, recycling centres, cemeteries, building sites, landfills, brownfields | The "pontos estratégicos" the health service visits every 15 days. Falls back to a second Overpass instance. |
+| Business registers (`places.py`) | tyre shops, car repair, scrap yards, recycling and similar | PBH Atividade Econômica (BH, CC-BY) and Overture Maps Places (CDLA-Permissive-2.0); local extracts in `cache/places/`. Codes and points only, no names. Under `strategic`. |
 
 ## Changes from the Brumadinho code
 
@@ -48,6 +96,7 @@ probability, for checking what it threw away).
 
 ## Second stage: crop classifier (17 Nov 2026)
 
+Since v2 this runs only when the detectors do not (`--no-detector`, or their fallback) or with `--tarps`.
 At zoom 19 the colour rules above are replaced by a classifier. The colour detector runs without its two cuts
 (blue−red ≥ 80, tarp V ≥ 100), pool and tarp hits are deduplicated against each other (8 m), and each
 candidate's 24 m crop is embedded with frozen RemoteCLIP ViT-B/32 and classified by a logistic regression into
@@ -102,6 +151,42 @@ Read from the galleries (no labels, one look each):
 - A threshold on p_target does not fix it: at 0.7 Irajá still keeps 33 sites and Venda Nova starts losing
   pools; at 0.8, 24 and 19. Five thresholds were looked at, after seeing Irajá; none was adopted.
 
+### v2: trained detectors (17 Nov 2026)
+
+`--no-detector` (the classifier pipeline above) vs the detectors, same mosaic, 500 m, Esri zoom 19, `--no-context`,
+one run each. "v2 default" has tarps off; the tarp column there is what `--tarps` would add.
+
+| Point | Imagery | `--no-detector`: pool / tank / tarp | Detectors: pool / water_tank (+ tarps with `--tarps`) | Strategic points (OSM / PBH / Overture) | Time, detector run | Peak memory |
+|---|---|---|---|---|---|---|
+| Venda Nova, BH (−19.8165, −43.9555) | 25 Dec 2025 | 21 / 2 / 5 | 26 / 39 (+1) | 41 (0 / 34 / 7) | 64–74 s | 1.5–1.7 GB |
+| Irajá, Rio (−22.8368, −43.3242) | 16 Jun 2025, low sun | 19 / 0 / 30 | 16 / 23 (+26) | 22 (15 / 0 / 7) | 61 s | 2.3 GB |
+| Itaquera, SP (−23.5400, −46.4560) | 4 Jun 2025 | 11 / 1 / 2 | 16 / 12 (+1) | 11 (0 / 0 / 11) | 72 s | 2.3 GB |
+
+Time is the whole scan, mostly Sentinel-2 and Overpass; mosaic tiles were cached for Venda Nova and Irajá and
+fetched for Itaquera (272 tiles). The detectors take 9–13 s of it including the model load. Without the
+detector the same scans took 49–70 s.
+
+Read from the galleries (no labels, one look each; counts are mine and approximate):
+
+- **Pools.** Venda Nova: almost all 26 are pools; a few are blue covers or tarps (4 of the 5 old tarps sit
+  on a detector pool within 2 m). Of the 21 old classifier pools, 5 have no detector pool within 3 m; 2–3 of
+  those look like real small or covered pools the detector misses. Irajá: about 8 of 16 are pools, about 7
+  are bright blue rectangles (tarps, blue roofs or blue tanks). Itaquera: about 12 of 16 are pools; the rest
+  are a blue tarp and blue roofs, one of them a large factory roof.
+- **Water tanks, new.** The colour pipeline found almost none (2, 0, 1). The detector's are mostly small dark
+  or white round objects on roofs, which is what fibre caixas d'água look like here; errors seen: a car on
+  the street, a shadow, a dome, a roof edge, and a row of blue tanks missed at Irajá. Two boxes on the same
+  roof are listed twice.
+- **Tarps.** Venda Nova 1 (plausible), Itaquera 1, Irajá 26 of which about 4–5 are clearly blue: the rest
+  are shadowed grey roofs, the transfer failure described above. Hence tarps off.
+- **Strategic points.** OSM alone gave 0 at Venda Nova and Itaquera; the registers add 41 and 11. Irajá has
+  15 OSM points (14 car repair, 1 cemetery) plus 7 from Overture.
+- **Fallback** checked with the weights path broken: same 21 / 2 / 5 as `--no-detector`, reason in
+  `meta.detector.error`.
+
+UFMG rule (`eval/SPEC.md`): both detectors are trained only on UFMG, so there is no "without UFMG" detector;
+the `--no-detector` column is the comparison without it.
+
 OpenStreetMap returned 0 strategic points within 500 m at both BH points, and 3 within 1.5 km of Venda Nova
 (two cemeteries, one building site). Tyre shops and scrap yards are barely mapped in BH, so this layer needs
 another source: the prefeitura's own register of pontos estratégicos, or a places API for borracharias.
@@ -119,8 +204,17 @@ another source: the prefeitura's own register of pontos estratégicos, or a plac
   cities is the obvious next step. Adding UFMG's human-labelled BH pools and tanks (Google Earth imagery) cut
   Irajá's shadowed-roof hits but made the five-city held-out results worse, so it is not used
   (`classifier/README.md`).
+- **The detectors cannot tell an open water tank from a closed one.** A `water_tank` is a caixa d'água to
+  check for a lid, nothing more. Pools look the same treated or not.
+- **The detectors were trained on one dataset** (UFMG, Google Earth over BH, human labels) and evaluated on
+  silver labels (made by a Claude model, not audited) in five cities, so the eval numbers in
+  `detector/README.md` are agreement, not accuracy. They fail on soft imagery: Recife's 0.5 m orthophoto
+  gave 3 of 41 labelled tanks. Blue tarps, blue roofs and blue tanks are often called `pool`.
 - At zoom 18 (where Esri has no zoom 19) the old colour rule still runs; sports courts are its main pool
-  false positive.
+  false positive. The detectors and the classifier only run at zoom 19.
+- **Strategic points are registers, not observations.** A tyre shop in the PBH register or in Overture is a
+  licensed or listed activity at that address, not tyres in the open. Coverage outside BH is thin
+  (`places/README.md`).
 - Esri tiles are fine for a prototype. A product needs a licensed source.
 - Overpass is slow and flaky (25 s to over 4 min, occasional 502); a failure is recorded in `meta.osm.error`
   and the scan still completes.

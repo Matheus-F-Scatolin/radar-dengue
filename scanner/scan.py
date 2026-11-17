@@ -1,18 +1,24 @@
 """Candidate Aedes breeding sites around one point, from imagery and OpenStreetMap.
 
 Run: .venv/bin/python scanner/scan.py LAT LON [--radius 500] [--out DIR]
-     [--zoom auto|18|19] [--no-s2] [--no-osm] [--no-context] [--no-classifier]
+     [--zoom auto|18|19] [--no-s2] [--no-osm] [--no-context] [--no-classifier] [--no-detector] [--no-places]
 
-Three sources, each optional except the first:
+Sources, each optional except the first:
   1. Esri World Imagery tiles (zoom 18 ~0.56 m/px, or 19 ~0.28 m/px where the source is that sharp):
-     colour detection of pools / open tanks and blue tarps, then a crop classifier (classifier/, RemoteCLIP
-     + logistic regression) keeps pool / water tank / tarp and drops the rest. Falls back to the colour
-     rule at zoom 18, with --no-classifier, or if torch or the weights are missing. Capture date read from
-     Esri's metadata.
+     a. pools and water tanks from two trained RF-DETR detectors (detector/, trained on UFMG's
+        BH-Pools / BH-WaterTanks; zoom 19 only);
+     b. blue tarps, only with --tarps: colour detection, then a crop classifier (classifier/, RemoteCLIP +
+        logistic regression) that keeps tarps; a tarp hit on a detector hit is dropped. Off by default:
+        mostly noise in the test scans (README).
+     Without the detectors (zoom 18, --no-detector, or torch / rfdetr / weights missing) pools and open
+     tanks come from the colour detection + classifier as before; without the classifier, from the colour
+     rule alone. Capture date read from Esri's metadata.
   2. Sentinel-2 L2A, latest scene in the last 120 days with a clear sky over the circle (Microsoft
      Planetary Computer): open water from NDWI/MNDWI, rivers split from ponds by shape.
   3. OpenStreetMap via Overpass: the "pontos estrategicos" the health service visits every 15 days
      (tyre shops, scrap yards, recycling centres, cemeteries, building sites, landfills).
+  4. Business registers (places.py): PBH alvarás in Belo Horizonte, Overture Maps Places elsewhere. These
+     and the OSM points go under "strategic" in sites.json; the OSM points also stay in "sites".
 
 Plus the area context (context.py): surface heat (Landsat) and houses on low ground by a stream (DEM).
 
@@ -50,6 +56,7 @@ POOL_B_R = 80
 KINDS = {
     "pool":        dict(prio=1, rotulo="Piscina", checar="Está tratada? Piscina sem cloro ou abandonada vira criadouro grande."),
     "tank":        dict(prio=1, rotulo="Caixa d'água aberta ou piscina pequena", checar="Tem tampa? Caixa d'água destampada é criadouro clássico."),
+    "water_tank":  dict(prio=2, rotulo="Caixa d'água", checar="Está tampada? A imagem não mostra se tem tampa; caixa sem tampa ou com tampa quebrada vira criadouro."),
     "tyres":       dict(prio=1, rotulo="Borracharia", checar="Pneus guardados ao ar livre acumulam água."),
     "scrap_yard":  dict(prio=1, rotulo="Ferro-velho / sucata", checar="Sucata ao ar livre acumula água em muitos recipientes."),
     "recycling":   dict(prio=1, rotulo="Depósito de reciclagem", checar="Recipientes guardados ao ar livre."),
@@ -266,6 +273,65 @@ def classify_candidates(im, z, mpp, pools_all, tarps_all, log=print):
     return kept, info
 
 
+# Trained detectors (scanner/detector/, README there): RF-DETR Small, one model per class, trained on UFMG's
+# BH-Pools / BH-WaterTanks (Google Earth imagery resampled to 0.28 m/px). At zoom 19 they are the source of
+# pools and water tanks; the colour detector + classifier then only supplies tarps. Not used at zoom 18.
+DETECTOR_RUNS = [HERE / "detector" / "runs" / "pools028", HERE / "detector" / "runs" / "tanks028"]
+DETECTOR_THRESHOLD = 0.4  # as in detector/eval_tiles.py; not tuned
+DETECTOR_CREDIT = "Imagery © Google Earth (training data) · UFMG BH-Pools/BH-WaterTanks"
+DETECTOR_SAME_M = 3  # a colour hit this close to a detector hit is the same object
+_DETECTOR = None
+
+
+def detector_model():
+    """detector/infer.py's Detector with both runs, loaded once per process. Raises if torch, rfdetr or the
+    weights are missing."""
+    global _DETECTOR
+    if _DETECTOR is None:
+        import importlib.util
+        import logging
+        import os
+        os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+        for r in DETECTOR_RUNS:
+            for f in ("checkpoint_best_total.pth", "detector_meta.json"):
+                if not (r / f).exists():
+                    raise FileNotFoundError(f"detector weights missing: {r.name}/{f}")
+        logging.getLogger("rf-detr").setLevel(logging.ERROR)  # "not optimized for inference" on every load
+        spec = importlib.util.spec_from_file_location("radar_detector_infer", HERE / "detector" / "infer.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _DETECTOR = mod.Detector([str(r) for r in DETECTOR_RUNS], threshold=DETECTOR_THRESHOLD)
+    return _DETECTOR
+
+
+def run_detector(im, ox, oy, z, mpp, log=print):
+    """(hits, meta). hits is None when the detector cannot run; the caller then keeps the colour pipeline."""
+    import time
+    if z < 19:
+        return None, dict(used=False, skipped=f"zoom {z}: detectors trained at 0.28 m/px; colour pipeline used")
+    t0 = time.monotonic()
+    try:
+        det = detector_model()
+    except (Exception, SystemExit) as ex:  # infer.load_run exits on a missing file
+        return None, dict(used=False, error=repr(ex)[:300] + "; colour pipeline used")
+    t_load = time.monotonic() - t0
+    hits = det.detect(im, ox, oy, z, mpp)
+    for h in hits:
+        h["source"] = "detector"
+        h["detector"] = h.pop("src")
+    by = {}
+    for h in hits:
+        by[h["kind"]] = by.get(h["kind"], 0) + 1
+    info = dict(used=True, runs=[r.name for r in DETECTOR_RUNS], threshold=DETECTOR_THRESHOLD, hits_in_mosaic=by,
+                seconds=round(time.monotonic() - t0, 1), seconds_model_load=round(t_load, 1), credit=DETECTOR_CREDIT)
+    log(f"detector: {by} in the mosaic, {info['seconds']} s")
+    return hits, info
+
+
+def near_any(o, others, m):
+    return any(dist_m(o["lat"], o["lon"], k["lat"], k["lon"]) <= m for k in others)
+
+
 # ---------- 2. Sentinel-2 open water ----------
 
 def sentinel_water(lat, lon, r, days=120):
@@ -411,7 +477,7 @@ def draw_map(im, ox, oy, z, lat, lon, r, mpp, sites, path):
 def draw_gallery(im, ox, oy, z, mpp, sites, path, limit=60):
     tiles = []
     for o in sites[:limit]:
-        span = 120 if o["kind"] == "pond" else 50  # metres shown
+        span = {"pond": 120, "water_tank": 25}.get(o["kind"], 50)  # metres shown
         R = int(span / 2 / mpp)
         gx, gy = global_px(o["lat"], o["lon"], z)
         x, y = int(gx - ox), int(gy - oy)
@@ -450,7 +516,7 @@ def write_kml(sites, path, title):
 # ---------- main ----------
 
 def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True, use_context=True, log=print,
-         use_classifier=True):
+         use_classifier=True, use_detector=True, use_places=True, use_tarps=False):
     meta = dict(center=dict(lat=lat, lon=lon), radius_m=radius, run_at=dt.datetime.now().isoformat(timespec="seconds"))
     esri = esri_metadata(lat, lon)
     z = int(zoom) if zoom != "auto" else (19 if (esri.get("max_level") or 18) >= 19 else 18)
@@ -467,8 +533,18 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
     tarps_all = dedupe([o for o in blobs if o["kind"] == "tarp" and o["area_m2"] <= 150], 8)
     tarps = [o for o in tarps_all if o["v_mean"] >= 100]
     meta["tarps_dropped_dark"] = len(tarps_all) - len(tarps)
+    meta["credits"] = []
+    det_hits = None
+    if use_detector:
+        det_hits, meta["detector"] = run_detector(im, ox, oy, z, mpp, log)
+        if det_hits is None:
+            log(f"detector not used: {meta['detector'].get('error') or meta['detector'].get('skipped')}")
+    else:
+        meta["detector"] = dict(used=False, skipped="--no-detector; colour pipeline used")
     dropped = []
-    if use_classifier:
+    if det_hits is not None and not use_tarps:
+        meta["classifier"] = dict(used=False, skipped="detectors supply pools and tanks; tarps off (use_tarps)")
+    elif use_classifier:
         kept, meta["classifier"] = classify_candidates(im, z, mpp, pools_all, tarps_all, log)
         if kept is not None:
             pools = [o for o in kept if o["kind"] in ("pool", "tank")]
@@ -479,7 +555,24 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
             log(f"classifier not used: {meta['classifier'].get('error') or meta['classifier'].get('skipped')}")
     else:
         meta["classifier"] = dict(used=False, skipped="--no-classifier; colour rule used")
-    sites = pools + tarps
+
+    if det_hits is not None:
+        # Pools and water tanks from the detectors; the colour pipeline keeps only tarps. A colour hit on the
+        # same spot as a detector hit is the detector's object (no duplicates).
+        meta["credits"].append(DETECTOR_CREDIT)
+        colour_pools = pools
+        tarps = [o for o in tarps if not near_any(o, det_hits, DETECTOR_SAME_M)]
+        if not use_tarps:
+            # Colour + classifier tarps were mostly noise in the v2 test scans (6-7 plausible of 28; README).
+            meta["detector"]["tarps"] = f"off: {len(tarps)} colour tarp hits not listed (use_tarps / --tarps)"
+            tarps = []
+        pools = [h for h in det_hits if h["kind"] == "pool"]
+        meta["detector"]["colour_pool_hits_dropped"] = len(colour_pools)
+        meta["detector"]["colour_pool_hits_matched"] = sum(near_any(o, pools, DETECTOR_SAME_M) for o in colour_pools)
+        sites = pools + [h for h in det_hits if h["kind"] == "water_tank"] + tarps
+        dropped = [o for o in dropped if o["kind"] == "tarp"]  # the classifier's pool calls no longer matter
+    else:
+        sites = pools + tarps
 
     if use_s2:
         try:
@@ -493,22 +586,58 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
         except Exception as ex:
             meta["sentinel2"] = dict(error=repr(ex)[:300])
             log(f"sentinel-2 failed: {ex!r}")
+    osm_pts = []
     if use_osm:
         try:
-            pts = osm_points(lat, lon, radius)
-            meta["osm"] = dict(count=len(pts))
-            sites += pts
-            log(f"osm: {len(pts)} strategic points")
+            osm_pts = osm_points(lat, lon, radius)
+            meta["osm"] = dict(count=len(osm_pts))
+            sites += osm_pts
+            log(f"osm: {len(osm_pts)} strategic points")
         except Exception as ex:
             meta["osm"] = dict(error=repr(ex)[:300])
             log(f"osm failed: {ex!r}")
+    strategic = [dict(o, source="osm") for o in osm_pts]
+    if use_places:
+        # Business registers (places.py, README in places/): PBH alvarás in BH, Overture Maps elsewhere. Kept
+        # under their own key; OSM points stay in `sites` as before and are repeated here.
+        try:
+            sys.path.insert(0, str(HERE))
+            import places
+            pts = places.strategic_points(lat, lon, radius)
+            strategic = places.dedup(strategic, pts)
+            by = {}
+            for o in pts:
+                by[o["source"]] = by.get(o["source"], 0) + 1
+            meta["places"] = dict(count=len(pts), by_source=by)
+            ext = {f.name.split("-")[0]: f.name for f in sorted((CACHE / "places").glob("*.csv.gz"))}
+            if by.get("pbh-atividade-economica"):  # CC-BY requires the attribution (places/README.md)
+                d = ext.get("pbh", "")[4:12]
+                when = dt.date(int(d[:4]), int(d[4:6]), int(d[6:])).strftime(", %b %Y") if d.isdigit() else ""
+                meta["credits"].append(f"Prefeitura de Belo Horizonte, Atividade Econômica{when} (CC-BY)")
+            if by.get("overture"):
+                rel = ext.get("overture", "")[len("overture-"):-len("-br.csv.gz")]
+                meta["credits"].append(f"Overture Maps Foundation, Places {rel} (CDLA-Permissive-2.0)".replace("  ", " "))
+            log(f"places: {len(pts)} strategic points {by}")
+        except Exception as ex:
+            meta["places"] = dict(error=repr(ex)[:300])
+            log(f"places failed: {ex!r}")
+    for o in strategic:
+        o["dist_m"] = int(round(dist_m(lat, lon, o["lat"], o["lon"])))
+    strategic = [o for o in strategic if o["dist_m"] <= radius]
+    for o in strategic:
+        o.update(priority=KINDS[o["kind"]]["prio"], rotulo=KINDS[o["kind"]]["rotulo"], checar=KINDS[o["kind"]]["checar"],
+                 google_maps=f"https://www.google.com/maps?q={o['lat']},{o['lon']}&t=k")
+        o.pop("name", None)  # never a business name (places.py never reads them; OSM names can be people's)
+    strategic.sort(key=lambda o: (o["priority"], o["dist_m"]))
+    for i, o in enumerate(strategic, 1):
+        o["id"] = f"s{i:02d}"
 
     for o in sites:
         o["dist_m"] = int(round(dist_m(lat, lon, o["lat"], o["lon"])))
     sites = [o for o in sites if o["dist_m"] <= radius]
     for o in sites:
         o.update(priority=KINDS[o["kind"]]["prio"], rotulo=KINDS[o["kind"]]["rotulo"], checar=KINDS[o["kind"]]["checar"],
-                 source="osm" if "osm" in o else ("sentinel-2" if o["kind"] == "pond" else "esri-imagery"),
+                 source=o.get("source") or ("osm" if "osm" in o else ("sentinel-2" if o["kind"] == "pond" else "esri-imagery")),
                  google_maps=f"https://www.google.com/maps?q={o['lat']},{o['lon']}&t=k")
         for k in ("px", "py"):
             o.pop(k, None)
@@ -532,8 +661,10 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
         except Exception as ex:
             meta["contexto"] = dict(error=repr(ex)[:300])
             log(f"context failed: {ex!r}")
-    (out / "sites.json").write_text(json.dumps(dict(meta=meta, sites=sites), ensure_ascii=False, indent=1), encoding="utf-8")
-    cols = ["id", "priority", "kind", "rotulo", "dist_m", "lat", "lon", "area_m2", "name", "checar", "source", "google_maps", "osm"]
+    (out / "sites.json").write_text(json.dumps(dict(meta=meta, sites=sites, strategic=strategic), ensure_ascii=False,
+                                               indent=1), encoding="utf-8")
+    cols = ["id", "priority", "kind", "rotulo", "dist_m", "lat", "lon", "area_m2", "name", "checar", "source", "score",
+            "google_maps", "osm"]
     with open(out / "sites.csv", "w", newline="", encoding="utf-8") as f:
         wr = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         wr.writeheader()
@@ -552,7 +683,7 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
             o["id"] = f"x{i:02d}"
         draw_gallery(im, ox, oy, z, mpp, dd, out / "gallery_dropped.jpg")
     log(f"{len(sites)} sites within {radius} m: {counts} -> {out}")
-    return dict(meta=meta, sites=sites, out=str(out))
+    return dict(meta=meta, sites=sites, out=str(out), strategic=strategic)
 
 
 def main():
@@ -567,11 +698,17 @@ def main():
     ap.add_argument("--no-context", action="store_true", help="skip the heat and low-ground layers")
     ap.add_argument("--no-classifier", action="store_true",
                     help="keep the colour rule instead of the crop classifier (classifier/)")
+    ap.add_argument("--no-detector", action="store_true",
+                    help="pools and tanks from the colour pipeline instead of the trained detectors (detector/)")
+    ap.add_argument("--no-places", action="store_true", help="skip the business-register strategic points (places.py)")
+    ap.add_argument("--tarps", action="store_true",
+                    help="with the detectors on, also list colour + classifier tarps (mostly noise in tests)")
     a = ap.parse_args()
     if not 100 <= a.radius <= 1000:
         sys.exit("radius must be between 100 and 1000 m")
     scan(a.lat, a.lon, a.radius, a.zoom, a.out, not a.no_s2, not a.no_osm, not a.no_context,
-         use_classifier=not a.no_classifier)
+         use_classifier=not a.no_classifier, use_detector=not a.no_detector, use_places=not a.no_places,
+         use_tarps=a.tarps)
 
 
 if __name__ == "__main__":

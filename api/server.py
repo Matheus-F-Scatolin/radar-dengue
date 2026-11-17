@@ -9,6 +9,7 @@ Endpoints
   GET  /geocode?q=                  address search (Nominatim, Brazil only, one request per search)
   GET  /place?lat=&lon=             neighbourhood and city for a point (Nominatim reverse)
   GET  /scans/<key>/<file>          aerial.jpg, heat.png, low.png, crops/<id>.jpg of a finished scan
+  GET  /health
 
 Privacy: points are rounded to 3 decimals (~110 m) before anything else happens; that rounded point is
 what gets scanned, cached on disk and sent to other services. Request logs never include the query string.
@@ -42,32 +43,56 @@ UA = {"User-Agent": "radar-dengue-prototype/0.1 (hackathon demo; local)"}
 ROUND = 3            # decimals kept from a shared point (~110 m)
 AERIAL_PX = 2048
 CROP_M = 20          # half side of a site close-up, metres
+CROP_M_SMALL = 12    # water tanks are 1-2 m across: a tighter close-up (the scanner's gallery uses 25 m)
 OSRM = "https://routing.openstreetmap.de/routed-foot"   # FOSSGIS public OSRM, foot profile
 OSRM_TRIP_MAX = 100  # OSRM's default trip limit; above it the order stays straight-line
 NOMINATIM = "https://nominatim.openstreetmap.org"
 
-# English copy per kind: label, what to check (question first), what to do. Mirrors demo/prep.py.
+# English copy per kind: label, what to check (question first), what to do.
 KINDS = {
     "pool": ("Pool", "Is it treated? A pool without chlorine, or left empty with rain in it, breeds thousands of mosquitoes.",
              "Keep it chlorinated, or cover it if it is not in use."),
     "tank": ("Open water tank", "Does it have a lid? An uncovered water tank is a classic breeding site.",
              "Close it with a tight lid or a fine screen."),
-    "water_tank": ("Water tank", "Does it have a lid? An uncovered water tank is a classic breeding site.",
+    "water_tank": ("Water tank", "Does it have a lid? The image cannot show whether a tank is open or closed; "
+                                 "an uncovered one is a classic breeding site.",
                    "Close it with a tight lid or a fine screen."),
     "tarp": ("Tarp or plastic cover", "Folds in a tarp hold rainwater for days.",
              "Stretch it tight or tilt it so the water runs off."),
     "pond": ("Pond", "Open water rarely breeds Aedes; look at still edges and rubbish around it.",
              "Clear rubbish and containers along the edge."),
-    "tyres": ("Tyre shop", "Tyres stored outdoors collect water.", "Store tyres under a roof, drilled or dry."),
-    "scrap_yard": ("Scrap yard", "Scrap outdoors holds water in many small containers.", "Cover or drain the scrap."),
-    "recycling": ("Recycling depot", "Containers stored outdoors hold rainwater.", "Keep containers under cover or upside down."),
-    "cemetery": ("Cemetery", "Flower vases on graves hold water.", "Fill vases with sand."),
-    "landfill": ("Dump or landfill", "Exposed rubbish holds rainwater.", "Report it to the city."),
-    "construction": ("Building site", "Slabs, drums and materials left outside hold water.", "Drain slabs and cover drums."),
-    "brownfield": ("Vacant lot", "Rubble and dumped rubbish hold rainwater.", "Report it to the city."),
-    "car_repair": ("Car repair shop", "Tyres and parts kept outdoors hold water.", "Store tyres and parts under a roof."),
+    "tyres": ("Tyre shop", "Are tyres kept in the open? Tyres left outside collect rainwater.",
+              "Store tyres under a roof, drilled or dry."),
+    "scrap_yard": ("Scrap yard", "Is scrap left in the open? It holds water in many small containers.",
+                   "Cover or drain the scrap."),
+    "recycling": ("Recycling depot", "Are containers stored outdoors? They hold rainwater.",
+                  "Keep containers under cover or upside down."),
+    "cemetery": ("Cemetery", "Do the flower vases hold water? Vases on graves are a classic breeding site.",
+                 "Fill vases with sand."),
+    "landfill": ("Dump or landfill", "Is rubbish lying in the open? It holds rainwater.", "Report it to the city."),
+    "construction": ("Building site", "Is water standing on slabs or in drums? Materials left outside hold water.",
+                     "Drain slabs and cover drums."),
+    "brownfield": ("Vacant lot", "Is rubble or rubbish dumped here? It holds rainwater.", "Report it to the city."),
+    "car_repair": ("Car repair shop", "Are tyres or parts kept in the open? They hold rainwater.",
+                   "Store tyres and parts under a roof."),
 }
+IMAGE_KINDS = ("pool", "water_tank", "tank", "tarp")
+# Where a strategic point comes from, as said on its card: a listing, never a sighting.
+STRATEGIC_SRC = {
+    "osm": ("© OpenStreetMap contributors (ODbL)", "Mapped in OpenStreetMap"),
+    "pbh-atividade-economica": ("Prefeitura de Belo Horizonte", "Listed in the city's business register"),
+    "overture": ("Overture Maps", "Listed in Overture Maps Places"),
+}
+DATA_V = 2           # demo JSON version: scans cached by an older server are scanned again
 STAGES = ["image", "pool", "tarp", "pond", "osm", "heat", "low", "build"]
+
+
+def fmt_date(iso):
+    try:
+        y, m, d = (int(x) for x in str(iso)[:10].split("-"))
+        return f"{d} {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} {y}"
+    except Exception:
+        return None
 
 
 def log(msg):
@@ -246,21 +271,17 @@ class Job:
         m = str(msg)
         if m.startswith("mosaic"):
             self.set_stage("pool")
+        elif m.startswith(("detector", "classifier")):
+            self.set_stage("pond")
         elif m.startswith("sentinel-2"):
             self.set_stage("osm")
-        elif m.startswith("osm"):
+        elif m.startswith("places"):
             self.set_stage("heat")
         elif m.startswith("landsat"):
             self.set_stage("low")
 
     def progress(self):
-        st, dt = self.stage, time.monotonic() - self.stage_t
-        # detection logs nothing between the mosaic and Sentinel-2: move the strip along on time
-        if st == "pool" and dt > 2.5:
-            st = "tarp"
-        if st == "pool" and dt > 4.5 or st == "tarp" and dt > 4.5:
-            st = "pond"
-        return dict(status=self.status, stage=st, elapsed_s=round(time.monotonic() - self.t0))
+        return dict(status=self.status, stage=self.stage, elapsed_s=round(time.monotonic() - self.t0))
 
     def run(self):
         with SCAN_LOCK:
@@ -277,19 +298,25 @@ class Job:
                 traceback.print_exc(limit=3)
 
 
-def build_scan(job):
+def build_scan(job, out=None):
     lat, lon, r = job.lat, job.lon, job.r
-    out = CACHE / job.key
+    out = Path(out) if out else CACHE / job.key
     (out / "crops").mkdir(parents=True, exist_ok=True)
+    # scan.py v2 defaults: detectors on, business registers on, tarps off. The detector models stay loaded in
+    # this process between scans (scan.detector_model() keeps them).
     res = scanner.scan(lat, lon, r, out=out, use_context=False, log=job.on_log)
-    meta, raw_sites = res["meta"], res["sites"]
+    meta = res["meta"]
+    # Places to check: what the image shows (pools, water tanks, ponds; OSM points are skipped here) and the
+    # strategic points (OSM plus business registers), which scan() lists apart under `strategic`.
+    raw = [s for s in res["sites"] if s.get("source") != "osm"] + list(res.get("strategic") or [])
     try:
         meta["contexto"], arrays = context(lat, lon, r, out, log=job.on_log)
     except Exception as ex:
         meta["contexto"], arrays = dict(error=repr(ex)[:300]), None
     job.set_stage("build")
 
-    z, mpp = meta["imagery"]["zoom"], meta["imagery"]["m_per_px"]
+    img = meta["imagery"]
+    z, mpp = img["zoom"], img["m_per_px"]
     im, ox, oy, _ = scanner.mosaic(lat, lon, r, z)   # tiles are cached by the scan: no new requests
     gx_c, gy_c = scanner.global_px(lat, lon, z)
     half = int((r + 60) / mpp)
@@ -299,22 +326,49 @@ def build_scan(job):
                 [cv2.IMWRITE_JPEG_QUALITY, 80])
     side_m = 2 * half * mpp
 
-    sites, ch = [], int(CROP_M / mpp)
-    for s in raw_sites:
+    img_source = "Esri World Imagery" + (f" ({img['provider']})" if img.get("provider") else "")
+    img_date = fmt_date(img.get("date"))
+    credits = list(meta.get("credits") or [])
+    det = meta.get("detector") or {}
+
+    def src_line(s):
+        if s["id"].startswith("s"):
+            who, how = STRATEGIC_SRC.get(s.get("source"), ("a register", "Listed in a register"))
+            full = next((c for c in credits if c.startswith(who)), who)
+            return how + ", not seen from above.", full
+        if s["kind"] == "pond":
+            return "Open water on the Sentinel-2 pass.", f"Sentinel-2 L2A (ESA Copernicus), {fmt_date((meta.get('sentinel2') or {}).get('date')) or ''}".rstrip(", ")
+        how = "Spotted by a detector on the aerial image." if s.get("source") == "detector" else "Spotted by colour on the aerial image."
+        return how, f"{img_source}, {img_date or 'date unknown'}"
+
+    sites = []
+    for s in raw:
+        kind = s["kind"]
+        cm = CROP_M_SMALL if kind in ("water_tank", "tank") else CROP_M
         gx, gy = scanner.global_px(s["lat"], s["lon"], z)
         px, py = int(gx - ox), int(gy - oy)
+        ch = int(cm / mpp)
         crop = im[max(0, py - ch):py + ch, max(0, px - ch):px + ch]
         if crop.size:
             cv2.imwrite(str(out / "crops" / f"{s['id']}.jpg"), cv2.resize(crop, (360, 360), interpolation=cv2.INTER_CUBIC),
                         [cv2.IMWRITE_JPEG_QUALITY, 84])
         x, y = (gx - ox - x0) / (2 * half), (gy - oy - y0) / (2 * half)
         bearing = (math.degrees(math.atan2(x - 0.5, 0.5 - y)) + 360) % 360
-        label, check, fix = KINDS.get(s["kind"], (s["kind"].replace("_", " ").capitalize(),
-                                                  "Could water be standing here?", "Empty or cover anything that holds water."))
-        sites.append(dict(id=s["id"], kind=s["kind"], label=label, check=check, fix=fix, priority=s["priority"],
-                          dist_m=s["dist_m"], area_m2=s.get("area_m2"), name=s.get("name"), source=s.get("source"),
+        label, check, fix = KINDS.get(kind, (kind.replace("_", " ").capitalize(),
+                                             "Could water be standing here?", "Empty or cover anything that holds water."))
+        how, src = src_line(s)
+        group = "strategic" if s["id"].startswith("s") else ("tank" if kind in ("water_tank", "tank") else kind)
+        sites.append(dict(id=s["id"], kind=kind, group=group, label=label, check=check, fix=fix, how=how, src=src,
+                          priority=s["priority"], dist_m=s["dist_m"], area_m2=s.get("area_m2"), source=s.get("source"),
                           lat=s["lat"], lon=s["lon"], x=round(x, 4), y=round(y, 4), bearing=round(bearing, 1),
-                          crop=f"crops/{s['id']}.jpg"))
+                          crop=f"crops/{s['id']}.jpg", crop_m=2 * cm))
+
+    counts, groups, by_source = {}, {}, {}
+    for s in sites:
+        counts[s["kind"]] = counts.get(s["kind"], 0) + 1
+        groups[s["group"]] = groups.get(s["group"], 0) + 1
+        if s["group"] == "strategic":
+            by_source[s["source"]] = by_source.get(s["source"], 0) + 1
 
     ctx = meta.get("contexto", {})
     has_heat = arrays is not None and arrays.get("anom") is not None
@@ -330,37 +384,45 @@ def build_scan(job):
     except Exception as ex:
         route = dict(source="error", error=type(ex).__name__)
 
-    s2, img = meta.get("sentinel2", {}), meta["imagery"]
+    s2 = meta.get("sentinel2", {})
+    finder = ("Pools and water tanks: trained detectors" if det.get("used")
+              else "Pools and open tanks: colour rule" + (" and crop classifier" if (meta.get("classifier") or {}).get("used") else ""))
+    stages = [
+        dict(key="image", label="Fetching the aerial image", detail=f"{img_date or 'date unknown'} · {mpp:.1f} m per pixel"),
+        dict(key="pool", label="Looking for pools and water tanks",
+             detail="Trained detectors" if det.get("used") else "Colour rule (no detector at this zoom)"),
+    ]
+    if groups.get("tarp"):
+        stages.append(dict(key="tarp", label="Looking for tarps"))
+    stages += [
+        dict(key="pond", label="Checking ponds on the latest Sentinel-2 pass", detail=fmt_date(s2.get("date")) or ""),
+        dict(key="osm", label="Listing tyre shops, car repair and scrap yards", detail="OpenStreetMap and business registers"),
+        dict(key="heat", label="Measuring surface heat", detail=f"{(ctx.get('landsat') or {}).get('scenes', 0)} Landsat passes"),
+        dict(key="low", label="Mapping low ground by streams"),
+    ]
     data = dict(
-        key=job.key, place=place, center=dict(lat=lat, lon=lon), radius_m=r,
-        image=dict(src="aerial.jpg", side_m=round(side_m, 1), px=AERIAL_PX, date=img.get("date"),
-                   source="Esri World Imagery" + (f" ({img['provider']})" if img.get("provider") else ""),
-                   m_per_px=round(side_m / AERIAL_PX, 3)),
+        v=DATA_V, key=job.key, place=place, center=dict(lat=lat, lon=lon), radius_m=r,
+        image=dict(src="aerial.jpg", side_m=round(side_m, 1), px=AERIAL_PX, date=img.get("date"), date_label=img_date,
+                   source=img_source, zoom=z, m_per_px=round(side_m / AERIAL_PX, 3)),
         overlays=dict(heat="heat.png" if has_heat else None, low="low.png" if arrays is not None else None),
-        counts=meta["counts"],
+        counts=counts, groups=groups, strategic_by_source=by_source,
+        credits=credits, finder=finder,
+        detector=dict(used=bool(det.get("used")), note=det.get("skipped") or det.get("error")),
         context=dict(heat_anom_c=ctx.get("heat_anom_built_c"), heat_percentile=ctx.get("heat_percentile"),
                      low_ground_share=ctx.get("low_ground_built_share"), low_ground_level=ctx.get("low_ground_level"),
                      landsat_scenes=(ctx.get("landsat") or {}).get("scenes"), sentinel2_date=s2.get("date"),
                      error=ctx.get("error")),
-        sources=dict(sentinel2_error=s2.get("error"), osm_error=(meta.get("osm") or {}).get("error")),
+        sources=dict(sentinel2_error=s2.get("error"), osm_error=(meta.get("osm") or {}).get("error"),
+                     places_error=(meta.get("places") or {}).get("error")),
         flight=dict(half_within_m=350, ninety_within_m=500, mean_m=288),
-        stages=[
-            dict(key="image", label="Fetching the aerial image",
-                 detail=f"{img.get('date') or 'date unknown'} · {mpp:.1f} m per pixel"),
-            dict(key="pool", label="Looking for pools and open tanks"),
-            dict(key="tarp", label="Looking for tarps"),
-            dict(key="pond", label="Checking ponds on the latest Sentinel-2 pass", detail=s2.get("date") or ""),
-            dict(key="osm", label="Listing tyre shops, scrap yards and building sites"),
-            dict(key="heat", label="Measuring surface heat",
-                 detail=f"{(ctx.get('landsat') or {}).get('scenes', 0)} Landsat passes"),
-            dict(key="low", label="Mapping low ground by streams"),
-        ],
+        stages=stages,
         sites=sites,
         route=route,
     )
     tmp = out / "demo.json.tmp"
     tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     tmp.replace(out / "demo.json")
+    return data
 
 
 def draw_overlays(out, a, lat, lon, r, z, gx0, gy0, span_px):
@@ -395,7 +457,10 @@ def scan_status(lat, lon, r):
     key = scan_key(lat, lon, r)
     done = CACHE / key / "demo.json"
     if done.exists():
-        return 200, json.loads(done.read_text(encoding="utf-8"))
+        d = json.loads(done.read_text(encoding="utf-8"))
+        if d.get("v") == DATA_V:
+            return 200, d
+        done.unlink()   # built from scan.py v1 (tarps, no strategic points): scan again
     with JOBS_LOCK:
         job = JOBS.get(key)
         if job and job.status == "error":
@@ -512,6 +577,16 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
 
+def warm_models():
+    """Load the detector models once at start-up (about 5 s), so the first scan does not wait for them."""
+    try:
+        with SCAN_LOCK:
+            scanner.detector_model()
+        log("detector models loaded")
+    except Exception as ex:
+        log(f"detector models not loaded ({type(ex).__name__}); scans fall back to the colour rule")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port", type=int, default=8765)
@@ -519,6 +594,7 @@ def main():
     a = ap.parse_args()
     CACHE.mkdir(exist_ok=True)
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    threading.Thread(target=warm_models, daemon=True).start()
     log(f"Radar Dengue demo on http://localhost:{a.port}/")
     try:
         srv.serve_forever()

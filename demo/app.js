@@ -84,6 +84,16 @@
   var KIND_ORDER = ['pool', 'tank', 'water_tank', 'tarp', 'pond', 'tyres', 'scrap_yard', 'recycling', 'cemetery', 'landfill', 'construction', 'brownfield', 'car_repair'];
   var POINT_KINDS = ['tyres', 'scrap_yard', 'recycling', 'cemetery', 'landfill', 'construction', 'brownfield', 'car_repair'];
   function kindIcon(k) { return KIND_ICON[k] || 'spot'; }
+  // Map layers and result lists: what the image shows, and the places a register lists.
+  var GROUPS = [
+    { key: 'pool', label: 'Pools' }, { key: 'tank', label: 'Water tanks' }, { key: 'pond', label: 'Ponds' },
+    { key: 'tarp', label: 'Tarps' }, { key: 'strategic', label: 'Listed places' }
+  ];
+  function groupOf(s) {
+    if (s.group) return s.group;
+    if (POINT_KINDS.indexOf(s.kind) > -1) return 'strategic';
+    return s.kind === 'water_tank' || s.kind === 'tank' ? 'tank' : s.kind;
+  }
   function plural(k, n) { var p = KIND_PLURAL[k] || [k.replace(/_/g, ' '), k.replace(/_/g, ' ')]; return p[n === 1 ? 0 : 1]; }
 
   /* ---------- Geo frame: world [0,1] is a square of F.side metres around the scan centre (Web Mercator) ---------- */
@@ -186,6 +196,8 @@
       if (q > -1) { o.q = s.check.slice(0, q + 1); o.why = s.check.slice(q + 1).trim(); }
       else { o.q = QUESTION[s.kind] || 'Is water standing in it?'; o.why = s.check; }
       if (s.name) o.why = s.name + '. ' + o.why;
+      o.group = groupOf(s);
+      if (o.group === 'strategic' && s.how) o.why = s.how + ' ' + o.why;
       return o;
     });
     byId = {};
@@ -201,10 +213,44 @@
     buildPins();
     drawRoute();
     placeTexts();
+    renderGroupChips();
+    $('.attrib').textContent = attribText();
+  }
+  function imageLine() {
+    var im = D && D.image;
+    if (!im || !im.date) return '';
+    return 'Aerial image ' + (im.date_label || fmtDate(im.date)) + ' · ' + (im.source || 'Esri World Imagery');
+  }
+  function attribText() {
+    var im = D && D.image;
+    return 'Imagery: ' + (im && im.source ? im.source + (im.date ? ', ' + (im.date_label || fmtDate(im.date)) : '') : 'Esri World Imagery') +
+      ' · Map data © OpenStreetMap contributors';
+  }
+  function groupCounts() { var c = {}; sites.forEach(function (s) { c[s.group] = (c[s.group] || 0) + 1; }); return c; }
+  // One chip per group on the map: hides or shows that group's pins.
+  function renderGroupChips() {
+    var box = $('#groupChips'), gc = groupCounts();
+    box.innerHTML = GROUPS.filter(function (g) { return gc[g.key]; }).map(function (g) {
+      var on = !S || !S.hide[g.key];
+      return '<button class="chip chip-g g-' + g.key + '" data-group="' + g.key + '" aria-pressed="' + on + '"><i></i>' + g.label + ' <b>' + gc[g.key] + '</b></button>';
+    }).join('');
+    $$('[data-group]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var g = b.getAttribute('data-group'), on = b.getAttribute('aria-pressed') !== 'true';
+        S.hide[g] = !on;
+        b.setAttribute('aria-pressed', String(on));
+        app.classList.toggle('hide-' + g, !on);
+        buzz(6);
+        if (S.screen === 'deck') { renderDeck(); updateProgress(); paintPins(); }
+      });
+    });
+    if (S) GROUPS.forEach(function (g) { app.classList.toggle('hide-' + g.key, !!S.hide[g.key] && !!gc[g.key]); });
   }
   function setOverlay(sel, src) { var el = $(sel); if (src) el.src = BASE + src; else el.removeAttribute('src'); }
   // A new spot with no scan yet: frame around it, no image, no places.
   function clearData(c) {
+    closeSheet();
+    if (S) S.hide = {};   // a new spot starts with every layer shown
     D = { center: c, radius_m: 500, place: null, image: { side_m: 1120 }, overlays: {}, counts: {}, context: {}, sites: [], pending: true };
     BASE = '';
     setFrame({ lat: c.lat, lon: c.lon, side: 1120 }, 500);
@@ -216,6 +262,8 @@
     $('#aerial').removeAttribute('src'); setOverlay('#ovHeat', null); setOverlay('#ovLow', null);
     buildPins();
     drawRoute();
+    renderGroupChips();
+    $('.attrib').textContent = attribText();
   }
   function resetRound() {
     S.P = { resident: mkP(nearOrder), agent: mkP(routeOrder) };
@@ -259,6 +307,7 @@
     screen: 'entry',
     P: { resident: mkP(nearOrder), agent: mkP(routeOrder) },
     layers: { heat: false, low: false },
+    hide: {},
     scanned: false,
     mapOpen: false,
     listOpen: false,
@@ -269,7 +318,8 @@
     cam: { cx: 0.5, cy: 0.5, span: 1.05 }
   };
   function P() { return S.P[S.persona]; }
-  function pending(p) { p = p || P(); return p.order.filter(function (id) { return !p.dec[id]; }); }
+  function inRound(id) { return !(S.hide && byId[id] && S.hide[byId[id].group]); }
+  function pending(p) { p = p || P(); return p.order.filter(function (id) { return !p.dec[id] && inRound(id); }); }
   function currentId() { return pending()[0] || null; }
 
   /* ---------- Feedback ---------- */
@@ -305,7 +355,7 @@
     pinEls = {};
     sites.forEach(function (s) {
       var b = document.createElement('button');
-      b.className = 'pin p' + s.priority + ' k-' + s.kind;
+      b.className = 'pin p' + s.priority + ' k-' + s.kind + ' g-' + s.group;
       b.setAttribute('data-id', s.id);
       b.setAttribute('aria-label', s.label + ', ' + s.dist_m + ' m ' + dirName(s.bearing));
       b.tabIndex = -1;
@@ -447,7 +497,7 @@
     sites.forEach(function (s) {
       var el = pinEls[s.id], d = p.dec[s.id];
       if (!el) return;
-      el.className = 'pin p' + s.priority + ' k-' + s.kind + (S.scanned || el.classList.contains('is-found') ? ' is-found' : '') +
+      el.className = 'pin p' + s.priority + ' k-' + s.kind + ' g-' + s.group + (S.scanned || el.classList.contains('is-found') ? ' is-found' : '') +
         (d ? ' is-done d-' + d : '') + (s.id === cur && S.screen === 'deck' ? ' is-current' : '');
       $('.pin-n', el).textContent = S.persona === 'agent' && legs[s.id] ? legs[s.id].n : '';
       el.tabIndex = S.scanned && (S.screen === 'deck' || S.screen === 'result' || S.screen === 'end') ? 0 : -1;
@@ -718,22 +768,21 @@
   /* ---------- Scan ---------- */
   var STAGES = [
     { key: 'image', label: 'Fetching the aerial image' },
-    { key: 'pool', label: 'Looking for pools and open tanks' },
-    { key: 'tarp', label: 'Looking for tarps' },
+    { key: 'pool', label: 'Looking for pools and water tanks' },
     { key: 'pond', label: 'Checking ponds on the latest Sentinel-2 pass' },
-    { key: 'osm', label: 'Listing tyre shops, scrap yards and building sites' },
+    { key: 'osm', label: 'Listing tyre shops, car repair and scrap yards' },
     { key: 'heat', label: 'Measuring surface heat' },
     { key: 'low', label: 'Mapping low ground by streams' }
   ];
   var STAGE_MS = { image: 1400, pool: 2800, tarp: 2600, pond: 900, osm: 900, heat: 1200, low: 1200 };
-  var STAGE_EXP = { image: 60, pool: 4, tarp: 3, pond: 25, osm: 10, heat: 70, low: 50 };   // seconds, cold scan
-  var REVEAL_KINDS = { pool: ['pool', 'tank', 'water_tank'], tarp: ['tarp'], pond: ['pond'], osm: POINT_KINDS };
+  var STAGE_EXP = { image: 60, pool: 10, tarp: 3, pond: 25, osm: 30, heat: 70, low: 50 };   // seconds, cold scan
+  var REVEAL_GROUPS = { pool: ['pool', 'tank'], tarp: ['tarp'], pond: ['pond'], osm: ['strategic'] };
   var scan = null, scanReq = 0;
   function kindCounts() { var c = {}; sites.forEach(function (s) { c[s.kind] = (c[s.kind] || 0) + 1; }); return c; }
   function nOf(k, n) { return n + ' ' + plural(k, n); }
   var STAGE_RESULT = {
     image: function () { return D.image.date ? fmtDate(D.image.date) + ' image' : 'Done'; },
-    pool: function () { var c = kindCounts(); return nOf('pool', c.pool || 0) + ' · ' + nOf('tank', (c.tank || 0) + (c.water_tank || 0)); },
+    pool: function () { var c = kindCounts(); return nOf('pool', c.pool || 0) + ' · ' + nOf(c.tank ? 'tank' : 'water_tank', (c.tank || 0) + (c.water_tank || 0)); },
     tarp: function () { return nOf('tarp', kindCounts().tarp || 0); },
     pond: function () {
       var n = kindCounts().pond || 0;
@@ -741,9 +790,9 @@
       return D.sources && D.sources.sentinel2_error ? 'Not available' : 'None found';
     },
     osm: function () {
-      var c = kindCounts(), n = POINT_KINDS.reduce(function (a, k) { return a + (c[k] || 0); }, 0);
+      var n = groupCounts().strategic || 0;
       if (n) return n + (n === 1 ? ' place listed' : ' places listed');
-      return D.sources && D.sources.osm_error ? 'Not available' : 'None nearby';
+      return D.sources && D.sources.osm_error && D.sources.places_error ? 'Not available' : 'None nearby';
     },
     heat: function () { var h = D.context && D.context.heat_anom_c; return h == null ? 'No clear pass' : signedC(h); },
     low: function () { var l = D.context && D.context.low_ground_share; return l == null ? 'Not available' : Math.round(l * 100) + '% of homes'; }
@@ -795,8 +844,8 @@
     (D.stages || STAGES).forEach(function (st) { var ms = STAGE_MS[st.key] || 1000; tl.push({ key: st.key, a: t, b: t + ms, st: st }); t += ms; });
     var total = t, reveal = [];
     tl.forEach(function (seg) {
-      var kinds = REVEAL_KINDS[seg.key] || [];
-      sites.filter(function (s) { return kinds.indexOf(s.kind) > -1; }).forEach(function (s) {
+      var groups = REVEAL_GROUPS[seg.key] || [];
+      sites.filter(function (s) { return groups.indexOf(s.group) > -1; }).forEach(function (s) {
         reveal.push({ id: s.id, at: seg.a + 150 + (s.sweep / 360) * (seg.b - seg.a - 300) });
       });
     });
@@ -954,11 +1003,7 @@
       : agent
         ? 'In walking order: ' + km(routeLen) + (routeSrc === 'street' ? ' along streets' : ' in a straight line') + ', about ' + hm(roundMin) + ' with visits.'
         : 'Nearest first. One card at a time: yours, someone else’s, or not a site at all.';
-    var kinds = KIND_ORDER.filter(function (k) { return c[k]; })
-      .concat(Object.keys(c).filter(function (k) { return KIND_ORDER.indexOf(k) < 0; }));
-    $('#kinds').innerHTML = kinds.map(function (k) {
-      return '<li class="kind">' + icon(kindIcon(k)) + '<b>' + c[k] + '</b><span>' + plural(k, c[k]) + '</span></li>';
-    }).join('');
+    $('#foundGroups').innerHTML = n ? foundGroupsHTML() : '';
     $('#resultGo').hidden = !n;
     var ctx = D.context || {}, h = ctx.heat_anom_c, lowShare = ctx.low_ground_share;
     var heatBtn = $('.trait-heat'), lowBtn = $('.trait-low');
@@ -983,6 +1028,36 @@
           : 'About 1 in ' + Math.round(100 / low) + ' homes sits low by a stream, where rain water collects.';
     }
   }
+  function kindItems(list) {
+    var c = {};
+    list.forEach(function (s) { c[s.kind] = (c[s.kind] || 0) + 1; });
+    return KIND_ORDER.filter(function (k) { return c[k]; }).concat(Object.keys(c).filter(function (k) { return KIND_ORDER.indexOf(k) < 0; }))
+      .map(function (k) { return '<li class="kind">' + icon(kindIcon(k)) + '<b>' + c[k] + '</b><span>' + plural(k, c[k]) + '</span></li>'; }).join('');
+  }
+  var SRC_NAME = { 'pbh-atividade-economica': 'city business register (PBH)', overture: 'Overture Maps Places', osm: 'OpenStreetMap' };
+  function foundGroupsHTML() {
+    var seen = sites.filter(function (s) { return s.group !== 'strategic'; });
+    var listed = sites.filter(function (s) { return s.group === 'strategic'; });
+    var out = '';
+    if (seen.length) {
+      var ponds = seen.some(function (s) { return s.group === 'pond'; });
+      out += '<div class="fg"><h3 class="sec">Seen from above<span class="sec-n">' + seen.length + '</span></h3>' +
+        '<p class="fg-src">' + esc(imageLine() || 'Aerial image') + (ponds ? ' · ponds from Sentinel-2' : '') + '</p>' +
+        '<ul class="kinds">' + kindItems(seen) + '</ul></div>';
+    }
+    if (listed.length) {
+      var bs = {};
+      listed.forEach(function (s) { bs[s.source] = (bs[s.source] || 0) + 1; });
+      out += '<div class="fg"><h3 class="sec">Listed nearby<span class="sec-n">' + listed.length + '</span></h3>' +
+        '<p class="fg-src">Registers, not sightings: ' + Object.keys(bs).map(function (k) { return bs[k] + ' from ' + (SRC_NAME[k] || k); }).join(', ') + '</p>' +
+        '<ul class="kinds">' + kindItems(listed) + '</ul></div>';
+    }
+    var tanks = sites.some(function (s) { return s.group === 'tank'; });
+    out += '<p class="fg-note">Most breeding sites, like plant pots, bottles and blocked gutters, are too small or under a roof to be seen from above.' +
+      (tanks ? ' The image cannot show whether a water tank is open or closed.' : '') + '</p>';
+    if (D.credits && D.credits.length) out += '<p class="credits">Credits: ' + D.credits.map(esc).join(' · ') + '</p>';
+    return out;
+  }
   function km(m) { return (m / 1000).toFixed(1) + ' km'; }
   function hm(min) { var h = Math.floor(min / 60), m = min % 60; return (h ? h + ' h ' : '') + (m ? m + ' min' : ''); }
   $('#resultGo').addEventListener('click', function () { buzz(8); go('deck'); });
@@ -998,9 +1073,12 @@
 
   function cardKey(id) { return S.persona + '-' + id; }
 
+  function cropM(s) { return s.crop_m || 40; }
+  function ringOf(s) { return s.area_m2 ? clamp((2 * Math.sqrt(s.area_m2 / Math.PI)) / cropM(s) * 100 + 10, 20, 58) : 34; }
+  function scaleHTML(s) { return '<span class="scale" style="--sc:' + (10 / cropM(s)).toFixed(3) + '"><i></i>10 m</span>'; }
   function cardHTML(s) {
     var agent = S.persona === 'agent', leg = legs[s.id];
-    var ringPct = s.area_m2 ? clamp((2 * Math.sqrt(s.area_m2 / Math.PI)) / 40 * 100 + 10, 20, 58) : 34;
+    var ringPct = ringOf(s);
     var where = agent
       ? '<span class="where-main">' + Math.round(leg.d) + ' m ' + dirName(leg.b) + ' of ' + (leg.prev ? 'stop ' + (leg.n - 1) : 'your start') + '</span>'
       : '<span class="where-main">' + s.dist_m + ' m ' + dirName(s.bearing) + '</span><span class="where-sub">' + icon('walk') + walkMin(s.dist_m) + ' min walk</span>';
@@ -1013,7 +1091,7 @@
         '<span class="target" style="--d:' + ringPct.toFixed(1) + '"></span>' +
         prio +
         (agent ? '<span class="stopno">Stop ' + leg.n + '</span>' : '') +
-        '<span class="scale"><i></i>10 m</span>' +
+        scaleHTML(s) +
         '<span class="stamp st-right"></span><span class="stamp st-left"></span><span class="stamp st-up"></span><span class="stamp st-down"></span>' +
       '</div>' +
       '<div class="card-info">' +
@@ -1024,6 +1102,7 @@
         '<p class="q">' + s.q + '</p>' +
         '<p class="why">' + s.why + '</p>' +
         '<p class="fix"><b>' + (agent ? 'On site' : 'If so') + '</b>' + s.fix + '</p>' +
+        (s.src ? '<p class="card-src">' + esc(s.src) + '</p>' : '') +
       '</div>';
   }
   function miniMap(s) {
@@ -1115,7 +1194,7 @@
   function kbd(k) { return { ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓' }[k] || k.toUpperCase(); }
 
   function updateProgress() {
-    var p = P(), total = p.order.length, done = p.order.filter(function (id) { return p.dec[id]; }).length;
+    var p = P(), shown = p.order.filter(inRound), total = shown.length, done = shown.filter(function (id) { return p.dec[id]; }).length;
     var agent = S.persona === 'agent';
     var n = Math.min(done + 1, total);
     var txt = done >= total ? 'All ' + total + ' done'
@@ -1374,14 +1453,16 @@
   function openDetail(id) {
     var s = byId[id], p = P(), d = p.dec[id], agent = S.persona === 'agent', leg = legs[id];
     var defs = LAYOUT[S.persona].map(function (k) { return def(k); });
-    var ringPct = s.area_m2 ? clamp((2 * Math.sqrt(s.area_m2 / Math.PI)) / 40 * 100 + 10, 20, 58) : 34;
+    var ringPct = ringOf(s);
+    var credit = s.group === 'strategic' ? '' : (D.credits || []).filter(function (c) { return /UFMG/.test(c); })[0];
     openSheet(
-      '<div class="det-photo"><img src="' + BASE + s.crop + '" alt="Close-up from above"><span class="target" style="--d:' + ringPct.toFixed(1) + '"></span><span class="scale"><i></i>10 m</span></div>' +
+      '<div class="det-photo"><img src="' + BASE + s.crop + '" alt="Close-up from above"><span class="target" style="--d:' + ringPct.toFixed(1) + '"></span>' + scaleHTML(s) + '</div>' +
       '<div class="det-head">' + icon(kindIcon(s.kind), 'kind-ic') + '<div><h2 id="sheetTitle">' + (agent ? 'Stop ' + leg.n + ' · ' : '') + s.label + '</h2>' +
         '<p class="where"><span class="where-main">' + s.dist_m + ' m ' + dirName(s.bearing) + ' of your spot</span>' + (s.area_m2 ? ' · about ' + Math.round(s.area_m2) + ' m²' : '') + '</p></div>' +
         (d ? '<span class="det-st">' + icon(def(d).icon) + def(d).done + '</span>' : '') + '</div>' +
       '<div class="det-block"><h4>Check</h4><p><b>' + s.q + '</b> ' + s.why + '</p></div>' +
       '<div class="det-block"><h4>Do</h4><p>' + s.fix + '</p></div>' +
+      (s.src ? '<div class="det-block"><h4>Source</h4><p>' + esc(s.how || '') + ' ' + esc(s.src) + (s.source === 'detector' && credit ? '. Detector training data: ' + esc(credit) : '') + '.</p></div>' : '') +
       '<p class="coords">' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5) + (s.priority === 1 ? ' · check first' : '') + '</p>' +
       '<div class="det-acts">' + defs.map(function (x) {
         return '<button class="act act-' + x.tier + (d === x.key ? ' is-chosen' : '') + '" data-key="' + x.key + '">' + icon(x.icon) + actLabel(x) + '</button>';

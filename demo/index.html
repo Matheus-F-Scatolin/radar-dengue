@@ -49,6 +49,7 @@
         <button class="chip chip-heat" data-layer="heat" aria-pressed="false"><i></i>Heat</button>
         <button class="chip chip-low" data-layer="low" aria-pressed="false"><i></i>Low ground</button>
       </div>
+      <div class="groups" id="groupChips" role="group" aria-label="Places on the map"></div>
       <p class="map-hint" data-only="entry"><span class="hint-desktop">Click the map to pick a spot</span><span class="hint-touch">Tap to pick on the map</span></p>
       <div class="found-ov" aria-live="polite">
         <p class="found-count"><b id="foundN">0</b><span id="foundLbl">places to check so far</span></p>
@@ -162,7 +163,7 @@
           <p class="eyebrow" id="resultEyebrow"></p>
           <h2 id="h-result" class="big" tabindex="-1"></h2>
           <p class="lede small" id="resultLede"></p>
-          <ul class="kinds" id="kinds"></ul>
+          <div class="found-groups" id="foundGroups"></div>
 
           <h3 class="sec">This area</h3>
           <div class="traits">

@@ -10,11 +10,27 @@ Venda Nova example. It imports `scanner/scan.py` and `scanner/context.py` and ca
 ```
 
 Open <http://localhost:8765/>. The server also serves `demo/`, so nothing else needs to run.
+It loads the pool and water-tank detectors at start-up (about 5 s, log line "detector models loaded"),
+so the first scan does not pay for it.
 Opening `demo/index.html` from disk still works: the example plays from `demo/shared/`, and any other
 point is sent to `http://127.0.0.1:8765` (CORS is open for that case).
 
-A new point takes 1 to 4 minutes the first time (Esri tiles, Sentinel-2, OSM, about 10 Landsat scenes).
+A new point takes about 2 minutes the first time (Esri tiles, detectors, Sentinel-2, OSM and business
+registers, about 10 Landsat scenes). Measured on 17 Nov 2026: a fresh point in São Paulo took 108 s; the
+Venda Nova example, 109 s. The aerial image shows after about 13 s, the places only when the whole scan ends.
 The same point again is instant: results are cached in `api/cache/` (gitignored).
+
+## The bundled example
+
+`demo/shared/` (data.js, aerial.jpg, heat.png, low.png, crops/) is built by
+
+```bash
+.venv/bin/python -I api/build_example.py
+```
+
+It runs the same `build_scan` as the server for the fixed public example (-19.8165, -43.9555, 500 m), so
+the example and a live scan have the same shape. It replaces `demo/prep.py`, which still builds the old
+v1 shape.
 
 ## Endpoints
 
@@ -27,15 +43,33 @@ The same point again is instant: results are cached in `api/cache/` (gitignored)
 | GET | `/scans/<key>/<file>` | `aerial.jpg`, `heat.png`, `low.png` or `crops/<id>.jpg` of a finished scan. |
 | GET | `/health` | `{"ok": true}`. |
 
-The demo JSON has the same shape as `window.DEMO` in `demo/shared/data.js` (built by `demo/prep.py`),
-plus `key`, `route`, `sources` (errors from Sentinel-2 or OSM, if any) and `context.error`.
-`overlays.heat` or `overlays.low` is `null` when that layer could not be built.
+The demo JSON has the same shape as `window.DEMO` in `demo/shared/data.js`, plus `key`, `route` and
+`context.error`. `overlays.heat` or `overlays.low` is `null` when that layer could not be built.
+
+Fields added for scanner v2 (`v: 2`):
+
+| Field | What it holds |
+|---|---|
+| `v` | Data version. A cached scan with another version is deleted and scanned again. |
+| `groups` | Count per map layer: `pool`, `tank` (`water_tank` and the colour rule's `tank`), `pond`, `tarp`, `strategic`. |
+| `strategic_by_source` | Count of listed places per register: `osm`, `pbh-atividade-economica`, `overture`. |
+| `credits` | `meta.credits` from the scanner, shown under the results. |
+| `finder`, `detector` | How pools and tanks were found: trained detectors, or the colour rule (zoom 18, or a detector error). |
+| `image.date_label`, `image.source` | Date and provider of the aerial image, e.g. "25 Dec 2025", "Esri World Imagery (Vantor)". |
+| `sources` | `sentinel2_error`, `osm_error`, `places_error` when a source failed. |
+| site `group` | The layer the site belongs to. |
+| site `how`, `src` | How it was found and from what, e.g. "Spotted by a detector on the aerial image." and the image date. Listed places say "…, not seen from above." and name their register. |
+| site `crop_m` | Side of the close-up in metres: 24 for water tanks, 40 otherwise. |
+
+Tarps are off in scanner v2, so the tarp stage and layer appear only when a scan has tarps.
 
 ## Choices
 
 - **Standard library HTTP server** (`ThreadingHTTPServer`), not FastAPI: no new dependency, and the
   demo needs only a handful of routes. One scan runs at a time; others wait in line.
-- **Scanner call.** `scan(..., use_context=False)` finds the places; `context()` runs once on its own
+- **Scanner call.** `scan(..., use_context=False)` with the v2 defaults (detectors on, tarps off) finds
+  the places. Pools, tanks and ponds come from `sites`; tyre shops, car repair and scrap yards come from
+  `strategic` (OSM points also appear in `sites`, so those are dropped there). `context()` runs once on its own
   so the server gets the heat and low-ground arrays for the map overlays without a second Landsat fetch.
   The aerial image and the close-ups are cut from the same cached Esri tiles the scan just fetched.
 - **Walking route: OSRM, foot profile, on the FOSSGIS public server**
@@ -56,7 +90,7 @@ plus `key`, `route`, `sources` (errors from Sentinel-2 or OSM, if any) and `cont
 - That rounded point is what gets scanned, cached (`api/cache/<lat>_<lon>_500m/`) and sent to Nominatim
   and OSRM.
 - The request log prints the path only, never the query string. The job log prints no coordinates or
-  cache keys.
+  cache keys (checked on 17 Nov 2026 after a live scan).
 - The address someone types is sent to Nominatim to find it, and kept only in memory.
 
 ## Limits

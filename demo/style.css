@@ -460,7 +460,7 @@ h2.big { font-size: 34px; line-height: 1.05; letter-spacing: -.025em; }
 .prio.p2 i { border: 2px solid var(--ink-2); }
 .stopno { position: absolute; top: 12px; right: 12px; height: 30px; padding: 0 11px; display: inline-flex; align-items: center; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 700; }
 .scale { position: absolute; left: 12px; bottom: 10px; color: #fff; font-size: 11px; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); display: flex; flex-direction: column; gap: 2px; }
-.scale i { display: block; width: calc(.25 * max(100cqw, 100cqh)); height: 5px; border: 2px solid #fff; border-top: 0; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6)); }
+.scale i { display: block; width: calc(var(--sc, .25) * max(100cqw, 100cqh)); height: 5px; border: 2px solid #fff; border-top: 0; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6)); }
 .stamp {
   position: absolute; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 12px; border: 3px solid #fff;
   background: rgba(22, 19, 15, .62); color: #fff; font: 700 22px/1 var(--display); letter-spacing: .01em; opacity: 0; pointer-events: none; white-space: nowrap;
@@ -851,3 +851,32 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 .addr-opt.is-hi { background: rgba(0, 0, 0, .06); }
 .app[data-screen="scan"].scanning:not(.img-ready) .layers { display: none !important; }
 @media (max-width: 959px) { .app[data-screen="picker"] .attrib { top: 6px; bottom: auto; left: 8px; right: auto; } }
+
+/* =====================================================================
+   scan.py v2: pools, water tanks and listed places as their own layers
+   ===================================================================== */
+.groups { position: absolute; top: 54px; left: 10px; right: 10px; display: none; flex-wrap: wrap; gap: 6px; pointer-events: none !important; }
+.groups > * { pointer-events: auto; }
+.app:is([data-screen="result"], [data-screen="deck"], [data-screen="end"]) .groups { display: flex; }
+@media (max-width: 959px) { .app[data-screen="deck"]:not(.map-open) .groups { display: none; } }
+.chip-g { min-height: 32px; font-size: 12.5px; }
+.chip-g b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.chip-g i { background: var(--water); }
+.chip-g.g-tank i { border-radius: 2px; transform: rotate(45deg); width: 9px; height: 9px; }
+.chip-g.g-strategic i { background: var(--ink-2); border-radius: 2px; }
+.chip-g[aria-pressed="false"] { background: rgba(250, 248, 244, .7); color: var(--ink-3); text-decoration: line-through; }
+.chip-g[aria-pressed="false"] i { opacity: .35; }
+.pin.g-tank .pin-dot { border-radius: 3px; transform: rotate(45deg); }
+.pin.g-tank:hover .pin-dot { transform: rotate(45deg) scale(1.3); }
+.pin.g-tank.is-current .pin-dot { transform: rotate(45deg) scale(1.35); }
+.pin.g-strategic .pin-dot { border-radius: 3px; background: var(--ink-2); }
+.pin.g-strategic.p2 .pin-dot { background: #fff; border-color: var(--ink-2); }
+.app.hide-pool .pin.g-pool, .app.hide-tank .pin.g-tank, .app.hide-pond .pin.g-pond,
+.app.hide-tarp .pin.g-tarp, .app.hide-strategic .pin.g-strategic { display: none; }
+.found-groups .fg .sec { margin-top: 20px; }
+.fg-src { margin: -4px 0 0; font-size: 12.5px; color: var(--ink-3); }
+.fg .kinds { margin-top: 10px; }
+.fg-note { margin-top: 16px; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }
+.credits { margin-top: 8px; font-size: 11.5px; line-height: 1.4; color: var(--ink-3); }
+.card-src { margin-top: 8px; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 960px) { .groups { top: 60px; left: auto; right: 16px; justify-content: flex-end; max-width: 60%; } }
