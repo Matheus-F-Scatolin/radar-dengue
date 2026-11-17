@@ -64,12 +64,12 @@ KINDS = {
               "Store tyres under a roof, drilled or dry."),
     "scrap_yard": ("Scrap yard", "Is scrap left in the open? It holds water in many small containers.",
                    "Cover or drain the scrap."),
-    "recycling": ("Recycling depot", "Are containers stored outdoors? They hold rainwater.",
+    "recycling": ("Recycling or waste depot", "Are containers or waste stored outdoors? They hold rainwater.",
                   "Keep containers under cover or upside down."),
     "cemetery": ("Cemetery", "Do the flower vases hold water? Vases on graves are a classic breeding site.",
                  "Fill vases with sand."),
-    "landfill": ("Dump or landfill", "Is rubbish lying in the open? It holds rainwater.", "Report it to the city."),
-    "construction": ("Building site", "Is water standing on slabs or in drums? Materials left outside hold water.",
+    "landfill": ("Mapped waste site", "Is rubbish lying in the open? It holds rainwater.", "Report it to the city."),
+    "construction": ("Possible building site", "Is work still going on? Water stands on slabs and in drums left outside.",
                      "Drain slabs and cover drums."),
     "brownfield": ("Vacant lot", "Is rubble or rubbish dumped here? It holds rainwater.", "Report it to the city."),
     "car_repair": ("Car repair shop", "Are tyres or parts kept in the open? They hold rainwater.",
@@ -355,6 +355,8 @@ def build_scan(job, out=None):
         bearing = (math.degrees(math.atan2(x - 0.5, 0.5 - y)) + 360) % 360
         label, check, fix = KINDS.get(kind, (kind.replace("_", " ").capitalize(),
                                              "Could water be standing here?", "Empty or cover anything that holds water."))
+        if kind == "construction" and s.get("mapped_year"):  # OSM keeps finished sites tagged for years
+            label = f"{'Stalled' if s.get('stalled') else 'Possible'} building site (mapped {s['mapped_year']})"
         how, src = src_line(s)
         group = "strategic" if s["id"].startswith("s") else ("tank" if kind in ("water_tank", "tank") else kind)
         sites.append(dict(id=s["id"], kind=kind, group=group, label=label, check=check, fix=fix, how=how, src=src,

@@ -68,3 +68,23 @@ Chosen (17 Nov 2026): one demo, in `demo/`. It keeps A's opening (dark radar scr
   above" and "the image cannot show whether a tank is open" were removed. Still not claimed: that no visible
   sites means no risk, or that a tank is open (the label is "Water tank"). Credits and the imagery date stay,
   since the licences (PBH CC-BY, Overture, Google Earth/UFMG) require attribution.
+
+## Land-use points checked on imagery (17 Nov 2026)
+
+Tests in `scanner/places/landuse_test/` (cemeteries, construction, dumps; BH, SP and Rio on municipal orthophotos
+and cached Esri tiles). What changed in `scan.osm_points()` and `places.py`:
+
+- **Cemeteries: OSM only.** OSM found 64 of 66 official cemeteries. Register points (PBH, Overture) are where a
+  funeral company is registered: in BH 1 of 7 sat on a cemetery. `places.SKIP_KINDS` drops them. Cemetery
+  elements whose boxes touch (within 20 m) become one point, the largest; adjacent cemeteries such as
+  Consolação and Bosque da Esperança in BH become one point too.
+- **Building sites: last OSM edit within 5 years, no past `opening_date`.** Only 9 of 45 tagged sites were still
+  active, and age was the best predictor (<2 y 5/12, 2–5 y 3/13, >5 y 1/20). Sites marked abandoned or stalled
+  are kept. The card reads "Possible building site (mapped <year>)", or "Stalled …". Brownfields are kept as
+  they are (11 of 17 still vacant). A better source is Receita's CNO; not added.
+- **Waste: relabelled.** Of 15 `landuse=landfill` only 2 were active landfills, so the label is "Mapped waste
+  site", not "Dump or landfill". Ones whose tags or name say they are closed are dropped; OSM has no closed tag,
+  so most closed mounds still show. Recycling centres and transfer stations are "Recycling or waste depot"
+  (20 of 33 had material outdoors); Rio's cleaning-company garages cannot be told apart by tags and stay.
+- **Irregular dumps are not covered.** OSM has 11 of São Paulo's 1,499 recurring dump points. The best open
+  source is GeoSampa `ponto_revitalizado` (2021, attribution required, licence not stated); not added.

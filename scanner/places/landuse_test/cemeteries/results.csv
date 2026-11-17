@@ -1,0 +1,152 @@
+city,role,id,name,kind,bairro,lat,lon,area_m2,matched,official,osm_match,dist_m,center_within_100m,places_match,dup_of,center_dist_own_m,in_sample,label,note
+bh,official,pbh-public:394,Cemitério do Bonfim,public,,,,,True,,relation/13553397,0.0,True,,,,,,
+bh,official,pbh-public:396,Cemitério da Consolação,public,,,,,True,,way/217856598 way/217856599,0.0,True,,,,,,
+bh,official,pbh-public:395,Cemitério da Paz,public,,,,,True,,way/5119682,0.0,True,,,,,,
+bh,official,pbh-public:393,Cemitério da Saudade,public,,,,,True,,way/8062494,0.0,True,,,,,,
+bh,official,pbh-private:3,Cemitério Bosque da Esperança,private,,,,,True,,way/217856598 way/810633212 way/217856599,0.0,True,overture:e52565be-5647-41cd-a7ca-a89b6001893f,,,,,
+bh,official,pbh-private:1,Cemitério Israelita,private,,,,,True,,way/364979372,0.0,True,,,,,,
+bh,official,pbh-private:2,Cemitério Parque da Colina,private,,,,,True,,way/5151468,0.0,True,pbh:19639,,,,,
+bh,osm,way/5119682,Cemitério da Paz,landuse=cemetery,,-19.897442,-43.96361,267621,True,Cemitério da Paz,,,,,,0.0,False,,
+bh,osm,way/5151468,Cemitério Parque da Colina,landuse=cemetery,,-19.950319,-43.994776,274696,True,Cemitério Parque da Colina,,,,,,0.0,False,,
+bh,osm,way/8062494,Cemitério da Saudade,landuse=cemetery,,-19.917709,-43.896666,178265,True,Cemitério da Saudade,,,,,,0.0,False,,
+bh,osm,way/217856598,Cemitério Parque Bosque da Esperança,landuse=cemetery,,-19.808421,-43.945732,263122,True,Cemitério da Consolação; Cemitério Bosque da Esperança,,,,,,0.0,False,,
+bh,osm,way/217856599,Cemitério da Consolação,landuse=cemetery,,-19.805919,-43.948104,58856,True,Cemitério da Consolação; Cemitério Bosque da Esperança,,,,,,0.0,False,,
+bh,osm,way/364979372,Cemitério Israelita,landuse=cemetery,,-19.857499,-43.949161,10799,True,Cemitério Israelita,,,,,,0.0,False,,
+bh,osm,way/810633212,Cemitério Bosque da Esperança,landuse=cemetery,,-19.807779,-43.942021,175529,True,Cemitério Bosque da Esperança,,,,,,0.0,False,,
+bh,osm,relation/13553397,Cemitério do Bonfim,landuse=cemetery,,-19.910446,-43.952844,143268,True,Cemitério do Bonfim,,,,,,0.0,False,,
+bh,pbh,pbh:77738,,9603301,,-19.920067,-43.972072,,False,,,,,,,,True,not,street-front building in a residential/commercial block
+bh,pbh,pbh:426328,,9603301,,-19.937618,-43.943808,,False,,,,,,,,True,not,"high-rise block; an office, not a cemetery"
+bh,pbh,pbh:19638,,9603301,,-19.925011,-43.951521,,False,,,,,,,,True,not,house on a residential street; same spot as two Overture points
+bh,pbh,pbh:19639,,9603301,,-19.947723,-43.993185,,True,Cemitério Parque da Colina,,,,,,,True,cemetery,"entrance roundabout of Cemitério Parque da Colina, at its edge"
+bh,overture,overture:f51d47ae-c8a4-4948-aa66-a5297d5c5d62,,cemetery,,-19.924982,-43.951462,,False,,,,,,,,True,not,same house as pbh:19638
+bh,overture,overture:f9e7ac8b-3b25-4a41-9c09-3141efc0ea34,,cemetery,,-19.924986,-43.951462,,False,,,,,,,,True,not,same house as pbh:19638 (duplicate Overture row)
+bh,overture,overture:e52565be-5647-41cd-a7ca-a89b6001893f,,cemetery,,-19.810719,-43.945717,,True,Cemitério Bosque da Esperança,,,,,,,True,unclear,houses and scrub just outside Bosque da Esperança's lawn
+sp,official,geosampa:160001,DA PAZ,listed,,,,,True,,way/149044806,0.0,True,,,,,,
+sp,official,geosampa:160002,DOS PROTESTANTES,listed,,,,,True,,way/358981562 way/358981786 way/610935214,0.0,True,overture:3a70cd53-2873-4375-b0c9-f6af5fa38d4e,,,,,
+sp,official,geosampa:160003,DA TERCEIRA ORDEM DO CARMO,listed,,,,,True,,way/358981786 way/610935214 way/358981562,0.0,True,overture:3a70cd53-2873-4375-b0c9-f6af5fa38d4e,,,,,
+sp,official,geosampa:160004,ISRAELITA DE SÃO PAULO,listed,,,,,True,,way/377399081 way/39082309,0.0,True,,,,,,
+sp,official,geosampa:160005,SANTÍSSIMO SACRAMENTO,listed,,,,,True,,way/1447036683 way/39056489 way/51387699,0.0,True,,,,,,
+sp,official,geosampa:160006,REDENTOR,listed,,,,,True,,way/51387699 way/1447036683 way/39056489,0.0,True,,,,,,
+sp,official,geosampa:160007,GETHSEMANI MORUMBI,listed,,,,,True,,way/147462557,0.0,True,,,,,,
+sp,official,geosampa:160008,ISRAELITA DO BUTANTÃ,listed,,,,,True,,way/144838644,0.0,True,,,,,,
+sp,official,geosampa:160009,SANTO AMARO,listed,,,,,True,,way/111637584,0.0,True,,,,,,
+sp,official,geosampa:160010,VILA MARIANA,listed,,,,,True,,way/377399081 way/39082309,0.0,True,,,,,,
+sp,official,geosampa:160011,ARAÇÁ,listed,,,,,True,,way/1447036683 way/39056489 way/51387699,0.0,True,,,,,,
+sp,official,geosampa:160012,SÃO PAULO,listed,,,,,True,,way/39049677,0.0,True,,,,,,
+sp,official,geosampa:160013,FREGUESIA DO Ó,listed,,,,,True,,way/127604238,0.0,True,,,,,,
+sp,official,geosampa:160014,SANTANA,listed,,,,,True,,way/28505737,0.0,True,,,,,,
+sp,official,geosampa:160015,QUARTA PARADA,listed,,,,,True,,way/231044607,0.0,True,,,,,,
+sp,official,geosampa:160016,DE ITAQUERA,listed,,,,,True,,way/409076083,0.0,True,,,,,,
+sp,official,geosampa:160017,SAUDADE,listed,,,,,True,,way/245319430,0.0,True,,,,,,
+sp,official,geosampa:160018,PENHA,listed,,,,,True,,way/389887720,0.0,True,,,,,,
+sp,official,geosampa:160019,LAPA,listed,,,,,True,,way/31324397,0.0,True,,,,,,
+sp,official,geosampa:160020,CONSOLAÇÃO,listed,,,,,True,,way/358981562 way/610935214 way/358981786,0.0,True,overture:3a70cd53-2873-4375-b0c9-f6af5fa38d4e,,,,,
+sp,official,geosampa:160021,JARDIM DO PÊSSEGO,listed,,,,,True,,way/1295455022,0.0,True,,,,,,
+sp,official,geosampa:160022,VILA FORMOSA 2,listed,,,,,True,,way/37498215,0.0,True,,,,,,
+sp,official,geosampa:160023,VILA FORMOSA 1,listed,,,,,True,,way/37498215,0.0,True,,,,,,
+sp,official,geosampa:160024,SÃO PEDRO (VILA ALPINA),listed,,,,,True,,way/230910061,0.0,True,,,,,,
+sp,official,geosampa:160025,VILA ALPINA,listed,,,,,True,,way/230910061,0.0,False,,,,,,
+sp,official,geosampa:160026,DO MORUMBI,listed,,,,,True,,way/340357528,0.0,True,,,,,,
+sp,official,geosampa:160028,PARQUE CEMITÉRIO GETHSÊMANI ANHANGUERA,listed,,,,,True,,way/356592463 way/356603357,0.0,True,,,,,,
+sp,official,geosampa:160029,PARQUE DOS PINHEIROS,listed,,,,,False,,,,False,,,,,,
+sp,official,geosampa:160030,PARQUE JARAGUÁ,listed,,,,,True,,way/356592463 way/356603357,0.0,True,,,,,,
+sp,official,geosampa:160031,JARDIM HORTO FLORESTAL,listed,,,,,True,,way/424226135,0.0,True,,,,,,
+sp,official,geosampa:160032,PARQUE DA CANTAREIRA,listed,,,,,True,,relation/8997369,0.0,True,,,,,,
+sp,official,geosampa:160033,TREMEMBÉ,listed,,,,,True,,way/222842126,0.0,True,,,,,,
+sp,official,geosampa:160034,DOM BOSCO,listed,,,,,True,,way/142643216,0.0,True,,,,,,
+sp,official,geosampa:160035,VILA NOVA CACHOEIRINHA,listed,,,,,True,,way/41407348,0.0,True,,,,,,
+sp,official,geosampa:160036,DO LAGEADO,listed,,,,,True,,way/436164506,0.0,True,,,,,,
+sp,official,geosampa:160038,DO CARMO II,listed,,,,,True,,way/436164656 way/436164703,0.0,True,,,,,,
+sp,official,geosampa:160039,DO CARMO I,listed,,,,,True,,way/436164703 way/436164656,0.0,True,,,,,,
+sp,official,geosampa:160040,MEMORIAL PARQUE DAS CEREJEIRAS,listed,,,,,True,,way/313851858,0.0,True,overture:e62f04ac-3900-4bd0-bebf-14b9fb1a04d6,,,,,
+sp,official,geosampa:160041,DE CONGONHAS,listed,,,,,True,,way/111627053,0.0,True,,,,,,
+sp,official,geosampa:160042,CAMPO GRANDE,listed,,,,,True,,way/111627037,0.0,True,,,,,,
+sp,official,geosampa:160043,SÃO LUIZ,listed,,,,,True,,way/313593553,0.0,True,,,,,,
+sp,official,geosampa:160044,DA COLÔNIA,listed,,,,,True,,way/436168527,0.0,True,,,,,,
+sp,official,geosampa:160045,PARQUE DOS GIRASSÓIS,listed,,,,,True,,way/436168101,0.0,True,,,,,,
+sp,official,geosampa:160046,PARELHEIROS,listed,,,,,True,,way/436168219,0.0,True,,,,,,
+sp,osm,way/28505737,Cemitério do Chora Menino,landuse=cemetery,,-23.49682,-46.639087,40973,True,SANTANA,,,,,,0.0,False,,
+sp,osm,way/31324397,Cemitério da Lapa,landuse=cemetery,,-23.535473,-46.721901,108130,True,LAPA,,,,,,0.0,False,,
+sp,osm,way/37498215,Cemitério de Vila Formosa,landuse=cemetery,,-23.563905,-46.52705,650675,True,VILA FORMOSA 2; VILA FORMOSA 1,,,,,,0.0,False,,
+sp,osm,way/39049677,Cemitério São Paulo,landuse=cemetery,,-23.55818,-46.684824,103474,True,SÃO PAULO,,,,,,0.0,False,,
+sp,osm,way/39056489,Cemitério do Araçá,landuse=cemetery,,-23.552376,-46.671092,217381,True,SANTÍSSIMO SACRAMENTO; REDENTOR; ARAÇÁ,,,,,,0.0,False,,
+sp,osm,way/39082309,Cemitério da Vila Mariana,landuse=cemetery,,-23.579881,-46.62712,62090,True,ISRAELITA DE SÃO PAULO; VILA MARIANA,,,,,,0.0,False,,
+sp,osm,way/41407348,Cemiterio Vila Nova Cachoeirinha,landuse=cemetery,,-23.478586,-46.667284,228738,True,VILA NOVA CACHOEIRINHA,,,,,,0.0,False,,
+sp,osm,way/51387699,Cemitério do Redentor,landuse=cemetery,,-23.553027,-46.674905,9837,True,SANTÍSSIMO SACRAMENTO; REDENTOR; ARAÇÁ,,,,,,0.0,False,,
+sp,osm,way/111627037,Cemitério do Campo Grande,landuse=cemetery,,-23.667099,-46.687501,114048,True,CAMPO GRANDE,,,,,,0.0,False,,
+sp,osm,way/111627053,Cemitério de Congonhas,landuse=cemetery,,-23.657835,-46.686662,142498,True,DE CONGONHAS,,,,,,0.0,False,,
+sp,osm,way/111637584,Cemitério de Santo Amaro,landuse=cemetery,,-23.652389,-46.700648,31577,True,SANTO AMARO,,,,,,0.0,False,,
+sp,osm,way/127604238,Cemitério da Freguesia do Ó,landuse=cemetery,,-23.498672,-46.69729,14903,True,FREGUESIA DO Ó,,,,,,0.0,False,,
+sp,osm,way/142643216,Cemitério Dom Bosco,landuse=cemetery,,-23.392527,-46.743674,222502,True,DOM BOSCO,,,,,,0.0,False,,
+sp,osm,way/144838644,Cemitério Israelita do Butantã,landuse=cemetery,,-23.593585,-46.7801,311814,True,ISRAELITA DO BUTANTÃ,,,,,,0.0,False,,
+sp,osm,way/147462557,Cemitério Gethsemani,landuse=cemetery,,-23.607432,-46.731068,130236,True,GETHSEMANI MORUMBI,,,,,,0.0,False,,
+sp,osm,way/149044806,Cemitério da Paz,landuse=cemetery,,-23.61279,-46.745901,122545,True,DA PAZ,,,,,,0.0,False,,
+sp,osm,way/222842126,Cemitério do Tremembé,landuse=cemetery,,-23.457887,-46.599683,68430,True,TREMEMBÉ,,,,,,0.0,False,,
+sp,osm,way/230910061,Cemitério São Pedro,landuse=cemetery,,-23.589855,-46.564749,288376,True,SÃO PEDRO (VILA ALPINA); VILA ALPINA,,,,,,0.0,False,,
+sp,osm,way/231044607,Cemitério Quarta Parada,landuse=cemetery,,-23.546756,-46.581827,165846,True,QUARTA PARADA,,,,,,0.0,False,,
+sp,osm,way/245319430,Cemitério da Saudade,landuse=cemetery,,-23.509705,-46.440919,154292,True,SAUDADE,,,,,,0.0,False,,
+sp,osm,way/313593553,Cemitério Municipal São Luís,landuse=cemetery,,-23.663,-46.744942,237500,True,SÃO LUIZ,,,,,,0.0,False,,
+sp,osm,way/313851858,Cemitério Memorial Parque das Cerejeiras,landuse=cemetery,,-23.727612,-46.777657,181192,True,MEMORIAL PARQUE DAS CEREJEIRAS,,,,,,0.0,False,,
+sp,osm,way/340357528,Cemitério do Morumby,landuse=cemetery,,-23.62411,-46.724004,202115,True,DO MORUMBI,,,,,,0.0,False,,
+sp,osm,way/356592463,Cemitério-Parque Jaraguá,landuse=cemetery,,-23.44198,-46.783169,265760,True,PARQUE CEMITÉRIO GETHSÊMANI ANHANGUERA; PARQUE JARAGUÁ,,,,,,71.7,False,,
+sp,osm,way/356603357,Cemitério Parque Gethsemani Anhaguera,landuse=cemetery,,-23.441072,-46.783911,142588,True,PARQUE CEMITÉRIO GETHSÊMANI ANHANGUERA; PARQUE JARAGUÁ,,,,,,0.0,False,,
+sp,osm,way/358981562,Cemitério dos Protestantes,landuse=cemetery,,-23.549534,-46.6558,4078,True,DOS PROTESTANTES; DA TERCEIRA ORDEM DO CARMO; CONSOLAÇÃO,,,,,,0.0,False,,
+sp,osm,way/358981786,Cemitério da Ordem Terceira do Carmo,landuse=cemetery,,-23.5499,-46.655578,3531,True,DOS PROTESTANTES; DA TERCEIRA ORDEM DO CARMO; CONSOLAÇÃO,,,,,,0.0,False,,
+sp,osm,way/377399081,Cemitério Israelita da Vila Mariana,landuse=cemetery,,-23.581057,-46.627149,18038,True,ISRAELITA DE SÃO PAULO; VILA MARIANA,,,,,,0.0,False,,
+sp,osm,way/389887720,Cemitério da Penha,landuse=cemetery,,-23.522217,-46.541359,16411,True,PENHA,,,,,,0.0,False,,
+sp,osm,way/409076083,Cemitério de Itaquera,landuse=cemetery,,-23.558755,-46.454069,109260,True,DE ITAQUERA,,,,,,0.0,False,,
+sp,osm,way/424226135,Cemitério Horto Florestal,landuse=cemetery,,-23.448726,-46.606084,39653,True,JARDIM HORTO FLORESTAL,,,,,,1.4,False,,
+sp,osm,way/436164506,Cemitério do Lajeado,landuse=cemetery,,-23.534377,-46.395685,52213,True,DO LAGEADO,,,,,,0.0,False,,
+sp,osm,way/436164656,Cemitério do Carmo II,landuse=cemetery,,-23.564895,-46.430222,56024,True,DO CARMO II; DO CARMO I,,,,,,34.9,False,,
+sp,osm,way/436164703,Cemitério do Carmo I,landuse=cemetery,,-23.562053,-46.426251,67538,True,DO CARMO II; DO CARMO I,,,,,,0.0,False,,
+sp,osm,way/436168101,Cemitério Parque dos Girassóis,landuse=cemetery,,-23.821966,-46.733096,182849,True,PARQUE DOS GIRASSÓIS,,,,,,16.2,False,,
+sp,osm,way/436168219,Cemitério Parelheiros,landuse=cemetery,,-23.829385,-46.729392,5217,True,PARELHEIROS,,,,,,0.0,False,,
+sp,osm,way/436168527,Cemitério de Colônia,landuse=cemetery,,-23.849003,-46.697951,2852,True,DA COLÔNIA,,,,,,0.0,False,,
+sp,osm,way/610935214,Cemitério da Consolação,landuse=cemetery,,-23.550552,-46.657224,72615,True,DOS PROTESTANTES; DA TERCEIRA ORDEM DO CARMO; CONSOLAÇÃO,,,,,,0.0,False,,
+sp,osm,way/790565012,,landuse=cemetery,,-23.651345,-46.603653,18810,False,,,,,,,0.0,True,not,unnamed strip of bare ground and scrub between two streets; no graves in 2020
+sp,osm,way/1295455022,,landuse=cemetery,,-23.577928,-46.45175,29270,True,JARDIM DO PÊSSEGO,,,,,,0.0,False,,
+sp,osm,way/1426904207,,landuse=cemetery,,-23.639172,-46.683174,128,False,,,,,,,0.0,True,unclear,"128 m2 garden plot by a church; OSM tags say Lutheran churchyard, no graves visible"
+sp,osm,way/1447036683,Cemitério do Santíssimo Sacramento,landuse=cemetery,,-23.551791,-46.675063,7818,True,SANTÍSSIMO SACRAMENTO; REDENTOR; ARAÇÁ,,,,,,0.0,False,,
+sp,osm,relation/8997369,,landuse=cemetery,,-23.429469,-46.579121,43808,True,PARQUE DA CANTAREIRA,,,,,,0.0,False,,
+sp,overture,overture:e62f04ac-3900-4bd0-bebf-14b9fb1a04d6,,cemetery,,-23.729383,-46.778194,,True,MEMORIAL PARQUE DAS CEREJEIRAS,,,,,,,True,cemetery,chapel building of Memorial Parque das Cerejeiras
+sp,overture,overture:3a70cd53-2873-4375-b0c9-f6af5fa38d4e,,cemetery,,-23.549217,-46.655602,,True,DOS PROTESTANTES; DA TERCEIRA ORDEM DO CARMO; CONSOLAÇÃO,,,,,,,True,cemetery,"among graves, Consolação / Protestantes"
+rio,official,rio:sao_joao_batista,São João Batista,public,,,,,True,,relation/3986367,0.0,True,,,,,,
+rio,official,rio:sao_francisco_xavier,São Francisco Xavier (Caju),public,,,,,True,,relation/7161240,0.0,True,,,,,,
+rio,official,rio:inhauma,Inhaúma,public,,,,,True,,way/23953477,0.0,True,,,,,,
+rio,official,rio:iraja,Irajá,public,,,,,True,,way/43024705 way/349593042,0.0,True,,,,,,
+rio,official,rio:ilha_governador,Ilha do Governador (Cacuia),public,,,,,True,,way/38596003,0.0,True,overture:4e01fe0b-6e9a-4366-92be-c544cd580ef8,,,,,
+rio,official,rio:jacarepagua,Jacarepaguá,public,,,,,True,,way/123770931,0.0,True,,,,,,
+rio,official,rio:campo_grande,Campo Grande,public,,,,,True,,way/31372387,0.0,True,,,,,,
+rio,official,rio:paqueta,Paquetá,public,,,,,True,,way/1023507204,0.0,True,,,,,,
+rio,official,rio:piabas,Piabas,public,,,,,False,,,,False,,,,,,
+rio,official,rio:ricardo_albuquerque,Ricardo de Albuquerque,public,,,,,True,,way/38961801,0.0,True,,,,,,
+rio,official,rio:realengo,Realengo,public,,,,,True,,way/45765771,0.0,True,,,,,,
+rio,official,rio:santa_cruz,Santa Cruz,public,,,,,True,,way/265413263,0.0,True,,,,,,
+rio,official,rio:guaratiba,Guaratiba,public,,,,,True,,way/1391041763,0.0,True,,,,,,
+rio,official,rio:jds_paciencia,Jardim da Saudade - Paciência,private,,,,,True,,way/440898716,0.0,True,overture:fbd0a1d8-a096-41cd-b3f5-fcd78b77cb0a,,,,,
+rio,official,rio:jds_sulacap,Jardim da Saudade - Sulacap,private,,,,,True,,way/176080626,0.0,True,,,,,,
+rio,osm,way/23953477,Cemitério de Inhaúma,landuse=cemetery,Inhaúma,-22.877599,-43.281269,218342,True,Inhaúma,,,,,,0.0,False,cemetery,Inhaúma
+rio,osm,way/30968597,Cemitério São Francisco de Paula,landuse=cemetery,Catumbi,-22.918901,-43.196369,52060,False,,,,,,,0.0,True,cemetery,"graves; São Francisco de Paula, Catumbi (private)"
+rio,osm,way/31372387,Cemitério de Campo Grande,landuse=cemetery,Campo Grande,-22.908433,-43.573157,52059,True,Campo Grande,,,,,,0.0,False,cemetery,Campo Grande
+rio,osm,way/38596003,Cemitério da Cacuia,landuse=cemetery,Cacuia,-22.812232,-43.187374,55205,True,Ilha do Governador (Cacuia),,,,,,0.0,False,cemetery,Cacuia
+rio,osm,way/38961801,Cemitério de Ricardo de Albuquerque,landuse=cemetery,Ricardo de Albuquerque,-22.843882,-43.399879,96202,True,Ricardo de Albuquerque,,,,,,0.0,False,cemetery,Ricardo de Albuquerque
+rio,osm,way/43024705,Cemitério de Irajá,landuse=cemetery,Irajá,-22.832914,-43.323525,129605,True,Irajá,,,,,,0.0,False,cemetery,Irajá
+rio,osm,way/45765771,,landuse=cemetery,Padre Miguel,-22.885773,-43.447677,60777,True,Realengo,,,,,,0.0,False,cemetery,"graves; unnamed in OSM, in Padre Miguel (taken as Murundu / Realengo)"
+rio,osm,way/123770931,Cemitério de Jacarepaguá,landuse=cemetery,Pechincha,-22.932433,-43.35593,51124,True,Jacarepaguá,,,,,,0.0,False,cemetery,Jacarepaguá
+rio,osm,way/142557554,Cemitério dos Ingleses,landuse=cemetery,Gamboa,-22.898221,-43.196789,10247,False,,,,,,,0.0,True,cemetery,"graves under trees; Cemitério dos Ingleses, Gamboa (private)"
+rio,osm,way/176080626,Jardim da Saudade,landuse=cemetery,Jardim Sulacap,-22.891061,-43.402884,195116,True,Jardim da Saudade - Sulacap,,,,,,0.0,False,cemetery,"lawn cemetery, Jardim da Saudade Sulacap"
+rio,osm,way/265413263,Cemitério de Santa Cruz,landuse=cemetery,Santa Cruz,-22.919706,-43.692186,65833,True,Santa Cruz,,,,,,0.0,False,cemetery,Santa Cruz
+rio,osm,way/293335977,Cemitério da Ordem da Penitência,landuse=cemetery,Caju,-22.886893,-43.221097,50818,False,,,,,,,0.0,True,cemetery,"graves; Ordem da Penitência, Caju (private)"
+rio,osm,way/293335980,Cemitério Comunal Israelita do Caju,landuse=cemetery,Caju,-22.885669,-43.220334,20197,False,,,,,,,0.0,True,cemetery,"graves; Comunal Israelita, Caju (private)"
+rio,osm,way/339922029,Jardim 1,landuse=cemetery,Botafogo,-22.958104,-43.189407,5973,False,,,,,,,0.0,True,cemetery,"graves; a section inside São João Batista, drawn again"
+rio,osm,way/349593042,Cemitério de Irajá Capelas,landuse=cemetery,Irajá,-22.831784,-43.326366,196,True,Irajá,,,,,,0.0,False,cemetery,196 m2 chapel building at Irajá cemetery's gate; a second point for one cemetery
+rio,osm,way/419265018,Cemitério Israelita,landuse=cemetery,Inhaúma,-22.879922,-43.28342,5515,False,,,,,,,0.0,True,cemetery,"graves; Israelita, Inhaúma, beside the public cemetery"
+rio,osm,way/440898716,Cemitério Jardim da Saudade,landuse=cemetery,Santa Cruz,-22.948186,-43.630976,262455,True,Jardim da Saudade - Paciência,,,,,,0.0,False,cemetery,"lawn cemetery, Jardim da Saudade Paciência"
+rio,osm,way/1023507203,Cemitério dos Pássaros,landuse=cemetery,Paquetá,-22.76581,-43.106538,569,False,,,,,,,0.0,True,unclear,tree canopy; OSM tags say a tourist attraction (a bird memorial on Paquetá)
+rio,osm,way/1023507204,Cemitério de Paquetá,landuse=cemetery,Paquetá,-22.765956,-43.107047,11690,True,Paquetá,,,,,,0.0,False,unclear,polygon over forest canopy; no graves visible
+rio,osm,way/1391041763,Cemitério de Guaratiba,both,Guaratiba,-22.986092,-43.557802,18820,True,Guaratiba,,,,,,0.0,False,cemetery,Guaratiba
+rio,osm,relation/3986367,Cemitério de São João Batista,landuse=cemetery,Botafogo,-22.959155,-43.188174,187975,True,São João Batista,,,,,way/339922029,0.0,False,cemetery,São João Batista
+rio,osm,relation/7161240,Cemitério São Francisco Xavier,landuse=cemetery,Caju,-22.88313,-43.222073,389795,True,São Francisco Xavier (Caju),,,,,,0.0,False,cemetery,São Francisco Xavier
+rio,osm,relation/7161241,Cemitério Memorial do Carmo,landuse=cemetery,Caju,-22.888009,-43.221344,36253,False,,,,,,,0.0,True,cemetery,"graves; Memorial do Carmo, Caju (private)"
+rio,overture,overture:fbd0a1d8-a096-41cd-b3f5-fcd78b77cb0a,,cemetery,Santa Cruz,-22.949026,-43.630081,,True,Jardim da Saudade - Paciência,,,,,,,True,cemetery,chapel buildings of Jardim da Saudade Paciência
+rio,overture,overture:4e01fe0b-6e9a-4366-92be-c544cd580ef8,,cemetery,Cacuia,-22.811275,-43.187649,,True,Ilha do Governador (Cacuia),,,,,,,True,cemetery,"among graves, Cacuia"

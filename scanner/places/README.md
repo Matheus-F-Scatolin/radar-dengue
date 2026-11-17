@@ -161,6 +161,13 @@ non-fixed MEI is often the owner's home.
    Horizonte, Atividade Econômica, Nov 2026", and "Overture Maps Foundation" plus the source dataset).
    CC-BY requires that attribution.
 
+## Land use checked on imagery (17 Nov 2026)
+
+`landuse_test/` checks OSM cemeteries, building sites and waste sites in BH, SP and Rio against official lists
+and aerial imagery. As a result, register cemeteries are dropped (`SKIP_KINDS`), and `scan.osm_points()` merges
+split cemetery and waste elements, drops building sites last edited more than 5 years ago or already opened,
+and drops landfills tagged or named as closed. Details in `docs/decisions.md`.
+
 ## Integration
 
 Not done here: `scan.py` is being changed in another session.

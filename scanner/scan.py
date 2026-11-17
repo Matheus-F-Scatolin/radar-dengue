@@ -59,10 +59,10 @@ KINDS = {
     "water_tank":  dict(prio=2, rotulo="Caixa d'água", checar="Está tampada? A imagem não mostra se tem tampa; caixa sem tampa ou com tampa quebrada vira criadouro."),
     "tyres":       dict(prio=1, rotulo="Borracharia", checar="Pneus guardados ao ar livre acumulam água."),
     "scrap_yard":  dict(prio=1, rotulo="Ferro-velho / sucata", checar="Sucata ao ar livre acumula água em muitos recipientes."),
-    "recycling":   dict(prio=1, rotulo="Depósito de reciclagem", checar="Recipientes guardados ao ar livre."),
+    "recycling":   dict(prio=1, rotulo="Depósito de reciclagem ou resíduos", checar="Recipientes ou lixo guardados ao ar livre."),
     "cemetery":    dict(prio=1, rotulo="Cemitério", checar="Vasos de flores com água nos túmulos."),
-    "landfill":    dict(prio=1, rotulo="Lixão / aterro", checar="Lixo exposto acumula água."),
-    "construction": dict(prio=2, rotulo="Obra", checar="Lajes, tonéis e materiais expostos acumulam água; pior se a obra está parada."),
+    "landfill":    dict(prio=1, rotulo="Área de resíduos mapeada", checar="Lixo exposto acumula água."),
+    "construction": dict(prio=2, rotulo="Possível obra", checar="Lajes, tonéis e materiais expostos acumulam água; pior se a obra está parada."),
     "brownfield":  dict(prio=2, rotulo="Terreno abandonado", checar="Entulho e lixo descartado."),
     "car_repair":  dict(prio=2, rotulo="Oficina mecânica", checar="Pneus e peças ao ar livre."),
     "tarp":        dict(prio=2, rotulo="Lona azul / cobertura plástica", checar="Dobras da lona prendem água da chuva. Pode ser telhado azul (confirmar)."),
@@ -394,8 +394,71 @@ def sentinel_water(lat, lon, r, days=120):
 
 # ---------- 3. OpenStreetMap strategic points ----------
 
-def osm_points(lat, lon, r):
+# Filters set by the land-use tests in places/landuse_test/ (17 Nov 2026, BH, SP and Rio on aerial imagery).
+# Building sites: 9 of 45 were still active; by the age of the last OSM edit <2 y 5/12, 2-5 y 3/13, >5 y 1/20.
+CONSTRUCTION_MAX_AGE_Y = 5
+# Waste sites: 4 of the 6 real landfills among 15 `landuse=landfill` were closed mounds. OSM has no closed tag,
+# so only an explicit lifecycle prefix or a name or note that says so drops one.
+CLOSED_WORDS = ("antigo", "desativad", "encerrad", "fechad", "fim de opera", "abandon", "closed", "former", "disused")
+# Points of one site: OSM draws large cemeteries and waste yards as several elements (a section, a chapel, a
+# node on the gate). Elements of the same family whose boxes touch within MERGE_M become the largest one.
+MERGE_FAMILY = {"cemetery": "cemetery", "landfill": "waste", "recycling": "waste"}
+MERGE_M = 20
+
+
+def _osm_age_y(ts, today=None):
+    try:
+        d = dt.datetime.strptime(ts[:10], "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+    return ((today or dt.date.today()) - d).days / 365.25
+
+
+def _past(date_str, today=None):
+    """True when an OSM date (YYYY, YYYY-MM or YYYY-MM-DD) is before today."""
+    parts = (date_str or "").strip()[:10].split("-")
+    try:
+        y, m, d = int(parts[0]), int(parts[1]) if len(parts) > 1 else 12, int(parts[2]) if len(parts) > 2 else 28
+        return dt.date(y, m, d) < (today or dt.date.today())
+    except (ValueError, IndexError):
+        return False
+
+
+def _marked(t, words):
+    if any(k.split(":")[0] in ("disused", "abandoned", "was", "demolished", "razed") for k in t):
+        return True
+    text = " ".join(str(t.get(k, "")) for k in ("name", "note", "description", "abandoned", "disused")).lower()
+    return any(w in text for w in words)
+
+
+def _merge_sites(pts):
+    """Collapse elements of one cemetery or waste yard into one point (the element with the largest box)."""
+    keep, rest = [], []
+    for o in pts:
+        (rest if o["kind"] in MERGE_FAMILY else keep).append(o)
+    rest.sort(key=lambda o: -o["_box_m2"])
+    out = []
+    for o in rest:
+        s, w, n, e = o["_box"]
+        hit = False
+        for k in out:
+            if MERGE_FAMILY[k["kind"]] != MERGE_FAMILY[o["kind"]]:
+                continue
+            ks, kw, kn, ke = k["_box"]
+            pad_lat = MERGE_M / 111_320
+            pad_lon = MERGE_M / (111_320 * math.cos(math.radians(o["lat"])))
+            if s <= kn + pad_lat and n >= ks - pad_lat and w <= ke + pad_lon and e >= kw - pad_lon:
+                hit = True
+                break
+        if not hit:
+            out.append(o)
+    return keep + out
+
+
+def osm_points(lat, lon, r, today=None):
     a = f"(around:{r},{lat},{lon})"
+    # `out bb meta`: the box gives the center (Overpass's own center is the box center) and the merge test;
+    # meta gives the last-edit date. User fields come back too and are never read or stored.
     q = f"""[out:json][timeout:40];
 (
  nwr{a}[shop~"^(tyres|car_repair)$"];
@@ -406,7 +469,7 @@ def osm_points(lat, lon, r):
  nwr{a}[amenity=recycling][recycling_type=centre];
  nwr{a}[amenity~"^(waste_transfer_station|scrapyard)$"];
 );
-out center tags;"""
+out bb meta;"""
     body = urllib.parse.urlencode({"data": q}).encode()
     for i, url in enumerate(OVERPASS):  # the main instance often answers 502/504 under load
         try:
@@ -418,9 +481,14 @@ out center tags;"""
     out = []
     for el in js.get("elements", []):
         t = el.get("tags", {})
-        c = el.get("center") or {"lat": el.get("lat"), "lon": el.get("lon")}
-        if c.get("lat") is None:
+        bb = el.get("bounds")
+        if bb:
+            box = (bb["minlat"], bb["minlon"], bb["maxlat"], bb["maxlon"])
+        elif el.get("lat") is not None:
+            box = (el["lat"], el["lon"], el["lat"], el["lon"])
+        else:
             continue
+        c = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
         lu, shop, am = t.get("landuse"), t.get("shop"), t.get("amenity")
         if shop == "tyres":
             k = "tyres"
@@ -436,8 +504,25 @@ out center tags;"""
             k = lu
         else:
             continue
-        out.append(dict(kind=k, lat=round(c["lat"], 6), lon=round(c["lon"], 6), area_m2=None,
-                        name=t.get("name"), osm=f"https://www.openstreetmap.org/{el['type']}/{el['id']}"))
+        extra = {}
+        if k == "construction":
+            age = _osm_age_y(el.get("timestamp"), today)
+            stalled = _marked(t, ("abandon", "parad", "embargad"))
+            if _past(t.get("opening_date"), today) and not stalled:
+                continue  # the building has opened
+            if age is not None and age > CONSTRUCTION_MAX_AGE_Y and not stalled:
+                continue  # most of these are finished buildings
+            extra["mapped_year"] = int(el["timestamp"][:4]) if el.get("timestamp") else None
+            extra["stalled"] = stalled
+        if k == "landfill" and _marked(t, CLOSED_WORDS):
+            continue
+        h = (box[2] - box[0]) * 111_320
+        w = (box[3] - box[1]) * 111_320 * math.cos(math.radians(c[0]))
+        out.append(dict(kind=k, lat=round(c[0], 6), lon=round(c[1], 6), area_m2=None, name=t.get("name"),
+                        osm=f"https://www.openstreetmap.org/{el['type']}/{el['id']}", _box=box, _box_m2=h * w, **extra))
+    out = _merge_sites(out)
+    for o in out:
+        o.pop("_box"), o.pop("_box_m2")
     return out
 
 

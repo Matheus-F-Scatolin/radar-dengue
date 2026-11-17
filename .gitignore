@@ -22,3 +22,4 @@ demo/shared/crops/
 
 # Detector eval set: imagery and crops stay local (Esri terms; municipal photos show private homes)
 scanner/eval/*/images/
+scanner/places/landuse_test/*/images/

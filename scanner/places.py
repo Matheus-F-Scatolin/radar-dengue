@@ -85,6 +85,10 @@ KIND_ORDER = ["tyres", "scrap_yard", "recycling", "cemetery", "car_repair"]
 # management shows up on funeral offices (checked at Venda Nova, 17 Nov 2026).
 MAIN_ONLY = {"4530705", "9603301"}
 UA = {"User-Agent": "radar-dengue-prototype/0.1"}
+# Kinds the registers list but strategic_points() leaves out. Cemetery: a register row is where a funeral or
+# cemetery company is registered, not where it buries; in BH 1 of 7 register points sat on a cemetery, while
+# OSM found 64 of 66 official cemeteries in BH, SP and Rio (places/landuse_test/cemeteries/results.md).
+SKIP_KINDS = {"cemetery"}
 
 
 def _get_json(url, tries=3):
@@ -247,15 +251,17 @@ def dedup(first, second, same_m=40):
     return out
 
 
-def strategic_points(lat, lon, r, sources=("pbh", "overture"), min_confidence=0.0, fixed_only=True, same_m=40):
+def strategic_points(lat, lon, r, sources=("pbh", "overture"), min_confidence=0.0, fixed_only=True, same_m=40,
+                     skip_kinds=SKIP_KINDS):
     """Strategic places within r metres, shaped like scan.osm_points() items (kind, lat, lon, area_m2, name)
     plus source, ref and detail. `pbh` covers Belo Horizonte only; `overture` covers Brazil. An Overture
-    point is dropped when a PBH point of the same kind lies within same_m metres. name is always None."""
+    point is dropped when a PBH point of the same kind lies within same_m metres. Kinds in skip_kinds are left
+    out (SKIP_KINDS: cemeteries come from OSM only). name is always None."""
     out = []
     if "pbh" in sources:
         pts = []
         for id_, kind, cnae, la, lo, _, x in _near("pbh", lat, lon, r):
-            if fixed_only and not x["fixed"]:
+            if (fixed_only and not x["fixed"]) or kind in skip_kinds:
                 continue
             pts.append(dict(kind=kind, lat=round(la, 6), lon=round(lo, 6), area_m2=None, name=None,
                             source="pbh-atividade-economica", ref=f"pbh:{id_}", detail=f"CNAE {cnae}",
@@ -264,7 +270,7 @@ def strategic_points(lat, lon, r, sources=("pbh", "overture"), min_confidence=0.
     if "overture" in sources:
         pts = []
         for id_, kind, cat, la, lo, conf, x in _near("overture", lat, lon, r):
-            if conf is not None and conf < min_confidence:
+            if (conf is not None and conf < min_confidence) or kind in skip_kinds:
                 continue
             pts.append(dict(kind=kind, lat=round(la, 6), lon=round(lo, 6), area_m2=None, name=None,
                             source="overture", ref=f"overture:{id_}", detail=cat,

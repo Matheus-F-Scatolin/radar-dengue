@@ -78,8 +78,8 @@
   var KIND_PLURAL = {
     pool: ['pool', 'pools'], tank: ['open water tank', 'open water tanks'], water_tank: ['water tank', 'water tanks'],
     tarp: ['tarp', 'tarps'], pond: ['pond', 'ponds'], tyres: ['tyre shop', 'tyre shops'], scrap_yard: ['scrap yard', 'scrap yards'],
-    recycling: ['recycling depot', 'recycling depots'], cemetery: ['cemetery', 'cemeteries'], landfill: ['dump', 'dumps'],
-    construction: ['building site', 'building sites'], brownfield: ['vacant lot', 'vacant lots'], car_repair: ['car repair shop', 'car repair shops']
+    recycling: ['recycling or waste depot', 'recycling or waste depots'], cemetery: ['cemetery', 'cemeteries'], landfill: ['mapped waste site', 'mapped waste sites'],
+    construction: ['possible building site', 'possible building sites'], brownfield: ['vacant lot', 'vacant lots'], car_repair: ['car repair shop', 'car repair shops']
   };
   var KIND_ORDER = ['pool', 'tank', 'water_tank', 'tarp', 'pond', 'tyres', 'scrap_yard', 'recycling', 'cemetery', 'landfill', 'construction', 'brownfield', 'car_repair'];
   var POINT_KINDS = ['tyres', 'scrap_yard', 'recycling', 'cemetery', 'landfill', 'construction', 'brownfield', 'car_repair'];
