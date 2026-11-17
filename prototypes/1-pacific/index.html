@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar Dengue · Pacific to your block (prototype 1)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!--
+  STAGE: one fixed layer behind the copy. app.js drives a single "camera" from scroll:
+  Pacific globe -> Brazil + 27 capitals -> zoom to Belo Horizonte -> aerial block with a 500 m circle -> scan.
+  The globe, the aerial image, the darkening, the 500 m ring and the sweep are all drawn on one canvas from the
+  same projection, so the image cannot slide against the map. Only the scan markers, the ring label and the
+  image credit are HTML, placed on the final (static) image box.
+
+  FUTURE FILM: the <canvas id="globe"> plus the zoom in app.js (camera()) is the part a pre-rendered Blender / 3D
+  film could replace: render the Pacific-to-block move as a scrubbable image sequence and swap the canvas for it.
+  Keep the HTML overlays (season panel, scan markers) on top, so every number still comes from ../shared/data.js
+  and keeps its source line.
+-->
+<div id="stage" aria-hidden="true">
+  <canvas id="globe"></canvas>
+  <div id="aerial">
+    <div id="ringlabel">500 m</div>
+    <div id="markers"></div>
+    <div id="credit"></div>
+  </div>
+</div>
+
+<!-- Brazil, season by season: one fixed panel. Season + count, one message, source in small type
+     (desktop: a left column; phones: season and source on top, message at the bottom, map in between). -->
+<div id="brpanel" class="fade">
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-season" id="hudSeason">2009-10</div>
+      <div class="hud-flag" id="hudFlag">Strong El Niño<span id="hudOni"></span></div>
+    </div>
+    <div class="hud-count"><b id="hudCount">10</b> of 27 capitals in a bad dengue year</div>
+    <svg id="bars" viewBox="0 0 340 52" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </div>
+  <div id="brmsg">
+    <div class="msgs">
+      <p class="msg" id="msgScrub">Each dot is a capital. It lights up in a bad dengue year.</p>
+      <div class="msg" id="msgHold">
+        <p class="lead">Strong El Niños came before Brazil's worst dengue years.</p>
+        <p class="small">The three strong El Niño seasons had <b id="strongCounts">10, 13 and 23</b> of 27 capitals in a
+          bad year; the other seasons, a median of <b id="otherMedian">7</b>. 2023-24 was Brazil's record dengue year.</p>
+        <p class="caveat">Three events: a pattern, not proof. Immunity and the virus type also decide a season.</p>
+      </div>
+    </div>
+  </div>
+  <p class="src" id="brsrc">Bad year: one of that capital's worst quarter of the 17 seasons, 2009-10 to 2025-26, by
+    January–June cases. Source: InfoDengue (cases), NOAA ONI (El Niño strength). Analysis: Radar Dengue,
+    exploratory.</p>
+</div>
+
+<main id="story">
+
+  <!-- 0. Why now -->
+  <section class="step" id="s-hero">
+    <div class="card hero fade" data-t="-1,0.55">
+      <p class="kicker">Radar Dengue</p>
+      <h1>A strong El Niño is coming.</h1>
+      <p>A strong to very strong El Niño is likely through January–March 2027 (more than 79% chance),
+        with about a 60% chance it is the strongest since 1950.</p>
+      <p class="src">Source: NOAA Climate Prediction Center, ENSO discussion, 12 Nov 2026.
+        The orange glow on the globe is an illustration, not data.</p>
+      <p class="scroll">Scroll</p>
+    </div>
+  </section>
+
+  <!-- 1-3. Transit to Brazil, season scrub, land on 2023-24. The visible copy is the fixed #brpanel above;
+       these sections only give the scroll its length. -->
+  <section class="step" id="s-transit"></section>
+  <section class="step tall" id="s-scrub"></section>
+  <section class="step" id="s-hold"></section>
+
+  <!-- 4. The turn -->
+  <section class="step tall" id="s-zoom">
+    <div class="card fade" data-t="4.05,4.97">
+      <h2>The epidemic is national. The mosquito is local.</h2>
+      <blockquote>“In their lifetime, these mosquitoes will only fly a few blocks.”<cite>CDC</cite></blockquote>
+      <p>In Rio de Janeiro, <b>90%</b> of marked females stayed within <b>500 m</b>.</p>
+      <p class="src">Maciel-de-Freitas &amp; Lourenço-de-Oliveira, Rev Saúde Pública, 2009.
+        CDC, “Life cycle of Aedes mosquitoes”.</p>
+    </div>
+  </section>
+
+  <!-- 5. The scan -->
+  <section class="step tall" id="s-scan">
+    <div class="card fade" data-t="5.0,6.0">
+      <h2>Your 500 m, seen from above.</h2>
+      <p class="place" id="place"></p>
+      <ul class="counts">
+        <li><i class="g pool"></i><b id="cPool">0</b> pools</li>
+        <li><i class="g tank"></i><b id="cTank">0</b> open tanks</li>
+        <li><i class="g tarp"></i><b id="cTarp">0</b> tarps</li>
+      </ul>
+      <p class="small">Places to check, not foci.</p>
+      <ul class="context">
+        <li><b class="heat" id="heat"></b> <span id="heatTxt"></span></li>
+        <li><b id="low"></b> <span id="lowTxt"></span></li>
+      </ul>
+      <p class="limit">Most breeding sites are invisible from above: pots, bottles, anything under a roof.</p>
+    </div>
+  </section>
+
+  <!-- 6. Call to action + sources -->
+  <section class="end" id="s-end">
+    <div class="cta">
+      <h2>See your 500 m.</h2>
+      <p>Share a location. Radar Dengue looks at the 500 m around it from above and shows places worth checking.</p>
+      <button id="locate" type="button">Use my location</button>
+      <p class="small" id="locateMsg">&nbsp;</p>
+      <p class="limit">Most breeding sites are invisible from above. A pool is a place to check, not a focus.
+        The image may be months old. No risk score, no forecast for your street.</p>
+      <p class="src">Prototype 1 of 3 · “Pacific to your block” · rough sketch, not a finished site.</p>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="world.js"></script>
+<script src="../shared/data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Downloaded datasets, prepared tiles, trained weights and run outputs never go in git.
+data/
+runs/
+out/
+*.pth
+*.ckpt

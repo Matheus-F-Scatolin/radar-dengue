@@ -14,7 +14,9 @@ metres in its life, so 500 m already covers every site that can reach the person
 
 Outputs in `out/<lat>_<lon>_<radius>m/`: `sites.json` (sites plus run metadata: imagery date, Sentinel-2 scene,
 counts, what was filtered), `sites.csv`, `sites.kml`, `map.jpg` (circle and numbered markers, red = high,
-orange = medium, blue = low priority) and `gallery.jpg` (50 m crop per site, first 60).
+orange = medium, blue = low priority), `gallery.jpg` (50 m crop per site, first 60) and, when the crop
+classifier runs, `gallery_dropped.jpg` (the colour-detector hits it rejected, captioned with its label and
+probability, for checking what it threw away).
 
 ## Sources
 
@@ -44,6 +46,29 @@ orange = medium, blue = low priority) and `gallery.jpg` (50 m crop per site, fir
   shadows in tree canopy had V 73–95, the rest 110+.
 - The unreliable "greenish" pool tone was removed.
 
+## Second stage: crop classifier (17 Nov 2026)
+
+At zoom 19 the colour rules above are replaced by a classifier. The colour detector runs without its two cuts
+(blue−red ≥ 80, tarp V ≥ 100), pool and tarp hits are deduplicated against each other (8 m), and each
+candidate's 24 m crop is embedded with frozen RemoteCLIP ViT-B/32 and classified by a logistic regression into
+pool / water_tank / tarp / not_a_target. Pool, water_tank and tarp are kept (as `pool`, `tank`, `tarp`); the
+rest are dropped. The decision is the most probable class; no threshold is tuned.
+
+- Model: `classifier/model.json` (coefficients, scaler, label map, backbone id; 41 KB, no image data), trained
+  by `classifier/train.py --save` on all 649 silver-labelled candidates of the five eval cities. Inference code:
+  `classifier/stage2.py`. Evaluation, leave one city out: keep/drop precision 0.87, recall 0.94 pooled vs 0.67 /
+  0.75 for the colour rule; details and the Recife failure in `classifier/README.md`.
+- Requirements: `classifier/requirements.txt` (torch, open_clip). The RemoteCLIP weights (Apache-2.0) download
+  from Hugging Face on first use (~600 MB).
+- Fields added, nothing removed: per site `classifier` = {label, p, p_target} (p of the winning class;
+  p_target = 1 − P(not_a_target)) and `det_kind` (the colour detector's kind); `meta.classifier` = model id,
+  device, candidates, kept, dropped, counts by label, how many the colour rule would have kept, agreement with
+  it, seconds.
+- Falls back to the colour rule, saying why in `meta.classifier`: at zoom 18 (`skipped`; the model only saw
+  zoom-19 crops), if torch, open_clip or the weights are missing (`error`), or with `--no-classifier`.
+- Cost: about 5 s per process to import torch and load the model (once; the API keeps it loaded), then about
+  0.5 s per 100 candidates on Apple MPS.
+
 ## Test runs (16 Nov 2026)
 
 | Point | Radius | Result |
@@ -51,6 +76,31 @@ orange = medium, blue = low priority) and `gallery.jpg` (50 m crop per site, fir
 | Brumadinho centre (−20.148, −44.208) | 1 km | 11 pools/tanks, 10 tarps; matches the first run inside the same circle (12 pools, 10 tarps) after the colour check drops 2. No open water in the circle on the 3 Nov 2026 scene. |
 | Pampulha, BH (−19.852, −43.985) | 500 m | 99 pools/tanks, 28 tarps, 1 pond. About 54 of the first 60 in the gallery are pools; the misses are blue/green sports courts and a couple of roofs. |
 | Venda Nova, BH (−19.8165, −43.9555) | 500 m | 17 pools/tanks, 17 tarps. |
+
+### Colour rule vs crop classifier (17 Nov 2026)
+
+Same mosaic, `--no-classifier` vs default, 500 m, Esri zoom 19. Sites are inside the circle; candidates are
+all detector hits in the mosaic.
+
+| Point | Imagery | Colour rule: pool / tank / tarp | Classifier: pool / tank / tarp | Candidates kept by classifier (rule) |
+|---|---|---|---|---|
+| Venda Nova, BH (−19.8165, −43.9555) | 25 Dec 2025, bright | 15 / 2 / 17 (34) | 21 / 2 / 5 (28) | 52 of 112 (54) |
+| Irajá, Rio (−22.8368, −43.3242) | 16 Jun 2025, low sun, long shadows | 3 / 0 / 27 (30) | 19 / 0 / 30 (49) | 96 of 223 (45) |
+
+Read from the galleries (no labels, one look each):
+
+- **Venda Nova: better.** The classifier drops the roofs, glass, car parks, solar panels and vehicles the rule
+  called tarps, and adds pools the rule dropped or called tarps (a round garden pool among them). Left: about
+  three blue tarps called pool and one rooftop "tank"; one plausible dark-blue tarp dropped. Caveat: 37 of the
+  BH eval candidates the model was trained on lie inside this circle, so part of it is in-sample.
+- **Irajá: worse.** Many shadowed grey roofs come back as pool or tarp (kept tarps mostly have p 0.48–0.62), a
+  cluster of blue rooftop water tanks is called a pool, and at least two clear blue tarps are dropped (p 0.65
+  and 0.72 not_a_target). The same neighbourhood from IPP's 2024 ortho photo was classified well in the
+  leave-one-city-out test (Rio P 0.92 / R 1.00), so this is the imagery, not the place: the only Esri imagery
+  in training is BH's, and this capture is darker with longer shadows (10th-percentile brightness 24 vs 31–49
+  in the BH, DF, Rio and SP training windows).
+- A threshold on p_target does not fix it: at 0.7 Irajá still keeps 33 sites and Venda Nova starts losing
+  pools; at 0.8, 24 and 19. Five thresholds were looked at, after seeing Irajá; none was adopted.
 
 OpenStreetMap returned 0 strategic points within 500 m at both BH points, and 3 within 1.5 km of Venda Nova
 (two cemeteries, one building site). Tyre shops and scrap yards are barely mapped in BH, so this layer needs
@@ -62,8 +112,15 @@ another source: the prefeitura's own register of pontos estratégicos, or a plac
   cannot tell. In the Brumadinho case it is also 3.5 years old.
 - **Most household foci are invisible from above**: plant pots, bottles, rubbish (LIRAa groups B and D2), and
   anything under a roof.
-- Sports courts are the main remaining pool false positive; a shape/texture check or a small trained
-  classifier on labelled crops would be the next step.
+- **The crop classifier is trained on silver labels** (made by a Claude model, not yet audited) from five
+  cities, four of them municipal ortho photos. It transfers badly to imagery unlike its training set: dark,
+  low-sun Esri captures (Irajá above) and coarse 0.5 m imagery (Recife, in `classifier/README.md`). Blue roofs
+  and sports courts are still kept sometimes (45% and 31% of those held out). Training on Esri crops from more
+  cities is the obvious next step. Adding UFMG's human-labelled BH pools and tanks (Google Earth imagery) cut
+  Irajá's shadowed-roof hits but made the five-city held-out results worse, so it is not used
+  (`classifier/README.md`).
+- At zoom 18 (where Esri has no zoom 19) the old colour rule still runs; sports courts are its main pool
+  false positive.
 - Esri tiles are fine for a prototype. A product needs a licensed source.
 - Overpass is slow and flaky (25 s to over 4 min, occasional 502); a failure is recorded in `meta.osm.error`
   and the scan still completes.

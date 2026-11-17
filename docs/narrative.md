@@ -8,29 +8,64 @@ file is the input for that work, not the copy itself. UI copy is in English.
 Share your location, and Radar Dengue looks at the 500 m around you from above: the places where the mosquito
 can breed, and whether your block has the traits that went with more dengue. Then it tells you what to check.
 
-Why 500 m: *Aedes aegypti* rarely flies more than a few hundred metres in its life, so every site that can
-reach your house is inside that circle.
+Why 500 m: *Aedes aegypti* stays close to where it hatched, so the sites that can reach your house are near it.
+Sources checked 16 Nov 2026:
+- CDC, "Life cycle of Aedes mosquitoes" (page dated 16 Apr 2024): "In their lifetime, these mosquitoes will only
+  fly a few blocks." https://www.cdc.gov/mosquitoes/about/life-cycle-of-aedes-mosquitoes.html
+- Maciel-de-Freitas R, Lourenço-de-Oliveira R. 2009. Presumed unconstrained dispersal of *Aedes aegypti* in the
+  city of Rio de Janeiro, Brazil. Rev Saúde Pública 43(1). doi:10.1590/S0034-89102009000100002. Mark-release-
+  recapture in Olaria, Rio, Dec 2006: 50% of females flew up to 350 m and **90% up to 500 m**; mean 288 m;
+  farthest 690 m (one female). The authors recommend acting in "a radius of at least 500 m" around a case.
+  This is the reason for the 500 m circle.
+- Do not write "it flies at most 200 m". No source supports it, and the Rio study found 69% went beyond 200 m.
+- Not verified (pages unreadable): Harrington et al. 2005 (Am J Trop Med Hyg 72(2), most females stay in the
+  same or next house) and Honório et al. 2003 (Mem Inst Oswaldo Cruz 98(2), up to ~800 m, known only as cited by
+  Maciel-de-Freitas). Do not quote them until read.
 
 ## Why now (kept from Dengue Alert)
 
-**El Niño is expected to push dengue up in 2027.**
+**A strong El Niño is under way, and strong El Niños have come before Brazil's worst dengue years.**
 
-- On 4 Nov 2026, Brazil's Health Ministry told the press it expects dengue cases to rise **20% to 40%** next
-  year under El Niño. It did not publish the figures behind it.
-- Sources, checked 10 Nov 2026:
-  - Folhapress, 4 Nov 2026, as republished by ES Hoje: https://eshoje.com.br/?p=907027
-  - Ministério da Saúde, Nota Informativa nº 10/2026 (arboviruses and El Niño, 2026/2027):
-    https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/estudos-e-notas-informativas/2026/nota-informativa-no-10-2026-cgarb-dedt-svsa-ms.pdf/@@download/file
-- Always say the figures were not detailed. Cite the press report and the Nota, never "the Ministry
-  published a forecast".
+The forecast:
+- NOAA CPC, ENSO Diagnostic Discussion, 12 Nov 2026: strong to very strong El Niño likely through Jan–Mar 2027
+  (> 79% chance), with a real chance of a record-strength event. Source:
+  https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml (checked 16 Nov 2026).
+  Synopsis: "a strong-to-very strong El Niño likely through January-March 2027 (remaining greater than a 79%
+  chance)". Chance of a historic event (3-month RONI ≥ +2.5 °C, above any El Niño since 1950): "~60%" for
+  Oct–Dec and Nov–Jan. Next update 10 Dec 2026; recheck before launch.
 
-**Our own evidence that El Niño matters** (`research/el-nino/`, Belo Horizonte, 17 seasons):
-- 3 of the 4 biggest dengue seasons followed an El Niño summer.
-- Median January–June cases: 105,805 after El Niño, 6,552 after La Niña.
-- The link we can show is heat: El Niño summers ran +0.5 °C warmer, and warmer summers went with bigger seasons
-  (ρ = 0.71). Rain did not (ρ = −0.24); the wettest summer had one of the smallest seasons.
-- Caveat to keep next to it: a pattern, not proof. Immunity and the virus type also decide a season, and
-  2012-13 was big without El Niño.
+What Brazil's health authorities said (checked 16 Nov 2026; three different sources, never mix them):
+- **Press interview, 4 Nov 2026.** The Health Ministry "estimou alta de 20% a 40% de casos de dengue no próximo
+  ano", and "não detalhou os dados" (Folhapress, republished by ES Hoje:
+  https://eshoje.com.br/?p=907027). Attribute it as "the Health Ministry told the press" and say no data were
+  given. The figure is not in the Ministry's technical note.
+- **Nota Informativa nº 10/2026-CGARB/DEDT/SVSA/MS, 5 Jul 2026.** Alert about more arbovirus cases in
+  2026/2027 because of El Niño.
+  https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/estudos-e-notas-informativas/2026/nota-informativa-no-10-2026-cgarb-dedt-svsa-ms.pdf/@@download/file
+  - It names 2015/2016 and 2023/2024 as the last medium-to-strong El Niños, when "o Brasil passou por grandes
+    epidemias de arboviroses".
+  - InfoDengue model: about 1.7 million suspected cases in 2027 (range 1.04 to 5.6 million), about 1 million
+    probable, average "semelhantes aos de 2025".
+  - A super El Niño: the Southeast "poderá apresentar o dobro dos casos" vs a second half-year without El Niño;
+    South about +20%; North +10%; no aggravating effect expected for the Northeast and Center-West.
+  - Written when a moderate-to-strong event was forecast; the forecast is now stronger (NOAA above).
+- **Fiocruz report, early Oct 2026, as reported in the same Folhapress article** (not read directly): about
+  1.5 million probable cases in 2027 without El Niño; under a strong El Niño, Sep 2026 to early 2027, rises of
+  49% (Northeast) to 138% (South), +85% in the Southeast. Partial period, not a full-year projection.
+- Never write "the Ministry forecasts a 20–40% rise" as if it were published. Never call the Nota a 20–40% source.
+
+**Our own evidence: the 27 state capitals** (`research/el-nino/capitals/`, 17 seasons, InfoDengue + NOAA ONI):
+- The three strong El Niño summers since 2009 came before the seasons with the most capitals in a bad dengue
+  year: 10, 13 and 23 of 27, against a median of 7 in other seasons (permutation p = 0.006). 2023-24, the
+  national record (about 6.5 million probable cases), put 23 of 27 capitals in a bad year.
+- Weak or moderate El Niños did not stand out (median 6). The forecast event is strong, which is why it matters.
+- Caveat to keep next to it: three events, a pattern, not proof. Immunity and the virus type also decide a
+  season (DENV-3 returned in 2024). This is exploratory.
+- Do not lead with Belo Horizonte. BH is the most extreme capital (3 of its 4 biggest seasons followed El Niño;
+  `research/el-nino/README.md`), and the Southeast without BH shows no El Niño effect. Use BH only as a
+  close-up, not as the evidence.
+- The heat link from BH still holds as the mechanism to name: El Niño summers ran warmer, and warmer summers
+  went with bigger seasons (ρ = 0.71); rain did not (ρ = −0.24).
 
 **From the Pacific to your block.** The same variable works at street scale. Built ground that runs hotter
 than the area around it had more dengue at the same wealth level in BH, São Paulo, Rio and Recife

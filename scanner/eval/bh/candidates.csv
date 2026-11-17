@@ -1,0 +1,138 @@
+id,city,neighbourhood,source,z,mpp,lat,lon,det_kind,area_m2,b_r,v_mean,passes_filter,label,tank_open,confidence,note,labeler
+bh-vnw-c001,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.815326,-43.959557,pool,41.0,111,,True,pool,na,high,light blue pool,claude-opus-5-5
+bh-vnw-c002,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.811585,-43.95878,pool,7.4,84,,True,pool,na,high,small pool,claude-opus-5-5
+bh-vnw-c003,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814672,-43.960412,tank,3.2,51,,False,other,na,medium,kerb of traffic island,claude-opus-5-5
+bh-vnw-c004,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.815656,-43.958076,tarp,3.5,,115,True,unsure,na,low,dull blue patch on dark roof,claude-opus-5-5
+bh-vnw-c005,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.815739,-43.96057,tarp,32.4,,126,True,tarp,na,medium,blue sheet with folds on roof,claude-opus-5-5
+bh-vnw-c006,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813516,-43.957365,tarp,2.6,,113,True,vehicle,na,high,blue car on avenue,claude-opus-5-5
+bh-vnw-c007,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814574,-43.956833,pool,11.7,130,,True,pool,na,high,deep blue pool,claude-opus-5-5
+bh-vnw-c008,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813231,-43.958805,tarp,46.1,,86,False,solar_panel,na,medium,dark blue panel rows,claude-opus-5-5
+bh-vnw-c009,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.815463,-43.96062,tank,2.8,53,,False,roof,na,medium,grey metal roof,claude-opus-5-5
+bh-vnw-c010,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813939,-43.959938,tank,5.4,50,,False,roof,na,medium,grey-blue roof strip or skylight,claude-opus-5-5
+bh-vnw-c011,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.812392,-43.960415,tank,4.0,54,,False,other,na,low,blue strip along wall or gutter,claude-opus-5-5
+bh-vnw-c012,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814134,-43.958477,tank,4.3,58,,False,unsure,na,low,teal rectangle in yard; small pool or tank,claude-opus-5-5
+bh-vnw-c013,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.811931,-43.957603,tarp,10.5,,125,True,tarp,na,low,bright blue rectangle on roof; tarp or painted roof,claude-opus-5-5
+bh-vnw-c014,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814247,-43.958453,pool,57.9,58,,False,roof,na,medium,light blue-grey roof next to solar panels,claude-opus-5-5
+bh-vnw-c015,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.812145,-43.957654,pool,10.7,82,,True,pool,na,medium,small cyan pool partly shaded,claude-opus-5-5
+bh-vnw-c016,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.812394,-43.960297,pool,47.7,63,,False,roof,na,high,metal roof,claude-opus-5-5
+bh-vnw-c017,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.815581,-43.957211,pool,6.5,60,,False,roof,na,medium,grey-blue terrace roof,claude-opus-5-5
+bh-vnw-c018,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.812561,-43.956931,pool,28.7,137,,True,pool,na,high,pool on building terrace,claude-opus-5-5
+bh-vnw-c019,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.811788,-43.959554,tarp,2.9,,93,False,water_tank,unsure,low,dark blue round object on roof,claude-opus-5-5
+bh-vnw-c020,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814556,-43.956843,tarp,10.5,,130,True,pool,na,high,blue pool,claude-opus-5-5
+bh-vnw-c021,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813193,-43.958885,tarp,53.5,,93,False,solar_panel,na,medium,dark blue panel arrays,claude-opus-5-5
+bh-vnw-c022,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813821,-43.959072,pool,18.6,138,,True,pool,na,high,light blue pool,claude-opus-5-5
+bh-vnw-c023,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.815387,-43.956551,tarp,8.3,,131,True,unsure,na,low,bluish blob on dark roof,claude-opus-5-5
+bh-vnw-c024,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.81252,-43.960489,pool,45.3,52,,False,roof,na,low,blue gutter or strip on roof,claude-opus-5-5
+bh-vnw-c025,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813983,-43.958828,pool,15.8,107,,True,pool,na,high,light blue pool,claude-opus-5-5
+bh-vnw-c026,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814624,-43.960352,pool,11.4,42,,False,other,na,medium,kerb of traffic island,claude-opus-5-5
+bh-vnw-c027,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813827,-43.959726,pool,6.3,77,,False,unsure,na,low,teal rectangle by wall; pool or roof,claude-opus-5-5
+bh-vnsw-c001,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.819461,-43.959602,pool,35.0,78,,False,unsure,na,low,grey-blue rectangle under trees; dull pool or court,claude-opus-5-5
+bh-vnsw-c002,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.82116,-43.960696,tank,3.6,76,,False,unsure,na,low,grey-blue strip between houses; roof or court,claude-opus-5-5
+bh-vnsw-c003,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818431,-43.958618,pool,41.1,133,,True,sports_court,na,high,blue court with lines,claude-opus-5-5
+bh-vnsw-c004,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.821187,-43.960313,pool,132.6,46,,False,sports_court,na,high,basketball court,claude-opus-5-5
+bh-vnsw-c005,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818889,-43.960379,pool,7.0,100,,True,pool,na,high,small cyan pool,claude-opus-5-5
+bh-vnsw-c006,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.820074,-43.956711,tank,5.0,111,,True,pool,na,medium,small cyan pool in garden,claude-opus-5-5
+bh-vnsw-c007,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.820564,-43.956714,tank,2.7,65,,False,roof,na,medium,metal roof with glare,claude-opus-5-5
+bh-vnsw-c008,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818308,-43.958892,tank,3.2,69,,False,roof,na,low,pale blue-grey roof under trees,claude-opus-5-5
+bh-vnsw-c009,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818727,-43.960727,tarp,4.4,,90,False,tarp,na,medium,crumpled blue plastic in yard,claude-opus-5-5
+bh-vnsw-c010,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818717,-43.960232,pool,19.8,93,,True,roof,na,medium,grey-blue metal roof,claude-opus-5-5
+bh-vnsw-c011,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.82063,-43.956594,tank,4.7,64,,False,roof,na,medium,metal roof,claude-opus-5-5
+bh-vnsw-c012,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.819177,-43.960124,pool,21.7,139,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-vnsw-c013,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.819514,-43.959831,tarp,3.2,,91,False,unsure,na,low,blue object by street; tarp or vehicle,claude-opus-5-5
+bh-vnsw-c014,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.820149,-43.959867,pool,22.6,65,,False,roof,na,medium,grey roof,claude-opus-5-5
+bh-vnsw-c015,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.820048,-43.957897,pool,7.9,79,,False,roof,na,medium,grey roof,claude-opus-5-5
+bh-vnsw-c016,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.819024,-43.960023,pool,7.3,80,,True,pool,na,high,small pool,claude-opus-5-5
+bh-vnsw-c017,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.820151,-43.9573,pool,12.9,72,,False,roof,na,medium,grey roof,claude-opus-5-5
+bh-vnsw-c018,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818425,-43.958595,tarp,25.9,,142,True,sports_court,na,medium,blue court with lines,claude-opus-5-5
+bh-vnsw-c019,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.821199,-43.959621,pool,6.3,96,,True,roof,na,low,teal glass strip on building,claude-opus-5-5
+bh-vnsw-c020,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.817579,-43.957864,pool,120.2,147,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-vnsw-c021,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.81738,-43.958744,tarp,2.7,,102,True,tarp,na,low,blue rectangle on dark roof; tarp or tank,claude-opus-5-5
+bh-vne-c001,bh,vne,esri_world_imagery_cache,19,0.2809,-19.815181,-43.95061,pool,6.5,63,,False,roof,na,medium,grey-blue roof,claude-opus-5-5
+bh-vne-c002,bh,vne,esri_world_imagery_cache,19,0.2809,-19.813194,-43.950442,tarp,3.2,,149,True,unsure,na,low,blue oval on roof; tank or tarp,claude-opus-5-5
+bh-vne-c003,bh,vne,esri_world_imagery_cache,19,0.2809,-19.814653,-43.953366,pool,10.7,80,,True,solar_panel,na,medium,panel rows over parking,claude-opus-5-5
+bh-vne-c004,bh,vne,esri_world_imagery_cache,19,0.2809,-19.81571,-43.954456,tarp,19.6,,139,True,solar_panel,na,low,dark blue strip on roof,claude-opus-5-5
+bh-vne-c005,bh,vne,esri_world_imagery_cache,19,0.2809,-19.811454,-43.954251,pool,44.0,138,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-vne-c006,bh,vne,esri_world_imagery_cache,19,0.2809,-19.814628,-43.953317,tarp,2.9,,127,True,solar_panel,na,medium,panel rows over parking,claude-opus-5-5
+bh-vne-c007,bh,vne,esri_world_imagery_cache,19,0.2809,-19.815338,-43.953801,tarp,11.4,,111,True,solar_panel,na,medium,panel array,claude-opus-5-5
+bh-vne-c008,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812754,-43.950973,pool,8.1,108,,True,pool,na,medium,"small cyan pool, blurred",claude-opus-5-5
+bh-vne-c009,bh,vne,esri_world_imagery_cache,19,0.2809,-19.815338,-43.953707,tarp,3.1,,97,False,solar_panel,na,medium,panel array,claude-opus-5-5
+bh-vne-c010,bh,vne,esri_world_imagery_cache,19,0.2809,-19.81414,-43.95265,tarp,6.5,,146,True,tarp,na,medium,blue sheet on structure by street,claude-opus-5-5
+bh-vne-c011,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812081,-43.954779,pool,10.3,83,,True,roof,na,medium,teal translucent roof strip,claude-opus-5-5
+bh-vne-c012,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812031,-43.954841,pool,7.6,73,,False,roof,na,medium,teal translucent roof strip,claude-opus-5-5
+bh-vne-c013,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812625,-43.951905,tarp,4.7,,108,True,shadow,na,low,blue cast in building shadow,claude-opus-5-5
+bh-vne-c014,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812636,-43.953542,tank,3.2,57,,False,roof,na,low,dark grey-blue roof,claude-opus-5-5
+bh-vne-c015,bh,vne,esri_world_imagery_cache,19,0.2809,-19.814265,-43.954256,tank,3.6,86,,True,pool,na,medium,small cyan pool partly shaded,claude-opus-5-5
+bh-vne-c016,bh,vne,esri_world_imagery_cache,19,0.2809,-19.814788,-43.950233,tarp,28.6,,107,True,tarp,na,medium,dark blue cover with folds,claude-opus-5-5
+bh-vne-c017,bh,vne,esri_world_imagery_cache,19,0.2809,-19.815269,-43.950635,tank,5.6,72,,False,roof,na,high,grey-blue roof,claude-opus-5-5
+bh-vne-c018,bh,vne,esri_world_imagery_cache,19,0.2809,-19.815448,-43.950222,tank,5.9,100,,True,pool,na,high,oval pool,claude-opus-5-5
+bh-vne-c019,bh,vne,esri_world_imagery_cache,19,0.2809,-19.8115,-43.951262,tank,5.1,67,,False,roof,na,low,grey-blue roof,claude-opus-5-5
+bh-vne-c020,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812218,-43.952681,pool,6.2,104,,True,pool,na,medium,small pool among trees,claude-opus-5-5
+bh-vne-c021,bh,vne,esri_world_imagery_cache,19,0.2809,-19.81416,-43.952636,pool,10.7,114,,True,tarp,na,medium,blue tarp,claude-opus-5-5
+bh-vne-c022,bh,vne,esri_world_imagery_cache,19,0.2809,-19.814696,-43.953429,pool,6.9,62,,False,solar_panel,na,medium,panels on roof,claude-opus-5-5
+bh-vne-c023,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812949,-43.950601,pool,9.6,101,,True,pool,na,medium,small pool on terrace,claude-opus-5-5
+bh-vne-c024,bh,vne,esri_world_imagery_cache,19,0.2809,-19.815315,-43.953759,pool,11.1,79,,False,solar_panel,na,medium,panel array,claude-opus-5-5
+bh-vne-c025,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812926,-43.954028,tank,4.7,72,,False,pool,na,medium,teal pool,claude-opus-5-5
+bh-vne-c026,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812045,-43.954157,pool,11.2,118,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-vne-c027,bh,vne,esri_world_imagery_cache,19,0.2809,-19.814323,-43.951696,pool,10.7,108,,True,pool,na,medium,small pool on terrace,claude-opus-5-5
+bh-vne-c028,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812195,-43.953365,tank,3.2,76,,False,roof,na,medium,light blue roof,claude-opus-5-5
+bh-vne-c029,bh,vne,esri_world_imagery_cache,19,0.2809,-19.814488,-43.952159,tarp,29.9,,156,True,tarp,na,low,saturated blue rectangle; tarp or painted surface,claude-opus-5-5
+bh-pamp-c001,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856723,-43.985055,tarp,20.5,,158,True,pool,na,high,deep blue pool,claude-opus-5-5
+bh-pamp-c002,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853165,-43.987398,tarp,22.3,,136,True,pool,na,high,freeform pool,claude-opus-5-5
+bh-pamp-c003,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.8558,-43.987351,pool,27.0,172,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c004,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855304,-43.984182,tarp,4.5,,109,True,pool,na,high,pool partly shaded,claude-opus-5-5
+bh-pamp-c005,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853516,-43.986173,pool,8.0,111,,True,pool,na,medium,blue-grey pool,claude-opus-5-5
+bh-pamp-c006,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853327,-43.985337,tarp,15.5,,124,True,pool,na,high,dark blue pool,claude-opus-5-5
+bh-pamp-c007,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854143,-43.984613,tarp,12.2,,82,False,pool,na,high,dark blue pool,claude-opus-5-5
+bh-pamp-c008,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854061,-43.986434,pool,29.5,145,,True,pool,na,high,triangular pool,claude-opus-5-5
+bh-pamp-c009,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855408,-43.985791,pool,21.5,155,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c010,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856442,-43.984774,pool,16.5,148,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c011,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855097,-43.984776,tarp,6.5,,81,False,pool,na,medium,dark blue pool by house,claude-opus-5-5
+bh-pamp-c012,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856682,-43.985506,pool,8.3,100,,True,pool,na,high,blue pool,claude-opus-5-5
+bh-pamp-c013,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854566,-43.985043,tarp,34.1,,106,True,pool,na,high,freeform pool,claude-opus-5-5
+bh-pamp-c014,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856687,-43.984896,pool,9.4,127,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c015,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854072,-43.984815,tarp,2.5,,118,True,pool,na,high,L-shaped pool,claude-opus-5-5
+bh-pamp-c016,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854047,-43.984835,pool,24.9,141,,True,pool,na,high,same pool as c015,claude-opus-5-5
+bh-pamp-c017,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854721,-43.986418,pool,29.6,165,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c018,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853002,-43.986643,pool,16.1,121,,True,pool,na,high,blue pool,claude-opus-5-5
+bh-pamp-c019,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854349,-43.983031,pool,62.8,131,,True,pool,na,high,blue pool,claude-opus-5-5
+bh-pamp-c020,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856084,-43.984645,pool,23.8,166,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c021,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856945,-43.986354,pool,41.1,159,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c022,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856525,-43.985488,pool,24.4,130,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c023,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855791,-43.983162,pool,34.1,155,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c024,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856541,-43.985098,pool,34.0,189,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c025,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856172,-43.984939,pool,55.4,100,,True,pool,na,high,lap pool partly shaded,claude-opus-5-5
+bh-pamp-c026,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.85498,-43.984275,tarp,9.2,,121,True,pool,na,high,dark blue pool,claude-opus-5-5
+bh-pamp-c027,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856636,-43.983738,pool,32.2,154,,True,pool,na,high,pale pool,claude-opus-5-5
+bh-pamp-c028,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853058,-43.987246,tarp,27.4,,143,True,pool,na,medium,deep blue square; pool likely,claude-opus-5-5
+bh-pamp-c029,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854864,-43.985528,pool,7.5,123,,True,pool,na,medium,pool partly under tree,claude-opus-5-5
+bh-pamp-c030,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856405,-43.986418,tarp,75.7,,148,True,sports_court,na,high,blue football court,claude-opus-5-5
+bh-pamp-c031,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.8541,-43.985881,pool,12.8,119,,True,pool,na,medium,small pool partly shaded,claude-opus-5-5
+bh-pamp-c032,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856222,-43.9848,pool,26.2,143,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c033,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.857082,-43.98301,pool,28.9,168,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c034,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.857009,-43.986486,tarp,22.0,,89,False,pool,na,low,dark navy rectangle; maybe covered pool,claude-opus-5-5
+bh-pamp-c035,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856457,-43.983928,pool,22.2,152,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c036,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855154,-43.984059,pool,14.2,150,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c037,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856453,-43.983659,tarp,17.0,,107,True,pool,na,high,dark blue pool,claude-opus-5-5
+bh-pamp-c038,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.85711,-43.984242,pool,11.8,157,,True,pool,na,high,light blue pool at window edge,claude-opus-5-5
+bh-pamp-c039,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856172,-43.98729,pool,18.5,121,,True,pool,na,high,teal pool,claude-opus-5-5
+bh-pamp-c040,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.85338,-43.984953,pool,46.1,193,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c041,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855675,-43.984474,pool,17.9,136,,True,pool,na,high,pool next to another pool,claude-opus-5-5
+bh-pamp-c042,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853453,-43.987517,pool,10.3,148,,True,pool,na,medium,pool cut by window edge,claude-opus-5-5
+bh-pamp-c043,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855744,-43.984507,pool,33.0,159,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c044,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855926,-43.984547,pool,13.5,135,,True,pool,na,medium,small dark pool or spa,claude-opus-5-5
+bh-pamp-c045,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854994,-43.986679,pool,28.3,138,,True,pool,na,high,blue pool,claude-opus-5-5
+bh-pamp-c046,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.85578,-43.985871,pool,25.7,173,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c047,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856444,-43.986406,tank,2.8,82,,True,sports_court,na,high,blue football court,claude-opus-5-5
+bh-pamp-c048,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853192,-43.984978,pool,26.3,151,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c049,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853229,-43.98689,tarp,18.0,,97,False,pool,na,high,oval dark blue pool,claude-opus-5-5
+bh-pamp-c050,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855311,-43.984187,tank,5.2,119,,True,pool,na,high,blue pool,claude-opus-5-5
+bh-pamp-c051,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853718,-43.985871,pool,24.7,173,,True,pool,na,high,cyan pool,claude-opus-5-5
+bh-pamp-c052,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.85316,-43.986797,pool,34.7,109,,True,sports_court,na,medium,blue-grey court with lines,claude-opus-5-5
+bh-pamp-c053,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.85398,-43.985129,pool,11.5,121,,True,pool,na,high,small cyan pool,claude-opus-5-5
+bh-pamp-c054,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856687,-43.985519,tarp,5.4,,104,True,pool,na,medium,"dark elongated pool, maybe covered",claude-opus-5-5
+bh-pamp-c055,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.857094,-43.986732,pool,21.4,142,,True,pool,na,high,blue pool,claude-opus-5-5
+bh-pamp-c056,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856731,-43.986621,tank,5.6,106,,True,pool,na,medium,"freeform pool, greenish",claude-opus-5-5
+bh-pamp-c057,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854793,-43.984447,pool,25.9,120,,True,pool,na,high,teal freeform pool,claude-opus-5-5
+bh-pamp-c058,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855699,-43.986179,tarp,10.5,,146,True,pool,na,high,blue pool,claude-opus-5-5
+bh-pamp-c059,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855683,-43.986203,pool,11.4,172,,True,pool,na,high,same pool as c058,claude-opus-5-5
+bh-pamp-c060,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853188,-43.987503,tarp,5.8,,115,True,unsure,na,low,dark rectangle at window edge; panel or pool,claude-opus-5-5

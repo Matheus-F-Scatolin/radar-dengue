@@ -1,0 +1,241 @@
+id,city,neighbourhood,source,z,mpp,lat,lon,det_kind,area_m2,b_r,v_mean,passes_filter,label,tank_open,confidence,note,labeler
+recife-brasiliateimosa-c001,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.084398,-34.88039,tarp,13.8,,107,True,shadow,na,high,shadow strip between buildings,claude-opus-5-5
+recife-brasiliateimosa-c002,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.084409,-34.879831,tank,3.6,33,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c003,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.084541,-34.883028,tarp,3.4,,124,True,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c004,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.08485,-34.882743,tarp,3.5,,113,True,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c005,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.084888,-34.883424,pool,15.1,33,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-brasiliateimosa-c006,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.084949,-34.881188,pool,6.2,35,,False,other,na,medium,dark tree crown,claude-opus-5-5
+recife-brasiliateimosa-c007,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085025,-34.879717,tarp,19.4,,162,True,unsure,na,low,"bright blue patch on roof: tarp, blue tank or paint",claude-opus-5-5
+recife-brasiliateimosa-c008,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085084,-34.879745,tank,5.1,34,,False,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c009,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085159,-34.883448,tank,3.6,25,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c010,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085166,-34.882507,tank,4.6,26,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c011,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085316,-34.883546,tank,2.8,34,,False,unsure,na,low,small pale object on roof,claude-opus-5-5
+recife-brasiliateimosa-c012,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085378,-34.879903,tarp,32.9,,109,True,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c013,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085387,-34.883866,pool,9.3,28,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c014,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085429,-34.880286,pool,9.8,22,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c015,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085629,-34.880625,pool,7.4,20,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c016,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085707,-34.882024,pool,11.8,29,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-brasiliateimosa-c017,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085729,-34.8821,pool,8.8,26,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-brasiliateimosa-c018,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085779,-34.883148,tarp,2.6,,89,False,other,na,medium,"tree canopy, shaded",claude-opus-5-5
+recife-brasiliateimosa-c019,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085873,-34.880485,tarp,3.0,,161,True,unsure,na,low,small blue object in yard: tank or tarp,claude-opus-5-5
+recife-brasiliateimosa-c020,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.085949,-34.882393,tarp,5.6,,121,True,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c021,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.086012,-34.882703,tank,4.8,31,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-brasiliateimosa-c022,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.086046,-34.880159,tank,4.9,28,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-brasiliateimosa-c023,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.086112,-34.881386,tarp,28.3,,107,True,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c024,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.086132,-34.879824,tank,3.4,24,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-brasiliateimosa-c025,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.086149,-34.882639,pool,9.8,37,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-brasiliateimosa-c026,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.086191,-34.881781,tank,5.2,26,,False,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c027,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.086307,-34.880761,pool,8.0,24,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c028,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.086344,-34.879548,tarp,4.6,,156,True,tarp,na,low,"small blue sheet on ground, edge of coverage",claude-opus-5-5
+recife-brasiliateimosa-c029,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.08637,-34.88364,tank,2.9,23,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c030,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.086488,-34.880938,tank,3.8,18,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c031,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.086561,-34.882161,tarp,6.9,,110,True,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c032,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.08665,-34.881917,pool,11.4,29,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-brasiliateimosa-c033,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.086791,-34.879578,tank,3.8,31,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c034,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.086999,-34.880227,tank,5.2,27,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c035,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087079,-34.882244,pool,7.8,27,,False,other,na,low,tree or shade,claude-opus-5-5
+recife-brasiliateimosa-c036,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087105,-34.883497,tank,2.8,29,,False,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c037,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087174,-34.881124,tank,3.3,22,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c038,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087281,-34.880651,tank,3.8,36,,False,unsure,na,low,small blue patch on roof,claude-opus-5-5
+recife-brasiliateimosa-c039,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087291,-34.880771,tank,4.5,37,,False,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c040,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087384,-34.880733,tank,2.5,25,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c041,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087411,-34.881769,tank,4.5,30,,False,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c042,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.08743,-34.880949,tank,4.3,30,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c043,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087449,-34.882629,tank,2.7,23,,False,shadow,na,low,dark patch near white round tanks,claude-opus-5-5
+recife-brasiliateimosa-c044,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087549,-34.881872,tank,3.8,29,,False,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c045,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087718,-34.883875,pool,6.6,30,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c046,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087762,-34.881147,tank,3.6,26,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c047,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087779,-34.881914,tank,5.7,39,,False,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c048,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087897,-34.881172,tarp,3.8,,104,True,shadow,na,high,,claude-opus-5-5
+recife-brasiliateimosa-c049,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.087999,-34.880594,pool,23.1,27,,False,other,na,high,tree canopy,claude-opus-5-5
+recife-brasiliateimosa-c050,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.088007,-34.880785,tank,2.5,31,,False,roof,na,low,dark grey roof,claude-opus-5-5
+recife-brasiliateimosa-c051,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.088069,-34.883426,tarp,2.7,,121,True,unsure,na,low,"cluttered yard, dark and pale round shapes",claude-opus-5-5
+recife-brasiliateimosa-c052,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.088188,-34.880528,tank,3.7,31,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c053,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.088199,-34.882884,pool,6.3,28,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-brasiliateimosa-c054,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.088256,-34.882102,pool,20.7,32,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-brasiliateimosa-c055,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.088392,-34.879785,tank,3.0,23,,False,unsure,na,low,dark patch on roof terrace,claude-opus-5-5
+recife-brasiliateimosa-c056,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.088444,-34.882203,pool,8.6,25,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c057,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.088638,-34.882167,tank,2.7,44,,False,shadow,na,low,,claude-opus-5-5
+recife-brasiliateimosa-c058,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.088805,-34.882565,pool,6.2,28,,False,shadow,na,low,,claude-opus-5-5
+recife-brasiliateimosa-c059,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.08883,-34.883985,pool,6.3,34,,False,shadow,na,medium,,claude-opus-5-5
+recife-brasiliateimosa-c060,recife,brasiliateimosa,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.088838,-34.880529,tarp,8.6,,184,True,roof,na,low,"blue strip at coverage edge, painted roof or awning",claude-opus-5-5
+recife-iputinga-c001,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.035792,-34.935192,tarp,3.7,,137,True,shadow,na,high,,claude-opus-5-5
+recife-iputinga-c002,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.035818,-34.93075,tarp,4.5,,114,True,shadow,na,medium,,claude-opus-5-5
+recife-iputinga-c003,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.035907,-34.93132,pool,7.6,32,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-iputinga-c004,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.035931,-34.9318,tarp,5.2,,134,True,shadow,na,high,,claude-opus-5-5
+recife-iputinga-c005,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.035936,-34.93271,tarp,5.9,,112,True,shadow,na,high,,claude-opus-5-5
+recife-iputinga-c006,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.035938,-34.93118,tarp,8.1,,138,True,shadow,na,low,shadow beside white tanks,claude-opus-5-5
+recife-iputinga-c007,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.036074,-34.933866,tarp,2.8,,158,True,shadow,na,medium,,claude-opus-5-5
+recife-iputinga-c008,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.036286,-34.933772,tarp,5.9,,106,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c009,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.03633,-34.933139,tarp,4.1,,101,True,other,na,medium,tree canopy,claude-opus-5-5
+recife-iputinga-c010,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.036341,-34.933103,tank,3.0,35,,False,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c011,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.036399,-34.934368,tarp,3.3,,144,True,unsure,na,low,dark blue patch on roof by tree,claude-opus-5-5
+recife-iputinga-c012,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.03643,-34.931942,tarp,5.5,,104,True,shadow,na,high,,claude-opus-5-5
+recife-iputinga-c013,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.036466,-34.9329,tarp,3.4,,111,True,shadow,na,medium,,claude-opus-5-5
+recife-iputinga-c014,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.036576,-34.932276,pool,13.8,70,,False,pool,na,high,light blue pool,claude-opus-5-5
+recife-iputinga-c015,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.036809,-34.93221,tarp,15.6,,97,False,shadow,na,high,tree shadow,claude-opus-5-5
+recife-iputinga-c016,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.036932,-34.933114,tank,3.9,39,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-iputinga-c017,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.037061,-34.934452,tarp,3.1,,110,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c018,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.037068,-34.935253,tarp,3.1,,120,True,shadow,na,medium,,claude-opus-5-5
+recife-iputinga-c019,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.037094,-34.931138,tarp,5.5,,121,True,shadow,na,high,,claude-opus-5-5
+recife-iputinga-c020,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.037202,-34.932849,tarp,3.4,,162,True,water_tank,unsure,low,white round objects with blue edge on roof,claude-opus-5-5
+recife-iputinga-c021,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.037252,-34.934073,tarp,7.6,,108,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c022,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.037564,-34.934056,tarp,42.9,,106,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c023,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.03763,-34.931418,tarp,7.6,,144,True,shadow,na,low,,claude-opus-5-5
+recife-iputinga-c024,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.03766,-34.932321,tarp,17.9,,129,True,shadow,na,low,,claude-opus-5-5
+recife-iputinga-c025,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.037842,-34.932635,tank,5.2,50,,False,pool,na,low,small round light-blue: pool or open tank,claude-opus-5-5
+recife-iputinga-c026,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038129,-34.931532,tank,2.9,27,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-iputinga-c027,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038169,-34.93491,tarp,3.8,,122,True,shadow,na,medium,,claude-opus-5-5
+recife-iputinga-c028,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.03822,-34.935114,tarp,102.2,,96,False,other,na,high,tree canopy,claude-opus-5-5
+recife-iputinga-c029,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038228,-34.933006,tarp,3.1,,104,True,shadow,na,medium,,claude-opus-5-5
+recife-iputinga-c030,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038286,-34.931482,tarp,4.3,,110,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c031,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.03831,-34.934199,tarp,2.6,,125,True,shadow,na,medium,,claude-opus-5-5
+recife-iputinga-c032,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038421,-34.932137,tarp,5.0,,131,True,other,na,medium,tree canopy,claude-opus-5-5
+recife-iputinga-c033,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038454,-34.930819,tank,2.7,33,,False,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c034,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038492,-34.932153,tarp,8.0,,121,True,shadow,na,medium,,claude-opus-5-5
+recife-iputinga-c035,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038507,-34.933993,tarp,6.0,,125,True,shadow,na,high,,claude-opus-5-5
+recife-iputinga-c036,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038547,-34.934613,tarp,10.0,,125,True,other,na,medium,tree canopy,claude-opus-5-5
+recife-iputinga-c037,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038558,-34.932189,tarp,3.9,,109,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c038,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038658,-34.931175,tarp,5.6,,103,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c039,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038862,-34.931627,tarp,6.5,,146,True,shadow,na,high,,claude-opus-5-5
+recife-iputinga-c040,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038877,-34.932103,tarp,4.6,,108,True,shadow,na,high,,claude-opus-5-5
+recife-iputinga-c041,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.03892,-34.931275,tarp,6.0,,117,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c042,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038932,-34.931523,tarp,2.8,,109,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c043,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.038989,-34.935128,tarp,13.2,,114,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c044,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.039179,-34.933561,tank,2.5,37,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-iputinga-c045,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.039409,-34.934959,tarp,4.2,,101,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c046,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.039421,-34.931672,tarp,15.7,,108,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c047,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.039448,-34.931385,tank,2.9,35,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-iputinga-c048,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.039503,-34.933124,tarp,3.2,,101,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c049,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.039611,-34.932075,tarp,4.4,,93,False,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c050,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.039622,-34.934255,pool,8.8,34,,False,other,na,medium,hedge or tree,claude-opus-5-5
+recife-iputinga-c051,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.039685,-34.932078,tarp,7.3,,96,False,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c052,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.039686,-34.931276,tarp,3.2,,107,True,shadow,na,high,,claude-opus-5-5
+recife-iputinga-c053,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.039706,-34.934623,tarp,28.8,,100,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c054,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.039749,-34.930965,tarp,3.1,,116,True,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-iputinga-c055,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.039964,-34.93265,tank,3.0,33,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-iputinga-c056,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.040123,-34.934828,tank,4.0,34,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-iputinga-c057,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.040124,-34.932033,tarp,4.6,,145,True,shadow,na,low,dark strip with pale objects,claude-opus-5-5
+recife-iputinga-c058,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.040177,-34.93446,tarp,9.7,,155,True,shadow,na,high,,claude-opus-5-5
+recife-iputinga-c059,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.04023,-34.932318,tarp,15.5,,112,True,shadow,na,medium,,claude-opus-5-5
+recife-iputinga-c060,recife,iputinga,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.040229,-34.932178,tarp,8.7,,131,True,shadow,na,medium,,claude-opus-5-5
+recife-casaforte-c001,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.032261,-34.918273,tank,5.8,39,,False,shadow,na,low,dark patch at coverage edge,claude-opus-5-5
+recife-casaforte-c002,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.032294,-34.91872,pool,10.9,34,,False,shadow,na,medium,,claude-opus-5-5
+recife-casaforte-c003,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.032396,-34.91524,tank,2.9,42,,False,unsure,na,low,small dark teal object on paving,claude-opus-5-5
+recife-casaforte-c004,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.032511,-34.918357,tarp,6.0,,147,True,pool,na,high,"large pool, ring on shaded edge",claude-opus-5-5
+recife-casaforte-c005,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.032593,-34.918313,pool,8.8,29,,False,other,na,medium,tree canopy beside pool,claude-opus-5-5
+recife-casaforte-c006,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.032813,-34.916681,tank,3.3,24,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c007,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.032984,-34.91744,tarp,3.3,,204,True,unsure,na,low,blue strip on ground: tarp or painted edge,claude-opus-5-5
+recife-casaforte-c008,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.032989,-34.918958,tarp,5.2,,124,True,shadow,na,low,among parked cars,claude-opus-5-5
+recife-casaforte-c009,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033045,-34.918886,pool,8.8,25,,False,vehicle,na,low,white blobs in parking area,claude-opus-5-5
+recife-casaforte-c010,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033148,-34.9192,pool,7.0,30,,False,other,na,low,lawn between white roofs,claude-opus-5-5
+recife-casaforte-c011,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033327,-34.915213,tank,3.0,37,,False,shadow,na,medium,,claude-opus-5-5
+recife-casaforte-c012,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033356,-34.918203,pool,13.3,32,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c013,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033395,-34.918026,tank,2.5,20,,False,pool,na,medium,small pool in courtyard,claude-opus-5-5
+recife-casaforte-c014,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033442,-34.919225,pool,12.8,65,,False,pool,na,high,,claude-opus-5-5
+recife-casaforte-c015,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033492,-34.919123,tank,5.0,29,,False,shadow,na,medium,,claude-opus-5-5
+recife-casaforte-c016,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033638,-34.914852,tank,2.7,31,,False,pool,na,low,framed rectangle with dark water,claude-opus-5-5
+recife-casaforte-c017,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033643,-34.917132,pool,7.9,38,,False,pool,na,medium,"pool, dark green water",claude-opus-5-5
+recife-casaforte-c018,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033716,-34.916012,pool,6.2,26,,False,other,na,medium,"tree canopy, pool nearby not under ring",claude-opus-5-5
+recife-casaforte-c019,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033737,-34.918325,tank,4.0,30,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c020,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033762,-34.918232,tank,4.6,27,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c021,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033795,-34.917735,tank,2.6,27,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c022,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.033826,-34.916335,tank,3.4,27,,False,other,na,medium,"tree canopy, blue roof nearby",claude-opus-5-5
+recife-casaforte-c023,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.034025,-34.919115,tarp,2.7,,90,False,shadow,na,medium,,claude-opus-5-5
+recife-casaforte-c024,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.034094,-34.917875,tarp,2.9,,93,False,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-casaforte-c025,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.034334,-34.916129,tarp,3.4,,91,False,shadow,na,medium,,claude-opus-5-5
+recife-casaforte-c026,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.034342,-34.917913,tank,4.2,37,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c027,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.034471,-34.918948,tank,4.7,26,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c028,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.034533,-34.918,tarp,6.4,,92,False,shadow,na,medium,,claude-opus-5-5
+recife-casaforte-c029,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.034631,-34.91615,tank,3.2,37,,False,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-casaforte-c030,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.034816,-34.917682,tank,5.9,33,,False,other,na,medium,"tree canopy, pool beside not under ring",claude-opus-5-5
+recife-casaforte-c031,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.034904,-34.918004,tarp,104.9,,102,True,unsure,na,low,large dark blue rectangle: building shadow or dark roof,claude-opus-5-5
+recife-casaforte-c032,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.034937,-34.914993,tank,3.2,27,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c033,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035077,-34.917954,tank,3.5,27,,False,shadow,na,medium,,claude-opus-5-5
+recife-casaforte-c034,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035115,-34.918309,pool,7.3,27,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c035,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035128,-34.918457,pool,17.0,29,,False,other,na,medium,"tree canopy, pool adjacent not under ring",claude-opus-5-5
+recife-casaforte-c036,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035234,-34.918111,pool,6.0,48,,False,shadow,na,medium,,claude-opus-5-5
+recife-casaforte-c037,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035254,-34.91835,pool,30.7,28,,False,pool,na,high,,claude-opus-5-5
+recife-casaforte-c038,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035409,-34.917573,pool,33.7,28,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c039,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035407,-34.916298,tank,4.9,27,,False,shadow,na,medium,,claude-opus-5-5
+recife-casaforte-c040,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035426,-34.916151,tank,5.6,44,,False,shadow,na,high,,claude-opus-5-5
+recife-casaforte-c041,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035439,-34.914762,tarp,8.0,,103,True,shadow,na,high,,claude-opus-5-5
+recife-casaforte-c042,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035558,-34.917878,pool,12.7,25,,False,sports_court,na,medium,green field with lines,claude-opus-5-5
+recife-casaforte-c043,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035661,-34.917621,tank,4.6,44,,False,vehicle,na,low,white car-like object,claude-opus-5-5
+recife-casaforte-c044,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035729,-34.918015,pool,22.7,23,,False,sports_court,na,medium,green field with lines,claude-opus-5-5
+recife-casaforte-c045,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035796,-34.915947,tank,3.1,36,,False,other,na,low,tree in round planter,claude-opus-5-5
+recife-casaforte-c046,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035854,-34.918002,pool,16.1,24,,False,sports_court,na,medium,green field with lines,claude-opus-5-5
+recife-casaforte-c047,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035876,-34.916359,tank,3.1,38,,False,unsure,na,low,dark green patch on roof beside white tanks,claude-opus-5-5
+recife-casaforte-c048,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035925,-34.918275,tank,4.9,30,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c049,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035941,-34.91798,pool,6.6,25,,False,sports_court,na,medium,edge of green field,claude-opus-5-5
+recife-casaforte-c050,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.035985,-34.915987,pool,10.4,28,,False,other,na,medium,"tree canopy, white tank nearby",claude-opus-5-5
+recife-casaforte-c051,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.036113,-34.915372,tarp,12.5,,99,False,shadow,na,high,,claude-opus-5-5
+recife-casaforte-c052,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.036117,-34.91803,tarp,12.1,,194,True,unsure,na,low,"mid-blue rectangle on paving: small pool, tarp or panel",claude-opus-5-5
+recife-casaforte-c053,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.036179,-34.915316,tarp,4.3,,97,False,shadow,na,high,,claude-opus-5-5
+recife-casaforte-c054,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.036299,-34.917627,tank,3.6,26,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c055,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.036356,-34.918827,tank,3.1,27,,False,shadow,na,medium,,claude-opus-5-5
+recife-casaforte-c056,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.036395,-34.919016,tank,4.5,34,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c057,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.036408,-34.915768,tarp,14.3,,92,False,shadow,na,medium,tree shadow,claude-opus-5-5
+recife-casaforte-c058,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.036434,-34.915215,pool,12.4,29,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c059,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.036442,-34.918925,tank,3.1,30,,False,other,na,medium,tree canopy,claude-opus-5-5
+recife-casaforte-c060,recife,casaforte,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2957,-8.036622,-34.914831,tarp,4.9,,133,True,shadow,na,low,,claude-opus-5-5
+recife-boaviagem-c001,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.116268,-34.894641,tank,2.8,29,,False,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c002,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.116317,-34.89631,tank,2.8,36,,False,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c003,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.116402,-34.895246,tarp,4.5,,132,True,shadow,na,low,dark gap between white rooftop objects,claude-opus-5-5
+recife-boaviagem-c004,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.116564,-34.896682,tarp,5.2,,115,True,shadow,na,medium,dark patch on tower roof,claude-opus-5-5
+recife-boaviagem-c005,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.116583,-34.893771,tarp,5.6,,145,True,vehicle,na,low,white cars,claude-opus-5-5
+recife-boaviagem-c006,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.116636,-34.897788,tank,5.1,14,,False,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c007,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.116669,-34.89583,tarp,7.1,,144,True,vehicle,na,medium,white car on road,claude-opus-5-5
+recife-boaviagem-c008,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.116852,-34.896221,pool,6.6,14,,False,vehicle,na,medium,cars with glare,claude-opus-5-5
+recife-boaviagem-c009,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.116854,-34.894029,tarp,13.5,,120,True,shadow,na,high,,claude-opus-5-5
+recife-boaviagem-c010,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.116935,-34.893846,tarp,2.5,,116,True,shadow,na,medium,beside parked cars,claude-opus-5-5
+recife-boaviagem-c011,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.11709,-34.897201,tarp,6.6,,150,True,vehicle,na,medium,,claude-opus-5-5
+recife-boaviagem-c012,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117106,-34.896197,tarp,11.3,,157,True,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c013,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117164,-34.898018,tarp,5.4,,143,True,unsure,na,low,"blue rectangle at ring edge, cars at centre",claude-opus-5-5
+recife-boaviagem-c014,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.11717,-34.895383,tarp,46.7,,107,True,shadow,na,high,,claude-opus-5-5
+recife-boaviagem-c015,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117235,-34.894987,tarp,15.2,,112,True,shadow,na,high,,claude-opus-5-5
+recife-boaviagem-c016,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117313,-34.894428,tank,4.5,21,,False,shadow,na,medium,dark strip on roof,claude-opus-5-5
+recife-boaviagem-c017,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117332,-34.894638,tarp,3.6,,87,False,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c018,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117403,-34.894831,tarp,14.3,,128,True,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c019,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117426,-34.897326,tarp,8.0,,95,False,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c020,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117497,-34.897678,tank,4.0,31,,False,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c021,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117532,-34.897741,tarp,10.2,,138,True,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c022,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117545,-34.893753,tarp,13.7,,96,False,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c023,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.1176,-34.894372,tarp,2.5,,102,True,shadow,na,low,,claude-opus-5-5
+recife-boaviagem-c024,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117649,-34.895674,pool,6.6,26,,False,shadow,na,high,,claude-opus-5-5
+recife-boaviagem-c025,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117789,-34.894775,tarp,7.3,,100,True,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c026,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117821,-34.898252,tarp,4.1,,79,False,other,na,low,tree at coverage edge,claude-opus-5-5
+recife-boaviagem-c027,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.117853,-34.897979,tarp,5.8,,119,True,unsure,na,low,shaded deck just above a large pool,claude-opus-5-5
+recife-boaviagem-c028,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118005,-34.896924,tank,4.8,23,,False,vehicle,na,low,white car by median tree,claude-opus-5-5
+recife-boaviagem-c029,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118064,-34.894391,pool,10.0,22,,False,shadow,na,high,,claude-opus-5-5
+recife-boaviagem-c030,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118111,-34.898001,tank,3.8,46,,False,shadow,na,low,,claude-opus-5-5
+recife-boaviagem-c031,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118366,-34.896531,pool,18.7,33,,False,pool,na,high,,claude-opus-5-5
+recife-boaviagem-c032,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118445,-34.897134,tarp,15.8,,92,False,shadow,na,medium,tree shadow on road,claude-opus-5-5
+recife-boaviagem-c033,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118473,-34.897203,tank,2.8,20,,False,other,na,medium,median tree,claude-opus-5-5
+recife-boaviagem-c034,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118596,-34.897743,tarp,5.6,,92,False,shadow,na,high,,claude-opus-5-5
+recife-boaviagem-c035,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118605,-34.896134,tarp,4.4,,110,True,vehicle,na,low,,claude-opus-5-5
+recife-boaviagem-c036,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118665,-34.897171,tarp,16.3,,148,True,other,na,medium,tree canopy,claude-opus-5-5
+recife-boaviagem-c037,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118665,-34.894169,tank,5.3,28,,False,vehicle,na,medium,,claude-opus-5-5
+recife-boaviagem-c038,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118832,-34.896081,tank,5.3,37,,False,vehicle,na,low,,claude-opus-5-5
+recife-boaviagem-c039,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118959,-34.895606,tarp,3.3,,98,False,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c040,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.118973,-34.897533,tank,3.5,18,,False,vehicle,na,medium,,claude-opus-5-5
+recife-boaviagem-c041,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119085,-34.896047,tarp,69.5,,89,False,shadow,na,high,,claude-opus-5-5
+recife-boaviagem-c042,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119243,-34.897864,tarp,81.6,,89,False,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c043,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119253,-34.894076,tarp,5.8,,159,True,other,na,medium,blue beach umbrella on sand,claude-opus-5-5
+recife-boaviagem-c044,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119258,-34.896173,tarp,41.6,,87,False,shadow,na,high,,claude-opus-5-5
+recife-boaviagem-c045,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119279,-34.895128,tank,4.1,31,,False,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c046,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119405,-34.896423,tank,2.5,33,,False,shadow,na,low,,claude-opus-5-5
+recife-boaviagem-c047,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119562,-34.898092,tarp,12.4,,113,True,shadow,na,low,near parked cars,claude-opus-5-5
+recife-boaviagem-c048,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119569,-34.894919,tarp,81.7,,89,False,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c049,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119612,-34.895867,pool,21.8,47,,False,pool,na,medium,"small rooftop pool, teal",claude-opus-5-5
+recife-boaviagem-c050,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119711,-34.896689,tarp,31.2,,149,True,vehicle,na,high,bus,claude-opus-5-5
+recife-boaviagem-c051,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119791,-34.895872,tank,3.0,22,,False,shadow,na,high,,claude-opus-5-5
+recife-boaviagem-c052,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119812,-34.895258,tarp,23.2,,127,True,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c053,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119879,-34.898012,tank,2.9,19,,False,vehicle,na,medium,,claude-opus-5-5
+recife-boaviagem-c054,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.119923,-34.895457,tarp,7.5,,148,True,unsure,na,low,white objects in dark recess: cars or tanks,claude-opus-5-5
+recife-boaviagem-c055,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.12,-34.895689,tarp,37.9,,77,False,shadow,na,high,tree shadow,claude-opus-5-5
+recife-boaviagem-c056,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.120315,-34.896544,tarp,32.6,,84,False,shadow,na,high,,claude-opus-5-5
+recife-boaviagem-c057,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.120438,-34.897198,tarp,6.6,,90,False,other,na,medium,dark tree crown,claude-opus-5-5
+recife-boaviagem-c058,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.120613,-34.898136,tarp,7.7,,110,True,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c059,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.12072,-34.895917,tarp,2.6,,142,True,shadow,na,medium,,claude-opus-5-5
+recife-boaviagem-c060,recife,boaviagem,PE3D 2015 ortho (ESIG Recife ImageServer),19,0.2956,-8.120724,-34.897671,tarp,16.6,,99,False,shadow,na,medium,,claude-opus-5-5

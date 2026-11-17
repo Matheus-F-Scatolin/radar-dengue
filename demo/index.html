@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E0C0A">
+<title>Radar Dengue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app" id="app" data-screen="entry" data-persona="resident">
+
+  <header class="topbar">
+    <button class="icon-btn back" id="backBtn" aria-label="Back" hidden></button>
+    <div class="brand" aria-label="Radar Dengue">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Radar Dengue</span>
+    </div>
+    <div class="persona" role="radiogroup" aria-label="Who is using this">
+      <button role="radio" aria-checked="true" data-persona="resident">Resident</button>
+      <button role="radio" aria-checked="false" data-persona="agent">Health agent</button>
+      <span class="persona-thumb" aria-hidden="true"></span>
+    </div>
+  </header>
+
+  <!-- One map for the whole app: hero, picker, scan, result and the deck's map view -->
+  <div class="map" id="map">
+    <div class="world" id="world">
+      <div class="tiles" id="tiles"></div>
+      <img class="aerial" id="aerial" alt="" draggable="false">
+      <img class="ov ov-heat" id="ovHeat" alt="" draggable="false">
+      <img class="ov ov-low" id="ovLow" alt="" draggable="false">
+      <div class="sweep" id="sweep"></div>
+      <svg class="vec" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+        <path class="dim" fill-rule="evenodd" d="M-3000 -3000H4000V4000H-3000Z M500 53.35A446.65 446.65 0 1 0 500.01 53.35Z"/>
+        <circle class="ring" cx="500" cy="500" r="446.65"/>
+        <polyline class="route" id="routeLine" points=""/>
+        <polyline class="route-done" id="routeDone" points=""/>
+        <line class="aim" id="aimLine" x1="500" y1="500" x2="500" y2="500"/>
+      </svg>
+    </div>
+    <div class="pins" id="pins"></div>
+    <div class="crosshair" aria-hidden="true"><span></span></div>
+    <div class="map-ui">
+      <div class="layers" role="group" aria-label="Map layers">
+        <button class="chip chip-heat" data-layer="heat" aria-pressed="false"><i></i>Heat</button>
+        <button class="chip chip-low" data-layer="low" aria-pressed="false"><i></i>Low ground</button>
+      </div>
+      <p class="map-hint" data-only="entry"><span class="hint-desktop">Click the map to pick a spot</span><span class="hint-touch">Tap to pick on the map</span></p>
+      <div class="found-ov" aria-live="polite">
+        <p class="found-count"><b id="foundN">0</b><span id="foundLbl">places to check so far</span></p>
+        <div class="found-strip" id="foundStrip"></div>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span><i class="lg-p1"></i>Check first</span><span><i class="lg-p2"></i>Worth a look</span><span><i class="lg-done"></i>Decided</span>
+      </div>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button class="icon-btn" id="zoomIn" aria-label="Zoom in"><span class="ic-slot" data-icon="plus"></span></button>
+        <button class="icon-btn" id="zoomOut" aria-label="Zoom out"><span class="ic-slot" data-icon="minus"></span></button>
+      </div>
+      <button class="pill-btn map-close" id="mapClose"><span class="ic-slot" data-icon="cards"></span>Back to cards</button>
+    </div>
+    <p class="attrib">Imagery: Esri World Imagery · Map data © OpenStreetMap contributors</p>
+  </div>
+
+  <main class="screens">
+
+    <!-- 1. Entry -->
+    <section class="screen entry" id="s-entry" aria-labelledby="h-entry">
+      <div class="entry-radar" aria-hidden="true">
+        <div class="er-ring r1"></div><div class="er-ring r2"></div><div class="er-ring r3"></div>
+        <div class="er-sweep"></div>
+        <span class="er-dot d1"></span><span class="er-dot d2"></span><span class="er-dot d3"></span><span class="er-dot d4"></span>
+      </div>
+      <div class="entry-card">
+        <div class="seg-entry" role="radiogroup" aria-label="Who is using this">
+          <button role="radio" aria-checked="true" data-persona="resident">I live here</button>
+          <button role="radio" aria-checked="false" data-persona="agent">I'm a health agent</button>
+        </div>
+        <h1 id="h-entry" class="entry-title" tabindex="-1">
+          <span data-for="resident">What around your home could breed mosquitoes?</span>
+          <span data-for="agent">Plan your visits from above.</span>
+        </h1>
+        <p class="entry-sub">
+          <span data-for="resident">Share a location. We look at the 500 m around it from above and show you places to check.</span>
+          <span data-for="agent">Share a starting point. We find places to check within 500 m and turn them into a walking route.</span>
+        </p>
+
+        <div class="entry-actions">
+          <button class="btn btn-light btn-lg" id="useLoc"><span class="ic-slot" data-icon="locate"></span><span class="lbl">Use my location</span></button>
+
+          <div class="addr" id="addr">
+            <label class="sr" for="addrInput">Type an address</label>
+            <span class="ic-slot addr-ico" data-icon="search"></span>
+            <input id="addrInput" type="text" autocomplete="off" placeholder="Type an address" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="addrList" aria-autocomplete="list">
+            <ul class="addr-list" id="addrList" role="listbox"></ul>
+          </div>
+
+          <div class="entry-row">
+            <button class="btn btn-ghost" id="pickMap"><span class="ic-slot" data-icon="map"></span>Tap on a map</button>
+            <button class="btn btn-ghost" id="tryExample"><span class="ic-slot" data-icon="play"></span>Try an example</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1b. Picker -->
+    <section class="screen" id="s-picker" aria-labelledby="h-picker">
+      <div class="sc-body floating">
+        <div class="pad">
+          <h2 id="h-picker" tabindex="-1">Move the map to your spot</h2>
+          <p class="muted small">Drag, zoom, or tap a place to centre it.</p>
+          <button class="btn btn-primary btn-lg" id="pickGo"><span class="ic-slot" data-icon="pin"></span>Use this spot</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1c. Confirm -->
+    <section class="screen" id="s-confirm" aria-labelledby="h-confirm">
+      <div class="sc-body">
+        <div class="pad">
+          <p class="eyebrow" id="confirmVia">Found you</p>
+          <h2 id="h-confirm" tabindex="-1">Is this your spot?</h2>
+          <p class="place-line"><span class="ic-slot" data-icon="pin"></span><span id="confirmPlace"></span></p>
+          <div class="row-btns">
+            <button class="btn btn-outline" id="confirmMove">Move the pin</button>
+            <button class="btn btn-primary grow" id="confirmGo">Yes, scan here</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Scan -->
+    <section class="screen" id="s-scan" aria-labelledby="h-scan">
+      <div class="sc-body">
+        <div class="pad scan-pad">
+          <div class="scan-head">
+            <h2 id="h-scan" tabindex="-1">
+              <span data-for="resident">Looking around you</span><span data-for="agent">Scanning your micro-area</span>
+            </h2>
+            <button class="text-btn" id="scanSkip">Skip</button>
+          </div>
+          <ol class="stages" id="stages"></ol>
+          <div class="scan-err" id="scanErr" hidden>
+            <p id="scanErrMsg"></p>
+            <div class="row-btns">
+              <button class="btn btn-outline" id="scanExample">See the example</button>
+              <button class="btn btn-primary grow" id="scanRetry">Try again</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Result -->
+    <section class="screen" id="s-result" aria-labelledby="h-result">
+      <div class="sc-body">
+        <div class="pad">
+          <p class="eyebrow" id="resultEyebrow"></p>
+          <h2 id="h-result" class="big" tabindex="-1"></h2>
+          <p class="lede small" id="resultLede"></p>
+          <ul class="kinds" id="kinds"></ul>
+
+          <h3 class="sec">This area</h3>
+          <div class="traits">
+            <button class="trait trait-heat" data-layer="heat" aria-pressed="false">
+              <span class="trait-ic ic-slot" data-icon="thermo"></span>
+              <span class="trait-txt">
+                <span class="trait-top"><b id="heatName">Hotter ground</b><span class="trait-val" id="heatVal"></span></span>
+                <span class="trait-read" id="readHeat"></span>
+                <span class="trait-show">Show on map</span>
+              </span>
+            </button>
+            <button class="trait trait-low" data-layer="low" aria-pressed="false">
+              <span class="trait-ic ic-slot" data-icon="valley"></span>
+              <span class="trait-txt">
+                <span class="trait-top"><b>Homes on low ground</b><span class="trait-val" id="lowVal"></span></span>
+                <span class="trait-read" id="readLow"></span>
+                <span class="trait-show">Show on map</span>
+              </span>
+            </button>
+          </div>
+          <div class="spacer-cta"></div>
+        </div>
+        <div class="cta-bar">
+          <button class="btn btn-outline" id="resultMap"><span class="ic-slot" data-icon="map"></span><span data-for="resident">Map</span><span data-for="agent">Route</span></button>
+          <button class="btn btn-primary grow" id="resultGo">
+            <span data-for="resident">Start with the nearest</span><span data-for="agent">Start the round</span>
+            <span class="ic-slot" data-icon="next"></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Deck -->
+    <section class="screen" id="s-deck" aria-labelledby="h-deck">
+      <div class="sc-body deck-body">
+        <div class="deck-head">
+          <div class="prog">
+            <h2 id="h-deck" class="prog-txt" tabindex="-1"></h2>
+            <div class="prog-bar"><i id="progFill"></i></div>
+          </div>
+          <div class="deck-tools">
+            <button class="icon-btn" id="undoBtn" aria-label="Undo last decision" disabled><span class="ic-slot" data-icon="undo"></span></button>
+            <button class="icon-btn" id="listBtn" data-for="agent" aria-label="Show visit list" aria-pressed="false"><span class="ic-slot" data-icon="list"></span></button>
+            <button class="icon-btn" id="viewBtn" aria-label="Show map"><span class="ic-slot" data-icon="map"></span></button>
+            <button class="text-btn" id="finishBtn">Finish</button>
+          </div>
+        </div>
+        <div class="tally" id="tally" aria-label="Decisions so far"></div>
+
+        <div class="deck-views">
+          <div class="stack" id="stack" aria-live="polite"></div>
+          <ol class="worklist" id="worklist" aria-label="Visit list"></ol>
+        </div>
+
+        <div class="actions" id="actions"></div>
+      </div>
+    </section>
+
+    <!-- 5. End -->
+    <section class="screen" id="s-end" aria-labelledby="h-end">
+      <div class="sc-body">
+        <div class="pad" id="endPad"></div>
+        <div class="cta-bar" id="endCta"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-txt"></span><button class="toast-act" hidden>Undo</button></div>
+
+  <div class="sheet-wrap" id="sheetWrap" hidden>
+    <div class="sheet-back" data-close></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <button class="icon-btn sheet-x" data-close aria-label="Close"><span class="ic-slot" data-icon="close"></span></button>
+      <div class="sheet-body" id="sheetBody"></div>
+    </div>
+  </div>
+
+  <div class="sr" id="live" aria-live="assertive"></div>
+</div>
+
+<script src="shared/data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

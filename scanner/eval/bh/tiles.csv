@@ -1,0 +1,121 @@
+id,city,neighbourhood,source,z,mpp,lat,lon,size_m,n_pools,n_water_tanks,n_open_tanks,n_tarps,other_water,image_ok,confidence,note,labeler
+bh-vnw-t001,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813068,-43.960311,30,0,0,0,0,no,yes,medium,houses and street,claude-opus-5-5
+bh-vnw-t002,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814062,-43.958203,30,0,0,0,0,no,yes,medium,"street, trees",claude-opus-5-5
+bh-vnw-t003,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.811948,-43.957409,30,0,0,0,0,no,yes,low,roof clutter; tanks not distinguishable,claude-opus-5-5
+bh-vnw-t004,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814522,-43.959737,30,0,0,0,0,no,yes,medium,slab and metal roofs,claude-opus-5-5
+bh-vnw-t005,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814292,-43.957551,30,0,0,0,0,no,yes,medium,"red round object in yard, not a tank by colour",claude-opus-5-5
+bh-vnw-t006,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.815466,-43.958654,30,0,0,0,0,no,yes,medium,dark roofs,claude-opus-5-5
+bh-vnw-t007,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.81543,-43.956951,30,0,1,0,0,no,yes,low,"white round object on slab, possibly tank lid",claude-opus-5-5
+bh-vnw-t008,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813954,-43.956744,30,0,2,0,0,no,yes,low,"two white round objects on slab, possibly tank lids",claude-opus-5-5
+bh-vnw-t009,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813697,-43.957742,30,0,0,0,0,no,yes,high,"warehouse roofs, cars",claude-opus-5-5
+bh-vnw-t010,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.811431,-43.959646,30,0,0,0,0,no,yes,medium,yards and roofs,claude-opus-5-5
+bh-vnw-t011,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.811923,-43.956479,30,0,0,0,0,no,yes,medium,trees over roofs,claude-opus-5-5
+bh-vnw-t012,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.811476,-43.958496,30,0,0,0,0,no,yes,medium,street and tree,claude-opus-5-5
+bh-vnw-t013,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814958,-43.956489,30,0,0,0,0,no,yes,high,parking lot,claude-opus-5-5
+bh-vnw-t014,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814928,-43.95827,30,0,0,0,0,no,yes,medium,slab roofs,claude-opus-5-5
+bh-vnw-t015,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.812503,-43.959239,30,0,0,0,0,no,yes,high,avenue,claude-opus-5-5
+bh-vnw-t016,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.812718,-43.958783,30,0,0,0,0,no,yes,high,avenue,claude-opus-5-5
+bh-vnw-t017,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.81326,-43.959053,30,0,0,0,0,no,yes,low,"dark blue object cut by tile edge; panel, roof or tarp",claude-opus-5-5
+bh-vnw-t018,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813361,-43.956543,30,0,0,0,0,no,yes,medium,street and roofs,claude-opus-5-5
+bh-vnw-t019,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813177,-43.956994,30,0,0,0,0,no,yes,medium,metal roofs,claude-opus-5-5
+bh-vnw-t020,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814297,-43.960472,30,0,0,0,0,no,yes,medium,"street, bus",claude-opus-5-5
+bh-vnw-t021,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.812927,-43.95801,30,0,0,0,0,no,yes,high,avenue,claude-opus-5-5
+bh-vnw-t022,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.81378,-43.959383,30,0,0,0,0,no,yes,medium,street and roofs,claude-opus-5-5
+bh-vnw-t023,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814749,-43.960191,30,0,0,0,0,no,yes,high,street and tree,claude-opus-5-5
+bh-vnw-t024,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.81512,-43.957098,30,0,0,0,0,no,yes,high,trees and warehouse roof,claude-opus-5-5
+bh-vnw-t025,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.81509,-43.960829,30,0,1,0,0,no,yes,low,"small dark square on slab, possibly tank",claude-opus-5-5
+bh-vnw-t026,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813598,-43.958431,30,0,0,0,0,no,yes,medium,roofs; small white objects unclear,claude-opus-5-5
+bh-vnw-t027,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.813477,-43.960467,30,0,1,0,0,no,yes,low,"round grey object on slab, likely closed tank",claude-opus-5-5
+bh-vnw-t028,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.812019,-43.958227,30,0,0,0,0,no,yes,medium,white dots in rows on metal roof are vents or skylights,claude-opus-5-5
+bh-vnw-t029,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.814035,-43.958627,30,0,0,0,0,no,yes,medium,roofs,claude-opus-5-5
+bh-vnw-t030,bh,vnw,esri_world_imagery_cache,19,0.2809,-19.815294,-43.956556,30,0,2,0,0,no,yes,low,"two white boxes on roof, tanks or AC units; fuzzy blue patch, tarp or tank",claude-opus-5-5
+bh-vnsw-t001,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.819568,-43.960346,30,0,0,0,0,no,yes,low,dense slab roofs; small round object unclear,claude-opus-5-5
+bh-vnsw-t002,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.817239,-43.960505,30,0,1,0,0,no,yes,low,"ring-shaped object on slab, maybe tank, open or closed unclear",claude-opus-5-5
+bh-vnsw-t003,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818837,-43.957342,30,0,0,0,0,no,yes,medium,street and roofs,claude-opus-5-5
+bh-vnsw-t004,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.819268,-43.956586,30,0,0,0,0,no,yes,medium,street and roofs,claude-opus-5-5
+bh-vnsw-t005,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.821335,-43.957503,30,0,0,0,0,no,yes,medium,"street, glass roof",claude-opus-5-5
+bh-vnsw-t006,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.81923,-43.959933,30,0,0,0,0,no,yes,medium,roofs,claude-opus-5-5
+bh-vnsw-t007,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818095,-43.957669,30,0,0,0,0,no,yes,medium,roofs; small dark dot on slab unclear,claude-opus-5-5
+bh-vnsw-t008,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818663,-43.959421,30,0,0,0,0,no,yes,medium,street and roofs,claude-opus-5-5
+bh-vnsw-t009,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.82032,-43.957168,30,0,0,0,0,no,yes,high,tree canopy,claude-opus-5-5
+bh-vnsw-t010,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.820474,-43.960521,30,0,0,0,0,no,yes,medium,street and roofs,claude-opus-5-5
+bh-vnsw-t011,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.817514,-43.959281,30,0,0,0,0,no,yes,low,roofs with clutter,claude-opus-5-5
+bh-vnsw-t012,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.821052,-43.959542,30,0,0,0,0,no,yes,medium,street and roofs,claude-opus-5-5
+bh-vnsw-t013,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818489,-43.957348,30,0,0,0,0,no,yes,medium,"roofs, solar panels",claude-opus-5-5
+bh-vnsw-t014,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.819785,-43.958606,30,0,0,0,0,no,yes,high,tree canopy,claude-opus-5-5
+bh-vnsw-t015,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.817979,-43.959686,30,0,0,0,0,no,yes,high,vacant green lot,claude-opus-5-5
+bh-vnsw-t016,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818915,-43.956908,30,0,0,0,0,no,yes,medium,tree and roofs,claude-opus-5-5
+bh-vnsw-t017,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818304,-43.95904,30,0,0,0,0,no,yes,high,vacant lot and trees,claude-opus-5-5
+bh-vnsw-t018,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.819516,-43.958753,30,0,0,0,0,no,yes,high,tree canopy,claude-opus-5-5
+bh-vnsw-t019,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818017,-43.958844,30,0,0,0,0,no,yes,high,vacant lot,claude-opus-5-5
+bh-vnsw-t020,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.819589,-43.956594,30,0,0,0,0,no,yes,medium,roofs and yard,claude-opus-5-5
+bh-vnsw-t021,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.820977,-43.958887,30,0,0,0,0,no,yes,medium,"housing estate roof, parking",claude-opus-5-5
+bh-vnsw-t022,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818799,-43.95661,30,0,0,0,0,no,yes,medium,"yard, trees",claude-opus-5-5
+bh-vnsw-t023,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.817812,-43.95757,30,0,1,0,0,no,yes,low,"small blue object on slab, possibly tank",claude-opus-5-5
+bh-vnsw-t024,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.81816,-43.956712,30,0,0,0,0,no,yes,medium,"roofs, solar panels, parked cars",claude-opus-5-5
+bh-vnsw-t025,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.817489,-43.956677,30,0,0,0,0,no,yes,high,"white roof, street",claude-opus-5-5
+bh-vnsw-t026,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.819629,-43.959153,30,0,0,0,0,no,yes,medium,"street, trees",claude-opus-5-5
+bh-vnsw-t027,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.819884,-43.959523,30,0,0,0,0,no,yes,medium,"roofs, parking, street",claude-opus-5-5
+bh-vnsw-t028,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.818584,-43.9604,30,0,0,0,0,no,yes,low,slab roofs with clutter,claude-opus-5-5
+bh-vnsw-t029,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.820106,-43.95882,30,0,0,0,0,no,yes,high,street with parked cars,claude-opus-5-5
+bh-vnsw-t030,bh,vnsw,esri_world_imagery_cache,19,0.2809,-19.821095,-43.960448,30,0,0,0,0,no,yes,high,"basketball court, trees",claude-opus-5-5
+bh-vne-t001,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812342,-43.952801,30,1,0,0,0,no,yes,low,"cyan patch at tile corner, likely edge of a pool; solar panels",claude-opus-5-5
+bh-vne-t002,bh,vne,esri_world_imagery_cache,19,0.2809,-19.811559,-43.95087,30,0,0,0,0,no,yes,medium,roofs,claude-opus-5-5
+bh-vne-t003,bh,vne,esri_world_imagery_cache,19,0.2809,-19.813288,-43.952707,30,0,0,0,0,no,yes,medium,"street, trees, yards",claude-opus-5-5
+bh-vne-t004,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812256,-43.953314,30,0,0,0,0,no,yes,medium,"roofs, trees",claude-opus-5-5
+bh-vne-t005,bh,vne,esri_world_imagery_cache,19,0.2809,-19.813013,-43.953721,30,0,0,0,0,no,yes,medium,"street, lawn, roofs",claude-opus-5-5
+bh-vne-t006,bh,vne,esri_world_imagery_cache,19,0.2809,-19.814577,-43.951331,30,0,0,0,0,no,yes,high,tree and street,claude-opus-5-5
+bh-vne-t007,bh,vne,esri_world_imagery_cache,19,0.2809,-19.814138,-43.952799,30,0,0,0,1,no,yes,low,"blue cover cut by tile edge, likely tarp",claude-opus-5-5
+bh-vne-t008,bh,vne,esri_world_imagery_cache,19,0.2809,-19.814358,-43.954749,30,0,0,0,0,no,yes,medium,street and roofs,claude-opus-5-5
+bh-vne-t009,bh,vne,esri_world_imagery_cache,19,0.2809,-19.81458,-43.951897,30,0,0,0,0,no,yes,medium,dry lawn and metal roof,claude-opus-5-5
+bh-vne-t010,bh,vne,esri_world_imagery_cache,19,0.2809,-19.811711,-43.951715,30,0,0,0,0,no,yes,medium,trees and roofs,claude-opus-5-5
+bh-vne-t011,bh,vne,esri_world_imagery_cache,19,0.2809,-19.81246,-43.951377,30,0,1,0,0,no,yes,low,"dark round object on slab, maybe tank; open or not unclear",claude-opus-5-5
+bh-vne-t012,bh,vne,esri_world_imagery_cache,19,0.2809,-19.811426,-43.954676,30,0,0,0,0,no,yes,medium,"roofs, street",claude-opus-5-5
+bh-vne-t013,bh,vne,esri_world_imagery_cache,19,0.2809,-19.813876,-43.953099,30,0,0,0,0,no,yes,high,green lot and street,claude-opus-5-5
+bh-vne-t014,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812084,-43.951554,30,0,0,0,0,no,yes,medium,roofs,claude-opus-5-5
+bh-vne-t015,bh,vne,esri_world_imagery_cache,19,0.2809,-19.81484,-43.953134,30,0,0,0,0,no,yes,high,roofs,claude-opus-5-5
+bh-vne-t016,bh,vne,esri_world_imagery_cache,19,0.2809,-19.813565,-43.953496,30,0,0,0,0,no,yes,low,dense roofs; small dark round items unclear,claude-opus-5-5
+bh-vne-t017,bh,vne,esri_world_imagery_cache,19,0.2809,-19.8149,-43.951999,30,0,0,0,0,no,yes,high,tree canopy,claude-opus-5-5
+bh-vne-t018,bh,vne,esri_world_imagery_cache,19,0.2809,-19.813833,-43.951337,30,0,0,0,0,no,yes,medium,bare ground and roof,claude-opus-5-5
+bh-vne-t019,bh,vne,esri_world_imagery_cache,19,0.2809,-19.813851,-43.954255,30,0,0,0,0,no,yes,high,street and roofs,claude-opus-5-5
+bh-vne-t020,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812263,-43.95061,30,0,0,0,0,no,yes,high,bare lot; green patch is vegetation,claude-opus-5-5
+bh-vne-t021,bh,vne,esri_world_imagery_cache,19,0.2809,-19.81543,-43.95289,30,0,0,0,0,no,yes,medium,trees and roofs,claude-opus-5-5
+bh-vne-t022,bh,vne,esri_world_imagery_cache,19,0.2809,-19.814287,-43.953721,30,0,0,0,0,no,yes,medium,"lawn, trees, street",claude-opus-5-5
+bh-vne-t023,bh,vne,esri_world_imagery_cache,19,0.2809,-19.813338,-43.953788,30,0,0,0,0,no,yes,medium,street and roofs,claude-opus-5-5
+bh-vne-t024,bh,vne,esri_world_imagery_cache,19,0.2809,-19.815143,-43.95466,30,0,0,0,0,no,yes,high,solar panel rows over parking,claude-opus-5-5
+bh-vne-t025,bh,vne,esri_world_imagery_cache,19,0.2809,-19.813888,-43.951844,30,0,0,0,0,no,yes,high,street turning circle,claude-opus-5-5
+bh-vne-t026,bh,vne,esri_world_imagery_cache,19,0.2809,-19.812548,-43.953145,30,0,0,0,0,no,yes,medium,"roof, lawn",claude-opus-5-5
+bh-vne-t027,bh,vne,esri_world_imagery_cache,19,0.2809,-19.815079,-43.952812,30,0,0,0,0,no,yes,high,"roof, trees",claude-opus-5-5
+bh-vne-t028,bh,vne,esri_world_imagery_cache,19,0.2809,-19.813946,-43.950336,30,0,0,0,0,no,yes,medium,street and roofs,claude-opus-5-5
+bh-vne-t029,bh,vne,esri_world_imagery_cache,19,0.2809,-19.814219,-43.951903,30,0,0,0,0,no,yes,medium,building roofs with shadows,claude-opus-5-5
+bh-vne-t030,bh,vne,esri_world_imagery_cache,19,0.2809,-19.81191,-43.950779,30,0,0,0,0,no,yes,medium,street and roofs; dark blue car,claude-opus-5-5
+bh-pamp-t001,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.85532,-43.983432,30,1,0,0,0,no,yes,high,cyan pool,claude-opus-5-5
+bh-pamp-t002,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.85368,-43.98473,30,0,0,0,0,no,yes,medium,"building shell under construction, bare ground",claude-opus-5-5
+bh-pamp-t003,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853658,-43.983298,30,0,0,0,0,yes,yes,high,Lagoa da Pampulha open water,claude-opus-5-5
+bh-pamp-t004,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854881,-43.983566,30,0,0,0,0,no,yes,medium,trees and roofs,claude-opus-5-5
+bh-pamp-t005,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856697,-43.984529,30,0,0,0,0,no,yes,medium,street and gardens,claude-opus-5-5
+bh-pamp-t006,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854414,-43.985803,30,0,0,0,0,no,yes,medium,"street, palms, gardens",claude-opus-5-5
+bh-pamp-t007,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856947,-43.985192,30,1,0,0,0,no,yes,medium,dark blue pool cut by tile edge,claude-opus-5-5
+bh-pamp-t008,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854823,-43.984819,30,0,0,0,0,no,yes,low,street; small green-tinted rectangle at edge unclear,claude-opus-5-5
+bh-pamp-t009,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855514,-43.98465,30,0,0,0,0,no,yes,medium,roof with solar panels,claude-opus-5-5
+bh-pamp-t010,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854086,-43.986149,30,0,0,0,0,no,yes,medium,white roof with solar panels,claude-opus-5-5
+bh-pamp-t011,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.852928,-43.983821,30,0,0,0,0,yes,yes,high,Lagoa da Pampulha open water,claude-opus-5-5
+bh-pamp-t012,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853284,-43.984575,30,0,0,0,0,no,yes,medium,"green sports court, trees",claude-opus-5-5
+bh-pamp-t013,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.852939,-43.986315,30,0,0,0,0,no,yes,medium,"street, palms",claude-opus-5-5
+bh-pamp-t014,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854001,-43.984239,30,0,0,0,0,no,yes,high,tree canopy,claude-opus-5-5
+bh-pamp-t015,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855739,-43.987278,30,1,0,0,0,no,yes,high,cyan freeform pool,claude-opus-5-5
+bh-pamp-t016,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856334,-43.986825,30,0,0,0,0,no,yes,high,street and garden,claude-opus-5-5
+bh-pamp-t017,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.854238,-43.985226,30,0,0,0,0,no,yes,high,street and gardens,claude-opus-5-5
+bh-pamp-t018,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855623,-43.985994,30,1,0,0,0,no,yes,low,dark blue pool at top edge; greenish rimmed square on roof could be a dirty pool or planter; cyan fragment at corner,claude-opus-5-5
+bh-pamp-t019,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856677,-43.983765,30,1,0,0,0,no,yes,high,cyan pool; solar panels,claude-opus-5-5
+bh-pamp-t020,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855691,-43.983167,30,1,0,0,0,no,yes,medium,cyan pool; round dark object in lawn unclear,claude-opus-5-5
+bh-pamp-t021,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855898,-43.985782,30,2,0,0,0,no,yes,medium,cyan pool at top edge and dark blue pool on terrace,claude-opus-5-5
+bh-pamp-t022,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853145,-43.986989,30,1,0,0,0,no,yes,medium,"oval dark pool; small round object, spa or tank",claude-opus-5-5
+bh-pamp-t023,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853968,-43.986814,30,0,0,0,0,no,yes,high,tree canopy,claude-opus-5-5
+bh-pamp-t024,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855318,-43.985057,30,0,0,0,0,no,yes,medium,street,claude-opus-5-5
+bh-pamp-t025,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.85473,-43.985328,30,0,0,0,0,no,yes,medium,garden and roofs,claude-opus-5-5
+bh-pamp-t026,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.856824,-43.98564,30,0,0,0,0,no,yes,medium,"white roof, trees",claude-opus-5-5
+bh-pamp-t027,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855209,-43.986887,30,0,0,0,0,no,yes,medium,street and roofs; tiny teal fragment at corner,claude-opus-5-5
+bh-pamp-t028,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.855131,-43.987214,30,1,0,0,0,no,yes,medium,cyan pool cut by tile edge,claude-opus-5-5
+bh-pamp-t029,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853168,-43.982957,30,0,0,0,0,yes,yes,high,Lagoa da Pampulha open water,claude-opus-5-5
+bh-pamp-t030,bh,pamp,esri_world_imagery_cache,19,0.2808,-19.853577,-43.984036,30,0,0,0,0,yes,yes,high,Lagoa da Pampulha open water,claude-opus-5-5

@@ -1,0 +1,3 @@
+# Scan results: Esri pixels (aerial, crops) stay local, never committed
+cache/
+__pycache__/

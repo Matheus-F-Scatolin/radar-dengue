@@ -1,11 +1,14 @@
 """Candidate Aedes breeding sites around one point, from imagery and OpenStreetMap.
 
 Run: .venv/bin/python scanner/scan.py LAT LON [--radius 500] [--out DIR]
-     [--zoom auto|18|19] [--no-s2] [--no-osm] [--no-context]
+     [--zoom auto|18|19] [--no-s2] [--no-osm] [--no-context] [--no-classifier]
 
 Three sources, each optional except the first:
   1. Esri World Imagery tiles (zoom 18 ~0.56 m/px, or 19 ~0.28 m/px where the source is that sharp):
-     colour detection of pools / open tanks and blue tarps. Capture date read from Esri's metadata.
+     colour detection of pools / open tanks and blue tarps, then a crop classifier (classifier/, RemoteCLIP
+     + logistic regression) keeps pool / water tank / tarp and drops the rest. Falls back to the colour
+     rule at zoom 18, with --no-classifier, or if torch or the weights are missing. Capture date read from
+     Esri's metadata.
   2. Sentinel-2 L2A, latest scene in the last 120 days with a clear sky over the circle (Microsoft
      Planetary Computer): open water from NDWI/MNDWI, rivers split from ponds by shape.
   3. OpenStreetMap via Overpass: the "pontos estrategicos" the health service visits every 15 days
@@ -15,7 +18,7 @@ Plus the area context (context.py): surface heat (Landsat) and houses on low gro
 
 Writes to --out (default scanner/out/<lat>_<lon>_<radius>m/):
   sites.json (everything, plus run metadata and "contexto"), sites.csv, sites.kml, map.jpg, gallery.jpg,
-  context.png
+  gallery_dropped.jpg (candidates the classifier dropped), context.png
 Tiles are cached in scanner/cache/ and reused across runs.
 """
 import argparse
@@ -208,6 +211,61 @@ def dedupe(items, min_m):
     return keep
 
 
+# Second stage: a crop classifier on every colour candidate (scanner/classifier/, README there).
+# Trained on zoom-19 crops only; at zoom 18 (0.56 m/px) the scan keeps the colour rule, because the one
+# coarse city in the eval set (Recife, 0.5 m native) did not transfer.
+CLASS_TO_KIND = {"pool": "pool", "water_tank": "tank", "tarp": "tarp"}
+_STAGE2 = None
+
+
+def classifier_model():
+    """classifier/stage2.py, loaded by path once per process. Raises if torch, open_clip or weights are missing."""
+    global _STAGE2
+    if _STAGE2 is None:
+        import importlib.util
+        import logging
+        logging.getLogger("open_clip").setLevel(logging.ERROR)  # "initialized randomly" before weights load
+        spec = importlib.util.spec_from_file_location("radar_stage2", HERE / "classifier" / "stage2.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _STAGE2 = mod.load()
+    return _STAGE2
+
+
+def classify_candidates(im, z, mpp, pools_all, tarps_all, log=print):
+    """(kept sites, meta) from every pool/tank and tarp candidate, with no colour cuts. kept is None when the
+    classifier cannot run; the caller then keeps the colour rule."""
+    import time
+    if z < 19:
+        return None, dict(used=False, skipped=f"zoom {z}: classifier trained on zoom-19 crops only; colour rule used")
+    t0 = time.monotonic()
+    try:
+        clf = classifier_model()
+    except Exception as ex:
+        return None, dict(used=False, error=repr(ex)[:300] + "; colour rule used")
+    t_load = time.monotonic() - t0
+    cands = dedupe(pools_all + tarps_all, 8)  # a blob can pass both hue tests: keep the larger hit
+    res = clf.classify(im, [(o["px"], o["py"]) for o in cands], mpp) if cands else []
+    kept, by_label, rule_keeps, agree = [], {}, 0, 0
+    for o, (label, p, p_target) in zip(cands, res):
+        o["det_kind"] = o["kind"]
+        o["classifier"] = dict(label=label, p=p, p_target=p_target)
+        by_label[label] = by_label.get(label, 0) + 1
+        rule = o["b_r"] >= POOL_B_R if "b_r" in o else o["v_mean"] >= 100
+        rule_keeps += rule
+        agree += rule == (label in CLASS_TO_KIND)
+        if label in CLASS_TO_KIND:
+            o["kind"] = CLASS_TO_KIND[label]
+            kept.append(o)
+    info = dict(used=True, model_id=clf.model_id, device=clf.dev, candidates=len(cands), kept=len(kept),
+                dropped=len(cands) - len(kept), by_label=by_label, colour_rule_would_keep=rule_keeps,
+                agrees_with_colour_rule=agree, seconds=round(time.monotonic() - t0, 1),
+                seconds_model_load=round(t_load, 1))
+    log(f"classifier {clf.model_id}: kept {len(kept)} of {len(cands)} candidates {by_label} "
+        f"(colour rule would keep {rule_keeps}), {info['seconds']} s")
+    return kept, info
+
+
 # ---------- 2. Sentinel-2 open water ----------
 
 def sentinel_water(lat, lon, r, days=120):
@@ -391,7 +449,8 @@ def write_kml(sites, path, title):
 
 # ---------- main ----------
 
-def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True, use_context=True, log=print):
+def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True, use_context=True, log=print,
+         use_classifier=True):
     meta = dict(center=dict(lat=lat, lon=lon), radius_m=radius, run_at=dt.datetime.now().isoformat(timespec="seconds"))
     esri = esri_metadata(lat, lon)
     z = int(zoom) if zoom != "auto" else (19 if (esri.get("max_level") or 18) >= 19 else 18)
@@ -408,6 +467,18 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
     tarps_all = dedupe([o for o in blobs if o["kind"] == "tarp" and o["area_m2"] <= 150], 8)
     tarps = [o for o in tarps_all if o["v_mean"] >= 100]
     meta["tarps_dropped_dark"] = len(tarps_all) - len(tarps)
+    dropped = []
+    if use_classifier:
+        kept, meta["classifier"] = classify_candidates(im, z, mpp, pools_all, tarps_all, log)
+        if kept is not None:
+            pools = [o for o in kept if o["kind"] in ("pool", "tank")]
+            tarps = [o for o in kept if o["kind"] == "tarp"]
+            kept_ids = {id(o) for o in kept}
+            dropped = [o for o in pools_all + tarps_all if "classifier" in o and id(o) not in kept_ids]
+        else:
+            log(f"classifier not used: {meta['classifier'].get('error') or meta['classifier'].get('skipped')}")
+    else:
+        meta["classifier"] = dict(used=False, skipped="--no-classifier; colour rule used")
     sites = pools + tarps
 
     if use_s2:
@@ -470,6 +541,16 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
     write_kml(sites, out / "sites.kml", f"Focos candidatos {lat:.5f}, {lon:.5f} ({radius} m)")
     draw_map(im, ox, oy, z, lat, lon, radius, mpp, sites, out / "map.jpg")
     draw_gallery(im, ox, oy, z, mpp, sites, out / "gallery.jpg")
+    if dropped:  # what the classifier threw away, for checking it
+        dd = []
+        for o in dropped:
+            d = int(round(dist_m(lat, lon, o["lat"], o["lon"])))
+            if d <= radius:
+                dd.append(dict(o, kind=f"{o['classifier']['label']} {o['classifier']['p']:.2f}", priority=3, dist_m=d))
+        dd.sort(key=lambda o: o["dist_m"])
+        for i, o in enumerate(dd, 1):
+            o["id"] = f"x{i:02d}"
+        draw_gallery(im, ox, oy, z, mpp, dd, out / "gallery_dropped.jpg")
     log(f"{len(sites)} sites within {radius} m: {counts} -> {out}")
     return dict(meta=meta, sites=sites, out=str(out))
 
@@ -484,10 +565,13 @@ def main():
     ap.add_argument("--no-s2", action="store_true")
     ap.add_argument("--no-osm", action="store_true")
     ap.add_argument("--no-context", action="store_true", help="skip the heat and low-ground layers")
+    ap.add_argument("--no-classifier", action="store_true",
+                    help="keep the colour rule instead of the crop classifier (classifier/)")
     a = ap.parse_args()
     if not 100 <= a.radius <= 1000:
         sys.exit("radius must be between 100 and 1000 m")
-    scan(a.lat, a.lon, a.radius, a.zoom, a.out, not a.no_s2, not a.no_osm, not a.no_context)
+    scan(a.lat, a.lon, a.radius, a.zoom, a.out, not a.no_s2, not a.no_osm, not a.no_context,
+         use_classifier=not a.no_classifier)
 
 
 if __name__ == "__main__":

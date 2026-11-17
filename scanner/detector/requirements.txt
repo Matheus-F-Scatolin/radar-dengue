@@ -1,0 +1,5 @@
+# Detector (scanner/detector/). Install on top of the repo's requirements.txt, in the same .venv:
+#   uv pip install --python .venv/bin/python -r scanner/detector/requirements.txt
+# rfdetr core and the Nano/Small/Medium/Large detection weights are Apache 2.0. Do not add the [plus] extra
+# (Atto/Femto/Pico/XL/2XL, Roboflow Platform Model License 1.0).
+rfdetr[train]==1.12.1

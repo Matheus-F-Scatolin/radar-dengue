@@ -1,0 +1,99 @@
+{
+ "definition": "bad year = Jan-Jun cases >= the city's own 75th percentile over 17 seasons",
+ "per_season": {
+  "2009-10": {
+   "oni": 1.5,
+   "band": "strong",
+   "capitals_bad": 10
+  },
+  "2010-11": {
+   "oni": -1.48,
+   "band": "other",
+   "capitals_bad": 9
+  },
+  "2011-12": {
+   "oni": -0.92,
+   "band": "other",
+   "capitals_bad": 12
+  },
+  "2012-13": {
+   "oni": -0.03,
+   "band": "other",
+   "capitals_bad": 7
+  },
+  "2013-14": {
+   "oni": -0.11,
+   "band": "other",
+   "capitals_bad": 1
+  },
+  "2014-15": {
+   "oni": 0.8,
+   "band": "weak_moderate",
+   "capitals_bad": 8
+  },
+  "2015-16": {
+   "oni": 2.59,
+   "band": "strong",
+   "capitals_bad": 13
+  },
+  "2016-17": {
+   "oni": -0.37,
+   "band": "other",
+   "capitals_bad": 3
+  },
+  "2017-18": {
+   "oni": -0.76,
+   "band": "other",
+   "capitals_bad": 1
+  },
+  "2018-19": {
+   "oni": 1.05,
+   "band": "weak_moderate",
+   "capitals_bad": 6
+  },
+  "2019-20": {
+   "oni": 0.75,
+   "band": "weak_moderate",
+   "capitals_bad": 4
+  },
+  "2020-21": {
+   "oni": -1.06,
+   "band": "other",
+   "capitals_bad": 2
+  },
+  "2021-22": {
+   "oni": -0.83,
+   "band": "other",
+   "capitals_bad": 11
+  },
+  "2022-23": {
+   "oni": -0.7,
+   "band": "other",
+   "capitals_bad": 9
+  },
+  "2023-24": {
+   "oni": 1.99,
+   "band": "strong",
+   "capitals_bad": 23
+  },
+  "2024-25": {
+   "oni": -0.43,
+   "band": "other",
+   "capitals_bad": 7
+  },
+  "2025-26": {
+   "oni": -0.6,
+   "band": "other",
+   "capitals_bad": 9
+  }
+ },
+ "median_bad": {
+  "other": 7.0,
+  "strong": 13.0,
+  "weak_moderate": 6.0
+ },
+ "strong_vs_rest_mean_diff": 8.98,
+ "strong_vs_rest_perm_p": 0.0063,
+ "spearman_oni_vs_bad": 0.21,
+ "note": "Only 3 strong El Niño seasons (2009-10, 2015-16, 2023-24); the strong/other split uses NOAA's own bands, fixed before looking, but 3 events is a pattern, not proof."
+}

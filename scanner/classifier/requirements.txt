@@ -1,0 +1,8 @@
+# Crop classifier (scanner/classifier/), on top of ../../requirements.txt. Python 3.13, Apple MPS if present.
+# Versions installed into .venv on 17 Nov 2026.
+torch==2.15.0
+torchvision==0.29.2
+timm==1.0.31
+open_clip_torch==4.2.2
+scikit-learn==1.9.1
+huggingface_hub==2.4.0

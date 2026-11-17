@@ -1,0 +1,88 @@
+id,city,neighbourhood,source,z,mpp,lat,lon,det_kind,area_m2,b_r,v_mean,passes_filter,label,tank_open,confidence,note,labeler
+sp-paraisopolis-c001,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.612564,-46.729511,pool,6.9,73,,False,pool,na,high,small round pool beside larger pool,claude-opus-5-5
+sp-paraisopolis-c002,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.612494,-46.729944,pool,7.8,79,,False,pool,na,medium,at window edge,claude-opus-5-5
+sp-paraisopolis-c003,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.615916,-46.726327,tarp,13.8,,160,True,tarp,na,low,blue patch on roof: sheet or painted roof,claude-opus-5-5
+sp-paraisopolis-c004,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.613581,-46.725639,tank,4.3,42,,False,roof,na,low,grey-blue roof section,claude-opus-5-5
+sp-paraisopolis-c005,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.612496,-46.729422,pool,70.0,101,,True,pool,na,high,,claude-opus-5-5
+sp-paraisopolis-c006,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.615496,-46.729731,tank,5.6,57,,False,unsure,na,low,pale blue square on roof,claude-opus-5-5
+sp-paraisopolis-c007,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.614483,-46.728362,tarp,2.7,,115,True,unsure,na,low,small blue object in shadow,claude-opus-5-5
+sp-paraisopolis-c008,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.615778,-46.727758,tank,4.9,57,,False,tarp,na,low,blue plastic among roof clutter,claude-opus-5-5
+sp-paraisopolis-c009,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.615488,-46.726303,tank,4.9,41,,False,roof,na,medium,dark blue roof,claude-opus-5-5
+sp-paraisopolis-c010,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.61369,-46.729162,tarp,3.1,,146,True,roof,na,medium,blue metal roof with skylights,claude-opus-5-5
+sp-paraisopolis-c011,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.613767,-46.729175,tarp,10.1,,144,True,roof,na,medium,"blue metal roof, pool next to it",claude-opus-5-5
+sp-paraisopolis-c012,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.6138,-46.729067,pool,54.1,95,,True,pool,na,high,,claude-opus-5-5
+sp-paraisopolis-c013,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.615736,-46.726493,tarp,3.2,,138,True,water_tank,unsure,low,blue object(s) on roof,claude-opus-5-5
+sp-paraisopolis-c014,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.614508,-46.729119,tarp,2.6,,121,True,water_tank,no,medium,two blue round tanks,claude-opus-5-5
+sp-paraisopolis-c015,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.614219,-46.726812,pool,13.0,70,,False,unsure,na,low,pale blue patch: tarp or small rooftop pool,claude-opus-5-5
+sp-paraisopolis-c016,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.615683,-46.72685,tarp,25.7,,130,True,roof,na,high,blue painted roof,claude-opus-5-5
+sp-paraisopolis-c017,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.615897,-46.729625,tarp,4.8,,130,True,unsure,na,low,bluish patch in shadow,claude-opus-5-5
+sp-paraisopolis-c018,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.615589,-46.727995,tarp,3.4,,123,True,unsure,na,low,blue object on roof: tank or tarp,claude-opus-5-5
+sp-paraisopolis-c019,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.612675,-46.729775,tank,3.4,54,,False,pool,na,low,small walled rooftop pool or open cistern,claude-opus-5-5
+sp-paraisopolis-c020,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.613911,-46.727915,pool,35.9,58,,False,unsure,na,low,long cyan surface: roof or pool,claude-opus-5-5
+sp-paraisopolis-c021,sp,paraisopolis,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2736,-23.613419,-46.729631,pool,44.0,66,,False,pool,na,high,,claude-opus-5-5
+sp-itaimpaulista-c001,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.499587,-46.400018,tarp,6.4,,167,True,unsure,na,low,dark blue square in yard: covered pool or tarp,claude-opus-5-5
+sp-itaimpaulista-c002,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.498918,-46.397843,tank,3.6,79,,False,roof,na,medium,translucent blue roof panel,claude-opus-5-5
+sp-itaimpaulista-c003,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.499552,-46.400761,pool,40.9,76,,False,roof,na,medium,teal painted roof,claude-opus-5-5
+sp-itaimpaulista-c004,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.502071,-46.401035,tank,4.9,95,,True,roof,na,low,blue strip along roof edge,claude-opus-5-5
+sp-itaimpaulista-c005,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.49903,-46.397109,pool,8.7,115,,True,pool,na,low,cyan patch with white lines: small pool or painted roof,claude-opus-5-5
+sp-itaimpaulista-c006,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.501956,-46.397574,tarp,4.1,,131,True,roof,na,low,dark blue surface with markings,claude-opus-5-5
+sp-itaimpaulista-c007,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.500683,-46.398243,tarp,2.8,,122,True,shadow,na,medium,blue-tinted shade on white roof,claude-opus-5-5
+sp-itaimpaulista-c008,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.502287,-46.397553,pool,12.1,61,,False,roof,na,low,long blue canopy along road (bus stop?),claude-opus-5-5
+sp-itaimpaulista-c009,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.502216,-46.397601,pool,6.4,81,,True,roof,na,low,long blue canopy along road (bus stop?),claude-opus-5-5
+sp-itaimpaulista-c010,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.499428,-46.398973,tarp,20.6,,155,True,roof,na,low,blue roof or tarp in yard,claude-opus-5-5
+sp-itaimpaulista-c011,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.501662,-46.400164,tarp,22.4,,175,True,roof,na,medium,blue roof,claude-opus-5-5
+sp-itaimpaulista-c012,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.498306,-46.397213,tarp,2.6,,130,True,roof,na,low,dark blue roof,claude-opus-5-5
+sp-itaimpaulista-c013,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.498277,-46.400844,tarp,25.0,,103,True,roof,na,low,dark blue hip roof at window edge,claude-opus-5-5
+sp-itaimpaulista-c014,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.502126,-46.398107,pool,67.7,162,,True,pool,na,high,,claude-opus-5-5
+sp-itaimpaulista-c015,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.501492,-46.398636,tank,2.6,67,,False,unsure,na,low,pale blue strip on ground,claude-opus-5-5
+sp-itaimpaulista-c016,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.501869,-46.397596,tarp,17.2,,138,True,other,na,low,blue painted ground with markings,claude-opus-5-5
+sp-itaimpaulista-c017,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.500003,-46.400339,tarp,4.3,,113,True,water_tank,no,medium,row of blue round tanks,claude-opus-5-5
+sp-itaimpaulista-c018,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.500616,-46.39847,tarp,2.6,,120,True,vehicle,na,low,dark blue between parked cars,claude-opus-5-5
+sp-itaimpaulista-c019,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.50223,-46.397608,tarp,5.0,,137,True,roof,na,low,long blue canopy along road (bus stop?),claude-opus-5-5
+sp-itaimpaulista-c020,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.500138,-46.400784,tarp,10.0,,103,True,vehicle,na,high,blue truck trailer,claude-opus-5-5
+sp-itaimpaulista-c021,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.500792,-46.401369,tarp,5.1,,128,True,unsure,na,low,small blue box: tank or tarp,claude-opus-5-5
+sp-itaimpaulista-c022,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.501389,-46.401861,tarp,16.6,,154,True,roof,na,low,bright blue small roof or sheet,claude-opus-5-5
+sp-itaimpaulista-c023,sp,itaimpaulista,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2738,-23.501663,-46.400155,pool,14.1,113,,True,roof,na,medium,blue roof,claude-opus-5-5
+sp-jdeuropa-c001,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.578336,-46.679725,tank,2.5,62,,False,pool,na,medium,dark water,claude-opus-5-5
+sp-jdeuropa-c002,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.578835,-46.67789,pool,9.4,60,,False,pool,na,medium,part shaded,claude-opus-5-5
+sp-jdeuropa-c003,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.58118,-46.679457,pool,193.3,64,,False,roof,na,high,painted helipad,claude-opus-5-5
+sp-jdeuropa-c004,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.57816,-46.677033,pool,16.0,60,,False,unsure,na,low,grey-blue rectangle in shade: covered pool or roof,claude-opus-5-5
+sp-jdeuropa-c005,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.57766,-46.679169,pool,27.1,90,,True,pool,na,high,,claude-opus-5-5
+sp-jdeuropa-c006,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.581214,-46.678795,pool,20.1,68,,False,pool,na,high,at window edge,claude-opus-5-5
+sp-jdeuropa-c007,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.580294,-46.67518,pool,19.8,115,,True,pool,na,high,,claude-opus-5-5
+sp-jdeuropa-c008,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.578139,-46.679921,pool,14.2,64,,False,pool,na,medium,"at window edge, part shaded",claude-opus-5-5
+sp-jdeuropa-c009,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.578961,-46.679192,pool,23.5,85,,True,pool,na,high,,claude-opus-5-5
+sp-jdeuropa-c010,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.577797,-46.676152,tank,4.0,72,,False,pool,na,high,small,claude-opus-5-5
+sp-jdeuropa-c011,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.580942,-46.678453,tank,3.1,52,,False,shadow,na,medium,bluish shade beside white roof,claude-opus-5-5
+sp-jdeuropa-c012,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.57751,-46.678686,pool,24.2,72,,False,pool,na,high,,claude-opus-5-5
+sp-jdeuropa-c013,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.579775,-46.6756,pool,27.3,58,,False,roof,na,medium,"translucent roof, maybe pool enclosure",claude-opus-5-5
+sp-jdeuropa-c014,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.58116,-46.677649,tarp,9.0,,134,True,pool,na,medium,rooftop pool,claude-opus-5-5
+sp-jdeuropa-c015,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.577964,-46.679283,tarp,15.8,,100,True,pool,na,high,dark water,claude-opus-5-5
+sp-jdeuropa-c016,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.578325,-46.67973,tarp,2.8,,104,True,pool,na,medium,dark water,claude-opus-5-5
+sp-jdeuropa-c017,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.581076,-46.678308,pool,28.2,85,,True,pool,na,high,terrace pool,claude-opus-5-5
+sp-jdeuropa-c018,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.578594,-46.678187,tank,3.4,62,,False,pool,na,high,,claude-opus-5-5
+sp-jdeuropa-c019,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.577198,-46.677157,pool,24.1,111,,True,pool,na,high,,claude-opus-5-5
+sp-jdeuropa-c020,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.576906,-46.679222,pool,16.9,98,,True,pool,na,high,,claude-opus-5-5
+sp-jdeuropa-c021,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.581212,-46.679536,tarp,2.8,,183,True,roof,na,high,painted helipad,claude-opus-5-5
+sp-jdeuropa-c022,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.580075,-46.676873,pool,13.3,86,,True,pool,na,high,rooftop pool,claude-opus-5-5
+sp-jdeuropa-c023,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.577771,-46.675516,pool,18.7,99,,True,pool,na,high,,claude-opus-5-5
+sp-jdeuropa-c024,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.579992,-46.676182,pool,65.6,85,,True,pool,na,high,,claude-opus-5-5
+sp-jdeuropa-c025,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.577258,-46.677384,pool,49.2,82,,True,pool,na,high,green-cyan water,claude-opus-5-5
+sp-jdeuropa-c026,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.579216,-46.678868,pool,275.7,107,,True,pool,na,high,large pool with lanes,claude-opus-5-5
+sp-jdeuropa-c027,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.577052,-46.678428,pool,9.0,52,,False,pool,na,medium,part shaded,claude-opus-5-5
+sp-jdeuropa-c028,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.577355,-46.679626,pool,15.7,88,,True,pool,na,high,dark water,claude-opus-5-5
+sp-jdeuropa-c029,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.579957,-46.675558,pool,27.5,85,,True,pool,na,high,dark water,claude-opus-5-5
+sp-jdeuropa-c030,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.577547,-46.677416,pool,34.2,96,,True,pool,na,high,,claude-opus-5-5
+sp-jdeuropa-c031,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.578524,-46.677456,pool,8.2,58,,False,pool,na,medium,"pale, maybe covered",claude-opus-5-5
+sp-jdeuropa-c032,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.581106,-46.676572,tank,4.0,41,,False,roof,na,low,grey-blue roof or skylight,claude-opus-5-5
+sp-jdeuropa-c033,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.580461,-46.67532,tarp,8.9,,131,True,tarp,na,low,blue cover on round object (spa cover or umbrella?),claude-opus-5-5
+sp-jdeuropa-c034,sp,jdeuropa,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.577592,-46.678825,tarp,15.0,,135,True,pool,na,medium,"dark water, part covered?",claude-opus-5-5
+sp-republica-c001,sp,republica,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.544234,-46.640044,pool,518.0,70,,False,pool,na,high,rooftop pool with lanes,claude-opus-5-5
+sp-republica-c002,sp,republica,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.543289,-46.641247,tarp,2.5,,103,True,unsure,na,low,small blue object on roof,claude-opus-5-5
+sp-republica-c003,sp,republica,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.544975,-46.644038,tarp,10.4,,207,True,roof,na,low,pale blue square on roof structure,claude-opus-5-5
+sp-republica-c004,sp,republica,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.542389,-46.640028,tarp,3.6,,124,True,unsure,na,low,small blue object on roof,claude-opus-5-5
+sp-republica-c005,sp,republica,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.545594,-46.643501,tarp,6.2,,118,True,tarp,na,low,blue items in roof clutter,claude-opus-5-5
+sp-republica-c006,sp,republica,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.544575,-46.640878,tarp,13.9,,146,True,unsure,na,low,blue object in shadow,claude-opus-5-5
+sp-republica-c007,sp,republica,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.544439,-46.640724,tarp,38.2,,140,True,tarp,na,low,blue covers along street (stalls?),claude-opus-5-5
+sp-republica-c008,sp,republica,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.542907,-46.639635,tarp,39.6,,132,True,tarp,na,medium,blue sheet over part of a roof,claude-opus-5-5
+sp-republica-c009,sp,republica,"GeoSampa ORTO_RGB_2020 (WMS, EPSG:3857)",19,0.2737,-23.544158,-46.640377,tarp,3.0,,82,False,unsure,na,low,small blue in shadow,claude-opus-5-5

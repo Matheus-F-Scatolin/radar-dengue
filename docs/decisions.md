@@ -25,3 +25,36 @@ Log of choices made while building. Newest section last.
   are described in `docs/narrative.md` as an option.
 - **Repository:** private for now, by the owner's decision. The Hack Brasil 2026 rules ask for a new public
   GitHub repository, so it has to be made public before 30 Nov 2026, 23:59 Brasília. That is the owner's call.
+
+## Demo screen directions (17 Nov 2026)
+
+- **Three clickable prototypes** in `demo/`, all on the real Venda Nova scan, resident and health-agent modes:
+  A Radar (map first, sweep reveal), B Triage (one card per place), C Block report (forecast-style report).
+  Shared material is built by `demo/prep.py`; the Esri aerial and crops stay out of git.
+- **Owner's preference:** the opening screen of A and the usability of B. C was not picked.
+- **To fix in the real demo** (owner's notes):
+  - Moving the pin in A snaps it back to the original point; the chosen spot must be kept.
+  - Only Belo Horizonte can be chosen; any point must work (needs the backend scan).
+  - The agent's route orders stops by straight-line distance; it must follow the streets.
+- **UX drafts carry no caveat copy** (owner, 17 Nov 2026): no disclaimers or "what the satellite can't see"
+  notes for now. The owner will decide the minimum later in a separate review.
+
+Chosen (17 Nov 2026): one demo, in `demo/`. It keeps A's opening (dark radar screen with the resident or health-agent choice) and A's black fade outside the 500 m circle, and B's scan strip, result, card deck and agent worklist. Directions A, B and C were removed. The "Use my location" button on each landing prototype opens `demo/index.html?start=locate`, which starts on "Finding you…"; `?start=example` and `&as=agent` also work.
+
+## Detector eval set and water tanks (17 Nov 2026)
+
+- **Eval set** in `scanner/eval/`: 5 cities (BH on cached Esri tiles; SP, Rio, Recife, DF on open municipal
+  orthophotos), 19 neighbourhoods, 704 detector candidates and 600 random tiles, labelled by Claude Opus 5.5
+  (silver labels, not yet audited; `scanner/eval_review/` is the audit page). Findings in
+  `scanner/eval/README.md`: the colour rule's precision is 90–96% in rich pool areas and 0–62% elsewhere,
+  `POOL_B_R = 80` does not transfer between sources, and the detector finds no water tanks.
+- **Crop classifier** in `scanner/classifier/`: RemoteCLIP embeddings + logistic regression, leave-one-city-out,
+  beats the colour rule on 4 of 5 cities; does not transfer to Recife (2015, 0.5 m imagery).
+- **UFMG BH-Pools / BH-WaterTanks: in our training and eval data, and allowed in the demo** (owner,
+  17 Nov 2026; earlier the same day it was research only). Its pixels are Google Earth exports and the dataset
+  states no licence; the owner accepts this for a non-profit hackathon entry. It lives in
+  `scanner/eval/bh_ufmg/` with `source` = `ufmg-google-earth`, is reported apart from the cities, and every
+  model or metric that uses it is also reported without it. Images and crops stay out of git (the repo goes
+  public); credit "Imagery © Google Earth" and the UFMG dataset wherever its pixels or models trained on it
+  are shown.
+- **No "open tank" claim**: no tank lid could be judged in 600 tiles at ~0.28 m/px.

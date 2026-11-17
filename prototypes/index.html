@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar Dengue prototypes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --paper:#FAF8F4; --card:#fff; --ink:#16130F; --muted:#52514e; --line:#E6E1D8; --heat:#E8501F; --teal:#1F8A94; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --paper:#15130F; --card:#1E1B17; --ink:#F3EFE8; --muted:#A8A399; --line:#34302A; color-scheme: dark; } }
+  :root[data-theme="dark"] { --paper:#15130F; --card:#1E1B17; --ink:#F3EFE8; --muted:#A8A399; --line:#34302A; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 Inter, system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 56px 16px 64px; }
+  .kicker { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--heat); font-weight: 600; margin: 0 0 10px; }
+  h1 { font: 600 clamp(28px, 5vw, 42px)/1.15 "Source Serif 4", Georgia, serif; margin: 0 0 14px; max-width: 22ch; }
+  .lede { color: var(--muted); max-width: 62ch; margin: 0 0 36px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  a.card { display: flex; flex-direction: column; gap: 10px; padding: 22px 20px 20px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 10px; color: inherit; text-decoration: none; transition: border-color .2s, transform .2s; }
+  a.card:hover, a.card:focus-visible { border-color: var(--ink); transform: translateY(-2px); outline: none; }
+  .num { font: 600 13px Inter, sans-serif; color: var(--muted); }
+  h2 { font: 600 22px/1.2 "Source Serif 4", Georgia, serif; margin: 0; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .go { margin-top: auto; padding-top: 8px; font-weight: 600; font-size: 14px; }
+  .go::after { content: " →"; }
+  a.card.product { margin-top: 16px; }
+  .story { margin: 44px 0 0; padding-top: 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  .story ol { margin: 8px 0 0; padding-left: 20px; }
+  .story li { margin: 2px 0; }
+  .note { margin-top: 18px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">Radar Dengue · landing page</p>
+  <h1>Three ways to open the site. Which one do you like best?</h1>
+  <p class="lede">All three tell the same story and end on the same product. They differ in what you see first and what carries
+    the story. Scroll slowly through each one; they are rough prototypes, not finished design.</p>
+
+  <div class="grid">
+    <a class="card" href="1-pacific/index.html">
+      <span class="num">1</span>
+      <h2>Pacific to your block</h2>
+      <p>One long camera move: a warming Pacific on the globe, Brazil's capitals lighting up season by season, then down to one block and its 500 m circle.</p>
+      <span class="go">Open</span>
+    </a>
+    <a class="card" href="3-flight/index.html">
+      <span class="num">2</span>
+      <h2>The flight</h2>
+      <p>Starts on the ground: one mosquito's path from a water tank, metres ticking up, stopping near 500 m. Then pulls back to El Niño as the reason for this summer.</p>
+      <span class="go">Open</span>
+    </a>
+    <a class="card" href="5-headlines/index.html">
+      <span class="num">3</span>
+      <h2>Headlines</h2>
+      <p>Front pages of past epidemics fall and stack; their numbers fly into the chart; the blank 2027 page turns into the aerial view of a block.</p>
+      <span class="go">Open</span>
+    </a>
+  </div>
+
+  <a class="card product" href="../demo/index.html">
+    <span class="num">Where all three end</span>
+    <h2>The product: scan your 500 m</h2>
+    <p>The “Use my location” button on each page opens this. Share a spot, watch the scan, then go through each place to check, as a resident or a health agent.</p>
+    <span class="go">Open the demo</span>
+  </a>
+
+  <section class="story">
+    <strong>The story all three tell</strong>
+    <ol>
+      <li>A strong El Niño is coming this summer (NOAA, Nov 2026).</li>
+      <li>The last three strong El Niños came before Brazil's worst dengue seasons, counted across the 27 state capitals.</li>
+      <li>The epidemic is national, but the mosquito is local: most stay within about 500 m.</li>
+      <li>So see your 500 m: places worth checking from above, how hot the area runs, and how much is low ground.</li>
+    </ol>
+    <p class="note">Example block: Santo Antônio, Belo Horizonte. Works best on a laptop; phones are rougher.</p>
+  </section>
+</main>
+</body>
+</html>

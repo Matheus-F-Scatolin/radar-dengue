@@ -1,0 +1,95 @@
+id,city,neighbourhood,source,z,mpp,lat,lon,det_kind,area_m2,b_r,v_mean,passes_filter,label,tank_open,confidence,note,labeler
+df-solnascente-c001,df,solnascente,gdf_foto2015,19,0.2873,-15.820569,-48.133952,pool,8.9,111,,True,vehicle,na,high,blue car on road,claude-opus-5-5
+df-solnascente-c002,df,solnascente,gdf_foto2015,19,0.2873,-15.820669,-48.13611,pool,17.8,134,,True,tarp,na,low,blue sheet along wall; could be blue roof,claude-opus-5-5
+df-solnascente-c003,df,solnascente,gdf_foto2015,19,0.2873,-15.820876,-48.134994,pool,14.5,133,,True,tarp,na,low,blue cover over yard structure; could be shed roof,claude-opus-5-5
+df-solnascente-c004,df,solnascente,gdf_foto2015,19,0.2873,-15.821728,-48.132361,tank,3.5,107,,True,vehicle,na,high,blue truck cab,claude-opus-5-5
+df-solnascente-c005,df,solnascente,gdf_foto2015,19,0.2873,-15.821879,-48.133766,tank,4.7,98,,True,tarp,na,low,irregular blue object on roof,claude-opus-5-5
+df-solnascente-c006,df,solnascente,gdf_foto2015,19,0.2873,-15.821932,-48.135716,tank,5.5,151,,True,unsure,na,low,blue rectangle on roof; tarp or rectangular tank,claude-opus-5-5
+df-solnascente-c007,df,solnascente,gdf_foto2015,19,0.2873,-15.822391,-48.13195,tank,3.1,130,,True,tarp,na,low,blue blob in yard,claude-opus-5-5
+df-solnascente-c008,df,solnascente,gdf_foto2015,19,0.2873,-15.822528,-48.136053,pool,14.1,133,,True,unsure,na,low,light blue square on roof; tarp or painted roof,claude-opus-5-5
+df-solnascente-c009,df,solnascente,gdf_foto2015,19,0.2873,-15.824543,-48.135165,tank,4.0,103,,True,pool,na,medium,round above-ground pool in yard,claude-opus-5-5
+df-ceilandia-c001,df,ceilandia,gdf_foto2015,19,0.2873,-15.797769,-48.113466,pool,7.1,125,,True,tarp,na,low,blue sheet on roof edge at nodata edge; same object as c002,claude-opus-5-5
+df-ceilandia-c002,df,ceilandia,gdf_foto2015,19,0.2873,-15.797779,-48.113471,tarp,7.6,,180,True,tarp,na,low,same object as c001,claude-opus-5-5
+df-ceilandia-c003,df,ceilandia,gdf_foto2015,19,0.2873,-15.798583,-48.114021,pool,12.9,60,,False,roof,na,medium,blue roof strip,claude-opus-5-5
+df-ceilandia-c004,df,ceilandia,gdf_foto2015,19,0.2873,-15.798728,-48.110297,pool,20.9,70,,False,roof,na,high,pale blue-grey metal roof,claude-opus-5-5
+df-ceilandia-c005,df,ceilandia,gdf_foto2015,19,0.2873,-15.798754,-48.110375,tank,5.0,50,,False,roof,na,high,grey roof,claude-opus-5-5
+df-ceilandia-c006,df,ceilandia,gdf_foto2015,19,0.2873,-15.798933,-48.114285,pool,34.8,142,,True,tarp,na,low,light blue folded sheet by street; could be vehicle cover,claude-opus-5-5
+df-ceilandia-c007,df,ceilandia,gdf_foto2015,19,0.2873,-15.799327,-48.112462,tank,5.4,59,,False,unsure,na,low,blue patch at roof edge,claude-opus-5-5
+df-ceilandia-c008,df,ceilandia,gdf_foto2015,19,0.2873,-15.799379,-48.110417,pool,7.5,62,,False,roof,na,low,roof sheen along wall,claude-opus-5-5
+df-ceilandia-c009,df,ceilandia,gdf_foto2015,19,0.2873,-15.799827,-48.112208,tank,2.8,78,,False,unsure,na,low,"two small teal round objects; tanks, bins or a car",claude-opus-5-5
+df-ceilandia-c010,df,ceilandia,gdf_foto2015,19,0.2873,-15.800556,-48.111701,pool,29.6,121,,True,tarp,na,high,blue tarp over roof,claude-opus-5-5
+df-ceilandia-c011,df,ceilandia,gdf_foto2015,19,0.2873,-15.800694,-48.11265,pool,6.6,141,,True,unsure,na,low,small blue rectangle on roof,claude-opus-5-5
+df-ceilandia-c012,df,ceilandia,gdf_foto2015,19,0.2873,-15.800718,-48.111686,tank,3.0,74,,False,unsure,na,low,faint small blue object,claude-opus-5-5
+df-ceilandia-c013,df,ceilandia,gdf_foto2015,19,0.2873,-15.801396,-48.111791,pool,35.0,79,,False,tarp,na,medium,light blue sheet over roof,claude-opus-5-5
+df-ceilandia-c014,df,ceilandia,gdf_foto2015,19,0.2873,-15.801533,-48.110764,tank,3.5,41,,False,roof,na,medium,dark teal roof,claude-opus-5-5
+df-ceilandia-c015,df,ceilandia,gdf_foto2015,19,0.2873,-15.802128,-48.111662,pool,6.4,84,,True,water_tank,unsure,medium,blue fibreglass tank on roof,claude-opus-5-5
+df-ceilandia-c016,df,ceilandia,gdf_foto2015,19,0.2873,-15.802171,-48.110074,pool,16.1,126,,True,pool,na,high,small backyard pool,claude-opus-5-5
+df-lagosul-c001,df,lagosul,gdf_foto2015,19,0.2872,-15.857824,-47.863121,pool,24.0,180,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c002,df,lagosul,gdf_foto2015,19,0.2872,-15.857844,-47.863448,pool,6.4,119,,True,pool,na,high,partly shaded,claude-opus-5-5
+df-lagosul-c003,df,lagosul,gdf_foto2015,19,0.2872,-15.858298,-47.864027,pool,42.8,165,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c004,df,lagosul,gdf_foto2015,19,0.2872,-15.858381,-47.862679,pool,9.2,121,,True,pool,na,high,cut by nodata edge,claude-opus-5-5
+df-lagosul-c005,df,lagosul,gdf_foto2015,19,0.2872,-15.85842,-47.864758,pool,34.5,137,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c006,df,lagosul,gdf_foto2015,19,0.2872,-15.858469,-47.865741,tank,4.1,43,,False,other,na,high,asphalt road,claude-opus-5-5
+df-lagosul-c007,df,lagosul,gdf_foto2015,19,0.2872,-15.858515,-47.862987,pool,10.3,147,,True,pool,na,medium,dark blue,claude-opus-5-5
+df-lagosul-c008,df,lagosul,gdf_foto2015,19,0.2872,-15.85855,-47.86523,pool,34.2,120,,True,pool,na,high,under tree shade,claude-opus-5-5
+df-lagosul-c009,df,lagosul,gdf_foto2015,19,0.2872,-15.858567,-47.863193,pool,23.7,121,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c010,df,lagosul,gdf_foto2015,19,0.2872,-15.858643,-47.865515,pool,10.7,145,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c011,df,lagosul,gdf_foto2015,19,0.2872,-15.858853,-47.866028,pool,41.4,139,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c012,df,lagosul,gdf_foto2015,19,0.2872,-15.858883,-47.863405,tank,5.2,59,,False,unsure,na,low,"light blue strip by wall, half under tree",claude-opus-5-5
+df-lagosul-c013,df,lagosul,gdf_foto2015,19,0.2872,-15.858909,-47.866844,tank,2.6,44,,False,other,na,high,asphalt road,claude-opus-5-5
+df-lagosul-c014,df,lagosul,gdf_foto2015,19,0.2872,-15.858962,-47.863749,pool,27.6,108,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c015,df,lagosul,gdf_foto2015,19,0.2872,-15.858997,-47.86622,pool,30.9,130,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c016,df,lagosul,gdf_foto2015,19,0.2872,-15.858998,-47.865014,pool,36.1,163,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c017,df,lagosul,gdf_foto2015,19,0.2872,-15.859053,-47.866545,tarp,3.4,,178,True,solar_panel,na,medium,dark blue panel area on white roof,claude-opus-5-5
+df-lagosul-c018,df,lagosul,gdf_foto2015,19,0.2872,-15.85913,-47.863687,pool,27.9,124,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c019,df,lagosul,gdf_foto2015,19,0.2872,-15.859132,-47.866786,pool,18.3,136,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c020,df,lagosul,gdf_foto2015,19,0.2872,-15.859169,-47.863571,tarp,6.0,,145,True,pool,na,medium,"dark blue, between roofs",claude-opus-5-5
+df-lagosul-c021,df,lagosul,gdf_foto2015,19,0.2872,-15.85927,-47.864419,pool,32.0,110,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c022,df,lagosul,gdf_foto2015,19,0.2872,-15.859422,-47.865439,tarp,22.8,,178,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c023,df,lagosul,gdf_foto2015,19,0.2872,-15.859468,-47.863506,pool,27.6,127,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c024,df,lagosul,gdf_foto2015,19,0.2872,-15.859473,-47.865631,tarp,2.8,,168,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c025,df,lagosul,gdf_foto2015,19,0.2872,-15.859526,-47.865745,pool,39.0,129,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c026,df,lagosul,gdf_foto2015,19,0.2872,-15.859591,-47.864307,pool,25.3,139,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c027,df,lagosul,gdf_foto2015,19,0.2872,-15.859607,-47.864288,tarp,7.3,,178,True,pool,na,high,same pool as c026,claude-opus-5-5
+df-lagosul-c028,df,lagosul,gdf_foto2015,19,0.2872,-15.859629,-47.865966,pool,30.3,131,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c029,df,lagosul,gdf_foto2015,19,0.2872,-15.859743,-47.864743,pool,22.4,76,,False,pool,na,high,L-shaped pool,claude-opus-5-5
+df-lagosul-c030,df,lagosul,gdf_foto2015,19,0.2872,-15.85978,-47.864726,tarp,5.7,,172,True,pool,na,high,same L-shaped pool as c029,claude-opus-5-5
+df-lagosul-c031,df,lagosul,gdf_foto2015,19,0.2872,-15.859784,-47.864215,pool,14.1,172,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c032,df,lagosul,gdf_foto2015,19,0.2872,-15.859828,-47.865107,pool,28.9,146,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c033,df,lagosul,gdf_foto2015,19,0.2872,-15.85985,-47.865228,pool,37.6,132,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c034,df,lagosul,gdf_foto2015,19,0.2872,-15.86004,-47.865407,pool,57.4,139,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c035,df,lagosul,gdf_foto2015,19,0.2872,-15.860065,-47.865776,pool,47.0,139,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c036,df,lagosul,gdf_foto2015,19,0.2872,-15.860196,-47.86606,pool,26.6,158,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c037,df,lagosul,gdf_foto2015,19,0.2872,-15.860239,-47.866239,tarp,14.2,,177,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c038,df,lagosul,gdf_foto2015,19,0.2872,-15.860242,-47.866249,tank,4.3,127,,True,pool,na,high,same pool as c037,claude-opus-5-5
+df-lagosul-c039,df,lagosul,gdf_foto2015,19,0.2872,-15.860264,-47.862784,pool,23.8,86,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c040,df,lagosul,gdf_foto2015,19,0.2872,-15.860364,-47.862921,pool,33.2,140,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c041,df,lagosul,gdf_foto2015,19,0.2872,-15.860393,-47.86314,pool,23.3,123,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c042,df,lagosul,gdf_foto2015,19,0.2872,-15.860477,-47.863297,pool,29.9,145,,True,pool,na,high,round pool,claude-opus-5-5
+df-lagosul-c043,df,lagosul,gdf_foto2015,19,0.2872,-15.860487,-47.864761,pool,24.6,145,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c044,df,lagosul,gdf_foto2015,19,0.2872,-15.860534,-47.864968,pool,33.7,125,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c045,df,lagosul,gdf_foto2015,19,0.2872,-15.860624,-47.86378,pool,31.9,152,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c046,df,lagosul,gdf_foto2015,19,0.2872,-15.860673,-47.863951,pool,37.9,119,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c047,df,lagosul,gdf_foto2015,19,0.2872,-15.860876,-47.864499,pool,19.0,126,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c048,df,lagosul,gdf_foto2015,19,0.2872,-15.860949,-47.864668,pool,20.4,129,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c049,df,lagosul,gdf_foto2015,19,0.2872,-15.860959,-47.865993,pool,20.0,168,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c050,df,lagosul,gdf_foto2015,19,0.2872,-15.860962,-47.86602,tarp,13.6,,195,True,pool,na,high,same pool as c049,claude-opus-5-5
+df-lagosul-c051,df,lagosul,gdf_foto2015,19,0.2872,-15.860972,-47.863322,pool,10.1,56,,False,pool,na,medium,green-grey water or covered pool,claude-opus-5-5
+df-lagosul-c052,df,lagosul,gdf_foto2015,19,0.2872,-15.861,-47.86281,pool,24.4,129,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c053,df,lagosul,gdf_foto2015,19,0.2872,-15.861297,-47.865319,pool,29.6,127,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c054,df,lagosul,gdf_foto2015,19,0.2872,-15.861297,-47.863508,pool,40.6,121,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c055,df,lagosul,gdf_foto2015,19,0.2872,-15.861455,-47.864367,pool,41.1,103,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c056,df,lagosul,gdf_foto2015,19,0.2872,-15.861491,-47.865839,tarp,6.6,,160,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c057,df,lagosul,gdf_foto2015,19,0.2872,-15.861573,-47.86485,pool,23.9,146,,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c058,df,lagosul,gdf_foto2015,19,0.2872,-15.861739,-47.864599,tarp,26.4,,196,True,pool,na,high,,claude-opus-5-5
+df-lagosul-c059,df,lagosul,gdf_foto2015,19,0.2872,-15.861743,-47.864613,pool,7.9,179,,True,pool,na,high,same pool as c058,claude-opus-5-5
+df-lagosul-c060,df,lagosul,gdf_foto2015,19,0.2872,-15.862102,-47.865591,pool,27.9,84,,True,unsure,na,low,dark blue strip by building; covered pool or blue roof,claude-opus-5-5
+df-asasul-c001,df,asasul,gdf_foto2015,19,0.2873,-15.809516,-47.898684,tank,5.4,49,,False,solar_panel,na,low,rooftop panels or equipment,claude-opus-5-5
+df-asasul-c002,df,asasul,gdf_foto2015,19,0.2873,-15.810137,-47.898166,pool,12.8,111,,True,tarp,na,high,blue tarp over a pile in a lot,claude-opus-5-5
+df-asasul-c003,df,asasul,gdf_foto2015,19,0.2873,-15.810667,-47.898187,pool,8.7,52,,False,roof,na,medium,blue painted logo on white roof,claude-opus-5-5
+df-asasul-c004,df,asasul,gdf_foto2015,19,0.2873,-15.810703,-47.89688,pool,70.1,55,,False,other,na,low,long blue linear structure; pipe or parapet,claude-opus-5-5
+df-asasul-c005,df,asasul,gdf_foto2015,19,0.2873,-15.81124,-47.898082,tank,3.1,94,,True,water_tank,unsure,medium,round blue tank on flat roof,claude-opus-5-5
+df-asasul-c006,df,asasul,gdf_foto2015,19,0.2873,-15.81147,-47.897433,tank,3.5,59,,False,water_tank,unsure,medium,blue tanks on roof,claude-opus-5-5
+df-asasul-c007,df,asasul,gdf_foto2015,19,0.2873,-15.811639,-47.897777,tank,2.6,50,,False,water_tank,unsure,medium,two faded blue tanks on roof,claude-opus-5-5
+df-asasul-c008,df,asasul,gdf_foto2015,19,0.2873,-15.811909,-47.897592,pool,6.9,47,,False,roof,na,medium,reflective roof,claude-opus-5-5
+df-asasul-c009,df,asasul,gdf_foto2015,19,0.2873,-15.812898,-47.897822,tank,2.6,115,,True,other,na,low,blue object among playground structures,claude-opus-5-5
