@@ -7,6 +7,9 @@
   var API = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
   var ESRI_TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
   var ROUND = 3;                        // decimals sent to the scanner (~110 m); the exact spot stays in this page
+  // The circle, sweep and places are 500 m around the exact spot. The scanner works around the rounded point,
+  // up to 0.0005° (~55 m) per axis away, so it is asked for 580 m and the page keeps what is within 500 m of you.
+  var VIEW_R = 500, SCAN_R = 580;
   var D, BASE, SIDE, RING;              // current scan, its asset base, frame side (m), circle radius (share of side)
   var B = 1000;                         // world base size in px
   var F = null;                         // frame: world [0,1] square around the scan centre {lat, lon, side}
@@ -157,19 +160,23 @@
   function applyStreetRoute(rt) {
     if (!rt || !rt.order || !rt.legs || rt.order.length !== sites.length || !sites.length) return false;
     if (S && S.P.agent.hist.length) return false;
-    setRoute(rt.order.map(function (i) { return D.sites[i].id; }), rt.legs);
+    // rt.ids: the stops a page-made route was asked for; a scanner route is in the order of D.sites
+    var ids = rt.ids || D.sites.map(function (s) { return s.id; });
+    if (ids.length !== sites.length || !ids.every(function (id) { return byId[id]; })) return false;
+    setRoute(rt.order.map(function (i) { return ids[i]; }), rt.legs);
     routeSrc = 'street';
     if (S) S.P.agent = mkP(routeOrder);
     return true;
   }
   var routeReq = 0;
   function requestStreetRoute() {
-    var my = ++routeReq, d = D;
+    var my = ++routeReq, d = D, ids = sites.map(function (s) { return s.id; });
     fetch(API + '/route', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ start: [d.center.lat, d.center.lon], stops: d.sites.map(function (s) { return [s.lat, s.lon]; }) })
+      // starts at the rounded scan centre: the exact spot is never sent
+      body: JSON.stringify({ start: [d.center.lat, d.center.lon], stops: sites.map(function (s) { return [s.lat, s.lon]; }) })
     }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rt) {
-      if (rt && rt.order) d.route = rt;
+      if (rt && rt.order) { rt.ids = ids; if (d === EXAMPLE) d.route = rt; }
       if (my !== routeReq || d !== D || !applyStreetRoute(rt)) return;
       drawRoute(); paintPins();
       if (S.screen === 'result') renderResult();
@@ -180,10 +187,11 @@
   // Load a scan (the bundled example or one from the scanner) into the page.
   function setData(d, base) {
     D = d; BASE = base;
-    setFrame({ lat: d.center.lat, lon: d.center.lon, side: d.image.side_m }, d.radius_m);
+    setFrame({ lat: d.center.lat, lon: d.center.lon, side: d.image.side_m }, VIEW_R);
     counts = d.counts || {};
     var you = SPOT && !SPOT.example ? toWorld(SPOT.lat, SPOT.lon) : { x: 0.5, y: 0.5 };
     YOU = { x: you.x, y: you.y, mx: 0, my: 0 };
+    placeRing();
     sites = d.sites.map(function (s) {
       var o = Object.assign({}, s);
       o.priority = Math.min(s.priority || 2, 2);
@@ -191,7 +199,7 @@
       o.my = (s.y - you.y) * SIDE;
       o.dist_m = Math.round(Math.hypot(o.mx, o.my));
       o.bearing = bearing(o.mx, o.my);
-      o.sweep = s.bearing;                        // bearing from the scan centre, for the radar sweep
+      o.sweep = o.bearing;                        // the sweep turns around your spot
       var q = s.check.indexOf('?');
       if (q > -1) { o.q = s.check.slice(0, q + 1); o.why = s.check.slice(q + 1).trim(); }
       else { o.q = QUESTION[s.kind] || 'Is water standing in it?'; o.why = s.check; }
@@ -199,7 +207,7 @@
       o.group = groupOf(s);
       if (o.group === 'strategic' && s.how) o.why = s.how + ' ' + o.why;
       return o;
-    });
+    }).filter(function (o) { return o.dist_m <= VIEW_R; });   // the scan reaches a bit past your circle
     byId = {};
     sites.forEach(function (s) { byId[s.id] = s; });
     nearOrder = sites.slice().sort(function (a, b) { return a.dist_m - b.dist_m; }).map(function (s) { return s.id; });
@@ -207,7 +215,7 @@
     setRoute(straightRoute());
     if (S) resetRound();
     if (d.route && d.route.order) applyStreetRoute(d.route);
-    else if (d.sites.length && d === EXAMPLE) requestStreetRoute();
+    else if (sites.length && (d === EXAMPLE || sites.length !== d.sites.length)) requestStreetRoute();
     $('#aerial').src = base + d.image.src;
     setOverlay('#ovHeat', d.overlays.heat); setOverlay('#ovLow', d.overlays.low);
     buildPins();
@@ -251,12 +259,13 @@
   function clearData(c) {
     closeSheet();
     if (S) S.hide = {};   // a new spot starts with every layer shown
-    D = { center: c, radius_m: 500, place: null, image: { side_m: 1120 }, overlays: {}, counts: {}, context: {}, sites: [], pending: true };
+    D = { center: c, radius_m: SCAN_R, place: null, image: { side_m: 2 * (SCAN_R + 60) }, overlays: {}, counts: {}, context: {}, sites: [], pending: true };
     BASE = '';
-    setFrame({ lat: c.lat, lon: c.lon, side: 1120 }, 500);
+    setFrame({ lat: c.lat, lon: c.lon, side: 2 * (SCAN_R + 60) }, VIEW_R);
     sites = []; byId = {}; nearOrder = []; counts = {};
     var you = toWorld(SPOT.lat, SPOT.lon);
     YOU = { x: you.x, y: you.y, mx: 0, my: 0 };
+    placeRing();
     setRoute([]);
     resetRound();
     $('#aerial').removeAttribute('src'); setOverlay('#ovHeat', null); setOverlay('#ovLow', null);
@@ -371,14 +380,22 @@
   function setFrame(f, radius) {
     var old = F && S ? fromWorld(S.cam.cx, S.cam.cy) : null;
     F = f; SIDE = f.side; RING = radius / SIDE;
-    var rp = RING * B, top = 500 - rp;
-    $('.vec .dim').setAttribute('d', 'M-3000 -3000H4000V4000H-3000Z M500 ' + top.toFixed(2) + 'A' + rp.toFixed(2) + ' ' + rp.toFixed(2) + ' 0 1 0 500.01 ' + top.toFixed(2) + 'Z');
-    $('.vec .ring').setAttribute('r', rp.toFixed(2));
-    var sw = $('#sweep');
-    sw.style.left = sw.style.top = top.toFixed(2) + 'px';
-    sw.style.width = sw.style.height = (2 * rp).toFixed(2) + 'px';
     tileEls = {}; tileWant = {}; tileKey = ''; tilesEl.innerHTML = '';
     if (old) { var w = toWorld(old.lat, old.lon); setCam({ cx: w.x, cy: w.y, span: S.cam.span, cover: S.cam.cover }, true); }
+  }
+
+  // The circle, its dimmed outside, the sweep and the fade mask sit on your spot (YOU), not on the scan centre.
+  function placeRing() {
+    var rp = RING * B, cx = YOU.x * B, cy = YOU.y * B, top = cy - rp;
+    $('.vec .dim').setAttribute('d', 'M-3000 -3000H4000V4000H-3000Z M' + cx.toFixed(2) + ' ' + top.toFixed(2) + 'A' + rp.toFixed(2) + ' ' + rp.toFixed(2) + ' 0 1 0 ' + (cx + 0.01).toFixed(2) + ' ' + top.toFixed(2) + 'Z');
+    var ring = $('.vec .ring');
+    ring.setAttribute('cx', cx.toFixed(2)); ring.setAttribute('cy', cy.toFixed(2)); ring.setAttribute('r', rp.toFixed(2));
+    var sw = $('#sweep');
+    sw.style.left = (cx - rp).toFixed(2) + 'px'; sw.style.top = top.toFixed(2) + 'px';
+    sw.style.width = sw.style.height = (2 * rp).toFixed(2) + 'px';
+    world.style.setProperty('--rx', cx.toFixed(2) + 'px');
+    world.style.setProperty('--ry', cy.toFixed(2) + 'px');
+    world.style.setProperty('--rr', rp.toFixed(2) + 'px');
   }
 
   function mapSize() { return { w: mapEl.clientWidth, h: mapEl.clientHeight }; }
@@ -407,10 +424,10 @@
     entry: { cx: 0.5, cy: 0.5, span: 0.78, cover: true },
     picker: function () { return { cx: YOU.x, cy: YOU.y, span: S.pickSpan || 0.55 }; },
     confirm: function () { return { cx: YOU.x, cy: YOU.y, span: 0.26 }; },
-    scan: { cx: 0.5, cy: 0.5, span: 0.95 },
-    result: { cx: 0.5, cy: 0.5, span: 0.95 },
-    deck: { cx: 0.5, cy: 0.5, span: 0.95 },
-    end: { cx: 0.5, cy: 0.5, span: 0.95 }
+    scan: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; },
+    result: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; },
+    deck: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; },
+    end: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; }
   };
   if (window.ResizeObserver) {
     new ResizeObserver(function () { setCam(S.cam, true); }).observe(mapEl);
@@ -912,7 +929,7 @@
     }
     scan.raf = requestAnimationFrame(frame);
     function poll() {
-      fetch(API + '/scan?lat=' + c.lat.toFixed(ROUND) + '&lon=' + c.lon.toFixed(ROUND) + '&radius=500')
+      fetch(API + '/scan?lat=' + c.lat.toFixed(ROUND) + '&lon=' + c.lon.toFixed(ROUND) + '&radius=' + SCAN_R)
         .then(function (r) { return r.json().then(function (b) { return { st: r.status, b: b }; }); })
         .then(function (res) {
           if (my !== scanReq) return;
@@ -1103,7 +1120,7 @@
       '</div>';
   }
   function miniMap(s) {
-    var R = 25, c = 30, f = R / D.radius_m;
+    var R = 25, c = 30, f = R / VIEW_R;
     var x = c + s.mx * f, y = c + s.my * f;
     var agent = S.persona === 'agent', leg = legs[s.id];
     var from = agent && leg.prev ? byId[leg.prev] : null;

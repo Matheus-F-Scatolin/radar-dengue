@@ -126,7 +126,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .ov { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s var(--ease); pointer-events: none; }
 .app.show-heat .ov-heat { opacity: .82; }
 .app.show-low .ov-low { opacity: .9; }
-.sweep { position: absolute; left: 53.35px; top: 53.35px; width: 893.3px; height: 893.3px; border-radius: 50%; pointer-events: none; }
+/* Own compositor layer: rotating it must not repaint the masked .world (the scan screen dropped to ~30 fps) */
+.sweep { position: absolute; left: 53.35px; top: 53.35px; width: 893.3px; height: 893.3px; border-radius: 50%; pointer-events: none; will-change: transform; }
 .vec .dim { fill: rgba(22, 19, 15, .5); stroke: none; opacity: 0; transition: opacity .5s var(--ease); }
 [hidden] { display: none !important; }
 .sweep {
@@ -344,7 +345,7 @@ h2.big { font-size: 34px; line-height: 1.05; letter-spacing: -.025em; }
 .stage[data-k="heat"][data-s="done"] .st-res { color: var(--heat-text); }
 .stage:is([data-k="pool"], [data-k="tarp"], [data-k="pond"], [data-k="low"])[data-s="done"] .st-res { color: var(--water-text); }
 .st-bar { position: absolute; left: 30px; right: 0; bottom: 0; height: 2px; background: var(--line); opacity: 0; transition: opacity .2s; }
-.st-bar i { position: absolute; inset: 0; background: var(--ink); transform-origin: left; transform: scaleX(0); }
+.st-bar i { position: absolute; inset: 0; background: var(--ink); transform-origin: left; transform: scaleX(0); will-change: transform; }
 .stage[data-s="on"] .st-bar { opacity: 1; }
 .found-ov { position: absolute; inset: 0; pointer-events: none !important; display: none; }
 .app[data-screen="scan"] .found-ov { display: block; }
@@ -721,8 +722,8 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 /* Map: dark ground; the city fades to black outside the 500 m circle */
 .map { background: radial-gradient(ellipse at 50% 45%, #1d1a16 0%, var(--frame) 70%); }
 .app:is([data-screen="confirm"], [data-screen="scan"], [data-screen="result"], [data-screen="deck"], [data-screen="end"]) .world {
-  -webkit-mask-image: radial-gradient(circle closest-side at 50% 50%, #000 0 89.3%, rgba(0, 0, 0, .45) 94%, transparent 100%);
-  mask-image: radial-gradient(circle closest-side at 50% 50%, #000 0 89.3%, rgba(0, 0, 0, .45) 94%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle calc(var(--rr, 446.65px) / .893) at var(--rx, 50%) var(--ry, 50%), #000 0 89.3%, rgba(0, 0, 0, .45) 94%, transparent 100%);
+  mask-image: radial-gradient(circle calc(var(--rr, 446.65px) / .893) at var(--rx, 50%) var(--ry, 50%), #000 0 89.3%, rgba(0, 0, 0, .45) 94%, transparent 100%);
 }
 
 /* Opening: the map fills the screen, blurred and dark, under the entry */

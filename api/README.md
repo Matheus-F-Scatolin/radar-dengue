@@ -87,8 +87,11 @@ Tarps are off in scanner v2, so the tarp stage and layer appear only when a scan
 
 - The exact spot a person shares stays in the browser. The page sends the scanner a point rounded to
   3 decimals (about 110 m), and the server rounds again on arrival.
-- That rounded point is what gets scanned, cached (`api/cache/<lat>_<lon>_500m/`) and sent to Nominatim
+- That rounded point is what gets scanned, cached (`api/cache/<lat>_<lon>_580m/`) and sent to Nominatim
   and OSRM.
+- The page asks for 580 m around the rounded point, so the 500 m circle around the exact spot (at most
+  ~78 m away) is always inside the scan. It draws the circle and sweep on the exact spot and keeps only the
+  places within 500 m of it; a page-made route still starts at the rounded point.
 - The request log prints the path only, never the query string. The job log prints no coordinates or
   cache keys (checked on 17 Nov 2026 after a live scan).
 - The address someone types is sent to Nominatim to find it, and kept only in memory.

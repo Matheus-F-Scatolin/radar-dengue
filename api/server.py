@@ -499,7 +499,15 @@ class Handler(SimpleHTTPRequestHandler):
             return
         log(f"{self.command} {path} {int(code) if str(code).isdigit() else code}")
 
+    def send_header(self, keyword, value):
+        if keyword.lower() == "cache-control":
+            self._cache_set = True
+        super().send_header(keyword, value)
+
     def end_headers(self):
+        if not getattr(self, "_cache_set", False):
+            self.send_header("Cache-Control", "no-cache")   # demo files: revalidate, so an edit shows on a plain reload
+        self._cache_set = False
         self.send_header("Access-Control-Allow-Origin", "*")   # the demo may also be opened from file://
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         super().end_headers()
