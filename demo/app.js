@@ -218,6 +218,7 @@
     else if (sites.length && (d === EXAMPLE || sites.length !== d.sites.length)) requestStreetRoute();
     $('#aerial').src = base + d.image.src;
     setOverlay('#ovHeat', d.overlays.heat); setOverlay('#ovLow', d.overlays.low);
+    app.classList.toggle('heat-flat', !heatHot());
     buildPins();
     drawRoute();
     placeTexts();
@@ -355,6 +356,9 @@
   var mapEl = $('#map'), world = $('#world'), pinsEl = $('#pins'), tilesEl = $('#tiles');
 
   var pinEls = {};
+  // Pins a live scan placed before its final list came in, by siteKey: { el, x, y }
+  var livePins = {};
+  function siteKey(s) { return s.kind + '|' + (+s.lat).toFixed(6) + '|' + (+s.lon).toFixed(6); }
   var youPin = document.createElement('div');
   youPin.className = 'you';
   youPin.innerHTML = '<span class="you-dot"></span><span class="you-lbl">You</span>';
@@ -416,6 +420,7 @@
     };
     place(youPin, YOU.x, YOU.y);
     sites.forEach(function (s) { if (pinEls[s.id]) place(pinEls[s.id], s.x, s.y); });
+    Object.keys(livePins).forEach(function (k) { place(livePins[k].el, livePins[k].x, livePins[k].y); });
     mapEl.style.setProperty('--k', p.k);
     if (instant) { void mapEl.offsetWidth; mapEl.classList.remove('no-anim'); }
     scheduleTiles();
@@ -474,7 +479,18 @@
     }, 900);
   }
 
+  // Heat is drawn (card colour, map layer) only when the built ground here is hotter than around it: the layer
+  // shows only the hotter patches, so on a cooler area it read as the opposite of the card.
+  function heatHot() { var h = D && D.context && D.context.heat_anom_c; return h != null && h >= 0.3; }
+  // A share as the nearest plain fraction: 0.64 -> "2 in 3"
+  function plainShare(p) {
+    var F = [[1, 10], [1, 5], [1, 4], [1, 3], [1, 2], [2, 3], [3, 4], [4, 5], [9, 10]];
+    var best = F[0];
+    F.forEach(function (f) { if (Math.abs(f[0] / f[1] - p) < Math.abs(best[0] / best[1] - p)) best = f; });
+    return best[0] + ' in ' + best[1];
+  }
   function setLayer(name, on) {
+    if (name === 'heat' && on && !heatHot()) on = false;
     S.layers[name] = on;
     app.classList.toggle('show-' + name, on);
     $$('[data-layer="' + name + '"]').forEach(function (b) {
@@ -486,6 +502,7 @@
   $$('[data-layer]').forEach(function (b) {
     b.addEventListener('click', function () {
       var n = b.getAttribute('data-layer');
+      if (n === 'heat' && !heatHot()) return;
       setLayer(n, !S.layers[n]);
       buzz(6);
       if (b.classList.contains('trait') && S.layers[n] && !mqDesk.matches) {
@@ -824,6 +841,7 @@
     scanReq++;
     if (scan) { cancelAnimationFrame(scan.raf); clearTimeout(scan.poll); }
     scan = null;
+    clearLive();
     $('#sweep').classList.remove('spin', 'on');
   }
   function renderStages(list) {
@@ -838,7 +856,7 @@
     li.setAttribute('data-s', 'done');
     $('.st-res', li).textContent = STAGE_RESULT[key] ? STAGE_RESULT[key]() : '';
     if (key === 'image') app.classList.add('img-ready');
-    if (key === 'heat' && D.overlays.heat) setLayer('heat', true);
+    if (key === 'heat' && D.overlays.heat && heatHot()) setLayer('heat', true);
     if (key === 'low' && D.overlays.low) setLayer('low', true);
   }
   function startScan() {
@@ -934,7 +952,7 @@
         .then(function (res) {
           if (my !== scanReq) return;
           if (S.screen !== 'scan') { stopScan(); return; }
-          if (res.st === 202) { setStage(res.b.stage); scan.poll = setTimeout(poll, 1500); return; }
+          if (res.st === 202) { setStage(res.b.stage); showLive(res.b); scan.poll = setTimeout(poll, 1500); return; }
           if (res.st === 200 && res.b.sites) { landScan(res.b, stageEls); return; }
           failScan((res.b && res.b.message) || 'The scan failed. Try again in a minute.');
         })
@@ -944,9 +962,45 @@
     }
     poll();
   }
+  // While the scanner works: show its aerial square as soon as it exists, and pop each place as its source ends.
+  // Places sit at the scanner's x, y in that square, as the final list will; only those within VIEW_R of you.
+  function showLive(b) {
+    if (b.image && !scan.img) {
+      scan.img = true;
+      BASE = API + '/scans/' + encodeURIComponent(b.key) + '/';
+      var im = $('#aerial');
+      im.addEventListener('load', function onLoad() { im.removeEventListener('load', onLoad); app.classList.add('img-ready'); });
+      im.src = BASE + b.image.src;
+    }
+    // Distances as setData will measure them: in the image's own frame (side_m), not this placeholder one
+    var side = b.image ? b.image.side_m : SIDE, f = SIDE / side, added = 0;
+    var yx = 0.5 + (YOU.x - 0.5) * f, yy = 0.5 + (YOU.y - 0.5) * f;
+    (b.sites || []).forEach(function (s) {
+      var k = siteKey(s);
+      if (livePins[k] || Math.round(Math.hypot((s.x - yx) * side, (s.y - yy) * side)) > VIEW_R) return;
+      var el = document.createElement('button');
+      el.className = 'pin p' + Math.min(s.priority || 2, 2) + ' k-' + s.kind + ' g-' + s.group;
+      el.tabIndex = -1;
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<span class="pin-dot"></span><span class="pin-n"></span>';
+      pinsEl.appendChild(el);
+      livePins[k] = { el: el, x: s.x, y: s.y };
+      added++;
+    });
+    if (!added) return;
+    setCam(S.cam, true);
+    Object.keys(livePins).forEach(function (k) { livePins[k].el.classList.add('is-found'); });
+    $('#foundN').textContent = Object.keys(livePins).length;
+  }
+  function clearLive() {
+    Object.keys(livePins).forEach(function (k) { livePins[k].el.remove(); });
+    livePins = {};
+  }
   function landScan(body, stageEls) {
     var my = scanReq;
     var place = D.place;
+    var shown = livePins;
+    livePins = {};
     cancelAnimationFrame(scan.raf);
     setData(body, API + '/scans/' + encodeURIComponent(body.key) + '/');
     if (!D.place && place) D.place = place;
@@ -958,9 +1012,26 @@
       if (d && d.detail) $('.st-sub', stageEls[i]).textContent = d.detail;
       stageDone(stageEls[i], st.key);
     });
-    // one full turn of the sweep reveals the places it passes
-    var sweep = $('#sweep'), order = sites.slice().sort(function (a, b) { return a.sweep - b.sweep; });
-    var t0 = performance.now(), dur = reduced() ? 300 : 2400, ri = 0;
+    // Places a live scan already showed keep their pin (no second pop); the ones the final list drops fade out.
+    var kept = 0, keep = {};
+    sites.forEach(function (s) {
+      var k = siteKey(s);
+      if (!shown[k]) return;
+      keep[k] = true;
+      pinEls[s.id].style.animation = 'none';
+      pinEls[s.id].classList.add('is-found');
+      addFound(s);
+      kept++;
+    });
+    Object.keys(shown).forEach(function (k) {
+      var el = shown[k].el;
+      if (keep[k]) { el.remove(); return; }
+      el.classList.add('is-gone');
+      setTimeout(function () { el.remove(); }, 400);
+    });
+    // One full turn of the sweep reveals the places it passes; after a live scan, a short one for the rest.
+    var sweep = $('#sweep'), order = sites.filter(function (s) { return !keep[siteKey(s)]; }).sort(function (a, b) { return a.sweep - b.sweep; });
+    var t0 = performance.now(), dur = reduced() ? 300 : Object.keys(shown).length ? 700 : 2400, ri = 0;
     sweep.classList.remove('spin'); sweep.classList.add('on');
     function frame(now) {
       if (my !== scanReq) return;
@@ -971,7 +1042,7 @@
         addFound(order[ri]);
         ri++;
       }
-      $('#foundN').textContent = ri;
+      $('#foundN').textContent = kept + ri;
       if (a < 360) scan.raf = requestAnimationFrame(frame);
       else { sweep.classList.remove('on'); finishScan(); }
     }
@@ -1027,6 +1098,7 @@
     heatBtn.hidden = h == null;
     if (h != null) {
       var hot = h >= 0.3, cool = h <= -0.3;
+      heatBtn.classList.toggle('is-flat', !hot);
       $('#heatName').textContent = hot ? 'Hotter ground' : cool ? 'Cooler ground' : 'Ground heat';
       $('#heatVal').textContent = signedC(h);
       $('#readHeat').textContent = hot
@@ -1041,8 +1113,8 @@
       $('#readLow').textContent = low < 5
         ? 'Few homes here sit low by a stream.'
         : agent
-          ? 'About 1 in ' + Math.round(100 / low) + ' homes sits low by a stream. Check yards and drains there after rain.'
-          : 'About 1 in ' + Math.round(100 / low) + ' homes sits low by a stream, where rain water collects.';
+          ? 'About ' + plainShare(lowShare) + ' homes sit low by a stream. Check yards and drains there after rain.'
+          : 'About ' + plainShare(lowShare) + ' homes sit low by a stream, where rain water collects.';
     }
   }
   function kindItems(list) {

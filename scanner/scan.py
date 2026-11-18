@@ -334,14 +334,80 @@ def near_any(o, others, m):
 
 # ---------- 2. Sentinel-2 open water ----------
 
-def sentinel_water(lat, lon, r, days=120):
+# Pond checks set by scanner/ponds_test/ (18 Nov 2026): in high-rise areas building shadows were listed as ponds.
+# The index rule now runs on reflectance (see _s2_index_water) and SCL class 6 is no longer part of the water
+# mask (it called most shadows water); a pond must also be water
+# (index rule or SCL 6) on a third of its pixels in at least S2_PERSIST_MIN of the other clear scenes of the
+# last year, one per month (shadows move with the sun, water stays), and dark in near infrared (bright roofs
+# and sand can pass the index rule; water reflects almost no NIR).
+S2_PERSIST_MIN = 0.25
+S2_NIR_MAX = 0.15  # mean B08 surface reflectance over the pond
+
+
+def _s2_offset(item):
+    """BOA offset of an L2A item: digital numbers carry +1000 from processing baseline 04.00 (Jan 2022)."""
+    try:
+        return 1000 if float(item["properties"].get("s2:processing_baseline") or "99") >= 4 else 0
+    except ValueError:
+        return 1000
+
+
+def _s2_index_water(b3, b8, b11, off):
+    """NDWI > 0.05 and MNDWI > 0.1 on surface reflectance. Until 18 Nov 2026 the indices were taken on the raw
+    digital numbers, offset included, which made the thresholds stricter: dark lakes (Ibirapuera, Aclimacao) then
+    passed only through SCL 6, the class that also takes in building shadows."""
+    b3, b8, b11 = b3 - off, b8 - off, b11 - off
+    ndwi = (b3 - b8) / (b3 + b8 + 1e-6)
+    mndwi = (b3 - b11) / (b3 + b11 + 1e-6)
+    return (ndwi > 0.05) & (mndwi > 0.1)
+
+
+def _s2_water_history(lat, lon, skip_date, crs, tr, shape, tok, end, days=365, per_month_tries=3):
+    """Water masks (index rule or SCL 6) of up to one clear scene per month in the last year, on the grid of the
+    scene being read (crs, tr, shape), leaving out skip_date. Clear = the production rule (<= 5 % cloud or nodata)."""
+    import rasterio
+    from rasterio.enums import Resampling
+    from rasterio.vrt import WarpedVRT
+    body = {"collections": ["sentinel-2-l2a"], "intersects": {"type": "Point", "coordinates": [lon, lat]},
+            "datetime": f"{end - dt.timedelta(days=days)}T00:00:00Z/{end}T23:59:59Z",
+            "query": {"eo:cloud_cover": {"lt": 40}}, "sortby": [{"field": "datetime", "direction": "desc"}], "limit": 200}
+    months = {}
+    for it in get_json(f"{STAC}/search", body).get("features", []):
+        d = it["properties"]["datetime"][:10]
+        if d != skip_date:
+            months.setdefault(d[:7], []).append(it)
+    H, W = shape
+
+    def band(it, b):
+        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"), rasterio.open(it["assets"][b]["href"] + "?" + tok) as src:
+            with WarpedVRT(src, crs=crs, transform=tr, width=W, height=H, resampling=Resampling.nearest,
+                           src_nodata=0, nodata=0) as v:
+                return v.read(1).astype(float)
+
+    def month(its):
+        for it in its[:per_month_tries]:
+            try:
+                scl = band(it, "SCL")
+                if np.isin(scl, [3, 8, 9, 10]).mean() > 0.05 or (scl == 0).mean() > 0.05:
+                    continue
+                b3, b8, b11 = band(it, "B03"), band(it, "B08"), band(it, "B11")
+            except Exception:
+                continue
+            return _s2_index_water(b3, b8, b11, _s2_offset(it)) | (scl == 6)
+        return None
+
+    with cf.ThreadPoolExecutor(6) as ex:
+        return [m for m in ex.map(month, months.values()) if m is not None]
+
+
+def sentinel_water(lat, lon, r, days=120, end=None):
     import rasterio
     from pyproj import Transformer
     from rasterio.warp import transform_bounds
     from rasterio.windows import from_bounds
 
     s, w, n, e = bbox(lat, lon, r)
-    end = dt.date.today()
+    end = end or dt.date.today()
     body = {"collections": ["sentinel-2-l2a"], "intersects": {"type": "Point", "coordinates": [lon, lat]},
             "datetime": f"{end - dt.timedelta(days=days)}T00:00:00Z/{end}T23:59:59Z",
             "query": {"eo:cloud_cover": {"lt": 40}}, "sortby": [{"field": "datetime", "direction": "desc"}], "limit": 15}
@@ -365,14 +431,13 @@ def sentinel_water(lat, lon, r, days=120):
             continue
         b8 = read(it, "B08", shape)[0]
         b11 = read(it, "B11", shape)[0]
-        ndwi = (b3 - b8) / (b3 + b8 + 1e-6)
-        mndwi = (b3 - b11) / (b3 + b11 + 1e-6)
-        water = (((ndwi > 0.05) & (mndwi > 0.1)) | (scl == 6)).astype(np.uint8)
+        # index rule only: SCL 6 marks building shadows as water (ponds_test); it still counts in the history check
+        water = _s2_index_water(b3, b8, b11, _s2_offset(it)).astype(np.uint8)
         # transform of the resampled grid (window transform is in the native grid of B03, 10 m)
         T = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
         n_, lab, st, cen = cv2.connectedComponentsWithStats(water, connectivity=8)
         H, W = water.shape
-        res = []
+        res, masks = [], []
         for i in range(1, n_):
             x, y, ww, hh, a = st[i]
             if a < 3:  # < 300 m2: too small to trust at 10 m
@@ -386,8 +451,31 @@ def sentinel_water(lat, lon, r, days=120):
             plon, plat = T.transform(X, Y)
             res.append(dict(kind="river" if river else "pond", lat=round(plat, 6), lon=round(plon, 6),
                             area_m2=int(a * 100), fill=round(fill, 2), elong=round(elong, 1), edge=bool(edge)))
+            masks.append(lab == i)
         meta = dict(scene=it["id"], date=it["properties"]["datetime"][:10], cloud_in_circle=round(cloud, 3),
                     scenes_checked=items.index(it) + 1)
+        # Pond checks (see S2_PERSIST_MIN): dark in NIR, and water in other months too.
+        ponds = [k for k, o in enumerate(res) if o["kind"] == "pond"]
+        drop = dict(bright_nir=0, not_persistent=0)
+        if ponds:
+            off = _s2_offset(it)
+            for k in ponds:
+                res[k]["b08"] = round(float((b8[masks[k]] - off).mean()) / 1e4, 3)
+            hist = _s2_water_history(lat, lon, meta["date"], crs, tr, shape, tok, end)
+            meta["history_scenes"] = len(hist)
+            for k in ponds:
+                if hist:
+                    res[k]["persist"] = round(float(np.mean([h[masks[k]].mean() >= 1 / 3 for h in hist])), 2)
+            keep = []
+            for k, o in enumerate(res):
+                if o["kind"] == "pond" and o["b08"] >= S2_NIR_MAX:
+                    drop["bright_nir"] += 1
+                elif o["kind"] == "pond" and o.get("persist", 1) < S2_PERSIST_MIN:
+                    drop["not_persistent"] += 1
+                else:
+                    keep.append(o)
+            res = keep
+        meta["ponds_dropped"] = drop
         return res, meta
     return [], dict(scene=None, scenes_checked=len(items), note="no clear scene in window")
 
@@ -601,8 +689,22 @@ def write_kml(sites, path, title):
 # ---------- main ----------
 
 def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True, use_context=True, log=print,
-         use_classifier=True, use_detector=True, use_places=True, use_tarps=False):
+         use_classifier=True, use_detector=True, use_places=True, use_tarps=False, on_mosaic=None, on_sites=None):
+    """on_mosaic(im, ox, oy, z, mpp): called once the aerial mosaic exists. on_sites(source, sites): called when a
+    source is final ("image": pools, water tanks and tarps; "sentinel-2": ponds; "osm"; "places": register points
+    OSM does not already have), with only kind, lat and lon of the sites within `radius`. Both are optional and
+    for live progress; a callback error is logged and the scan goes on."""
     meta = dict(center=dict(lat=lat, lon=lon), radius_m=radius, run_at=dt.datetime.now().isoformat(timespec="seconds"))
+
+    def emit(source, pts):
+        if on_sites is None:
+            return
+        near = [dict(kind=o["kind"], lat=o["lat"], lon=o["lon"]) for o in pts
+                if int(round(dist_m(lat, lon, o["lat"], o["lon"]))) <= radius]   # the final list's radius filter
+        try:
+            on_sites(source, near)
+        except Exception as ex:
+            log(f"on_sites failed: {ex!r}")
     esri = esri_metadata(lat, lon)
     z = int(zoom) if zoom != "auto" else (19 if (esri.get("max_level") or 18) >= 19 else 18)
     mpp = 156543.03392 * math.cos(math.radians(lat)) / 2 ** z
@@ -611,6 +713,11 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
 
     im, ox, oy, nt = mosaic(lat, lon, radius, z)
     log(f"mosaic {im.shape[1]}x{im.shape[0]} from {nt} tiles")
+    if on_mosaic is not None:
+        try:
+            on_mosaic(im, ox, oy, z, mpp)
+        except Exception as ex:
+            log(f"on_mosaic failed: {ex!r}")
     blobs = detect(im, ox, oy, z, mpp)
     pools_all = dedupe([o for o in blobs if o["kind"] in ("pool", "tank")], 8)
     pools = [o for o in pools_all if o["b_r"] >= POOL_B_R]
@@ -658,6 +765,7 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
         dropped = [o for o in dropped if o["kind"] == "tarp"]  # the classifier's pool calls no longer matter
     else:
         sites = pools + tarps
+    emit("image", sites)
 
     if use_s2:
         try:
@@ -667,6 +775,7 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
             # a big pool can also show up as a few water pixels: keep the imagery detection
             ponds = [p for p in ponds if all(dist_m(p["lat"], p["lon"], q["lat"], q["lon"]) > 25 for q in pools)]
             sites += ponds
+            emit("sentinel-2", ponds)
             log(f"sentinel-2 {s2meta.get('date')}: {len(ponds)} ponds, {meta['sentinel2']['rivers']} river pieces dropped")
         except Exception as ex:
             meta["sentinel2"] = dict(error=repr(ex)[:300])
@@ -677,6 +786,7 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
             osm_pts = osm_points(lat, lon, radius)
             meta["osm"] = dict(count=len(osm_pts))
             sites += osm_pts
+            emit("osm", osm_pts)
             log(f"osm: {len(osm_pts)} strategic points")
         except Exception as ex:
             meta["osm"] = dict(error=repr(ex)[:300])
@@ -689,7 +799,9 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
             sys.path.insert(0, str(HERE))
             import places
             pts = places.strategic_points(lat, lon, radius)
+            n_osm = len(strategic)
             strategic = places.dedup(strategic, pts)
+            emit("places", strategic[n_osm:])   # dedup keeps the OSM points first and appends the new ones
             by = {}
             for o in pts:
                 by[o["source"]] = by.get(o["source"], 0) + 1

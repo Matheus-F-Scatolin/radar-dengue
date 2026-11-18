@@ -151,6 +151,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 /* pins */
 .pins { position: absolute; inset: 0; pointer-events: none; }
 .pin, .you { position: absolute; left: 0; top: 0; transition: transform .7s var(--ease); will-change: transform; }
+.pin { transition: transform .7s var(--ease), opacity .2s var(--ease), scale .2s var(--ease); }
 .pin {
   width: 30px; height: 30px; margin: -15px 0 0 -15px; display: grid; place-items: center; pointer-events: auto; border-radius: 50%;
   opacity: 0; visibility: hidden;
@@ -179,6 +180,9 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   content: ""; position: absolute; inset: 2px; border-radius: 50%; border: 2px solid #fff; animation: halo 1.6s ease-out infinite;
 }
 @keyframes pinPop { 0% { scale: .2; } 60% { scale: 1.5; } 100% { scale: 1; } }
+/* A live-scan pin the final list dropped: an animation, so it plays even while the map has no-anim */
+.pin.is-gone { pointer-events: none; animation: pinGone .35s var(--ease) forwards; }
+@keyframes pinGone { to { opacity: 0; scale: .4; } }
 @keyframes halo { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(2); opacity: 0; } }
 .app:is([data-screen="entry"], [data-screen="picker"], [data-screen="confirm"]) .pin { display: none; }
 
@@ -400,6 +404,13 @@ h2.big { font-size: 34px; line-height: 1.05; letter-spacing: -.025em; }
 .trait-low .trait-show { color: var(--water-text); }
 .trait-heat[aria-pressed="true"] { border-color: var(--heat); box-shadow: 0 0 0 1px var(--heat); }
 .trait-low[aria-pressed="true"] { border-color: var(--water); box-shadow: 0 0 0 1px var(--water); }
+/* Not hotter than around it: no heat colour and nothing to show on the map */
+.trait-heat.is-flat { cursor: default; }
+.trait-heat.is-flat:active { transform: none; }
+.trait-heat.is-flat .trait-ic { background: var(--line); color: var(--ink-2); }
+.trait-heat.is-flat .trait-val { color: var(--ink); }
+.trait-heat.is-flat .trait-show { display: none; }
+.app.heat-flat .chip-heat { display: none; }
 .spacer-cta { height: 4px; }
 .cta-bar {
   position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 16px calc(12px + var(--safe-b)); margin-top: auto;
@@ -872,8 +883,9 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 .pin.g-tank.is-current .pin-dot { transform: rotate(45deg) scale(1.35); }
 .pin.g-strategic .pin-dot { border-radius: 3px; background: var(--ink-2); }
 .pin.g-strategic.p2 .pin-dot { background: #fff; border-color: var(--ink-2); }
+/* Fade, not display: none: showing a pin again with display would replay its found pop on every pin at once */
 .app.hide-pool .pin.g-pool, .app.hide-tank .pin.g-tank, .app.hide-pond .pin.g-pond,
-.app.hide-tarp .pin.g-tarp, .app.hide-strategic .pin.g-strategic { display: none; }
+.app.hide-tarp .pin.g-tarp, .app.hide-strategic .pin.g-strategic { opacity: 0; scale: .4; pointer-events: none; }
 .found-groups .fg .sec { margin-top: 20px; }
 .fg-src { margin: -4px 0 0; font-size: 12.5px; color: var(--ink-3); }
 .fg .kinds { margin-top: 10px; }

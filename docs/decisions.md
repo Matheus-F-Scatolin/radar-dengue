@@ -95,3 +95,27 @@ The owner audited 67 of 305 sampled candidates on `scanner/eval_review/`: 96% ag
 (55 of 57 scored, 95% CI 88–99%), pools 29/30, tarps 1/2. The owner kept the silver labels unchanged and stopped
 the audit. Tiles (0 audited) and water tanks (2 audited) rest on the silver labels alone; say so when quoting
 them. UFMG rows are left out of the audit: they carry UFMG's own human labels and no coordinates.
+
+## Radar on your spot, live pins, area cards, shadow ponds (18 Nov 2026)
+
+- **Radar centred on the exact spot.** The circle, sweep and fade mask sat on the rounded scan centre, up to
+  ~78 m from the dot. The page now asks for 580 m around the rounded point, draws the 500 m circle on the exact
+  spot and keeps the places within 500 m of it. The exact spot still never leaves the page (`api/README.md`).
+- **Live pins.** `scan()` reports each source when it is final (image, Sentinel-2, OSM, places) and the
+  aerial as soon as the mosaic exists; the 202 progress body carries them and the page pops each pin as it
+  arrives. In a cold test the 148 partial sites matched the final 148 at 0 m.
+- **Heat card only coloured when hotter.** The map layer shows only patches hotter than the built ground
+  around, so a cooler area showed orange patches next to a "Cooler ground" card. Now cooler or average areas
+  get a neutral card and no Heat layer. Low ground reads as the nearest plain fraction ("about 2 in 3"), not
+  "1 in round(100/share)", which said "1 in 2" for 64%.
+- **Low ground in São Paulo is real, not a surface-model artefact** (`research/satellite/low-ground-dsm/`). On
+  FABDEM (buildings removed) the Vila Olímpia share rises from 72% to 84%. It looks high because SP and Rio are
+  flatter than BH: SP distritos p50 34%, Rio p50 51%, BH p80 22%. Copernicus GLO-30 is kept (free licence;
+  FABDEM is non-commercial). The card shows no high/low label, so nothing changed in the app.
+- **Shadow ponds** (`scanner/ponds_test/`). The Sentinel-2 indices were taken on raw L2A numbers, which carry
+  +1000 since baseline 04.00, so the index thresholds were too strict and dark lakes passed only through SCL 6,
+  the class that also takes in building shadows. Now: indices on reflectance, SCL 6 out of the scene mask, and
+  a pond must be dark in NIR (B08 < 0.15) and water in ≥25% of one-per-month clear scenes of the last year.
+  End to end on 122 labelled candidates: 12 of 16 ponds kept, 0 of 62 shadows, 0 of 30 other. Thresholds were
+  set on the same rows, by one labeller, with 7 lakes; 21 filters were tried per rule. Scans with a pond
+  candidate take ~40 s longer.

@@ -34,7 +34,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scanner"))
-import scan as scanner  # noqa: E402  (scanner/scan.py: imported, never modified)
+import scan as scanner  # noqa: E402  (scanner/scan.py; its on_mosaic and on_sites callbacks feed live progress)
 from context import RES, _grid, context  # noqa: E402
 
 DEMO = ROOT / "demo"
@@ -261,6 +261,9 @@ class Job:
     def __init__(self, key, lat, lon, r):
         self.key, self.lat, self.lon, self.r = key, lat, lon, r
         self.status, self.stage, self.stage_t, self.error, self.t0 = "queued", "image", time.monotonic(), None, time.monotonic()
+        # Live progress: the aerial square once the mosaic exists, and the places each source found so far.
+        # Lists are replaced, never changed in place, so a progress reply never sees half an update.
+        self.out, self.square, self.image, self.partial, self.batches = None, None, None, [], []
 
     def set_stage(self, s):
         self.stage, self.stage_t = s, time.monotonic()
@@ -279,8 +282,31 @@ class Job:
         elif m.startswith("landsat"):
             self.set_stage("low")
 
+    def on_mosaic(self, im, ox, oy, z, mpp):
+        """Write aerial.jpg as soon as the mosaic exists, so the page can show it while the scan goes on."""
+        # meta["imagery"]["m_per_px"] is rounded to 3 decimals and build_scan uses that: same here, same square
+        sq = aerial_square(im, ox, oy, z, round(mpp, 3), self.lat, self.lon, self.r)
+        write_aerial(self.out, im, sq)
+        self.square = sq
+        self.image = dict(src="aerial.jpg", side_m=round(sq["side_m"], 1), px=AERIAL_PX)
+
+    def on_sites(self, source, pts):
+        """A source is final: keep its places (kind, group, lat, lon, x, y as in the demo JSON). Never logged."""
+        sq = self.square
+        if sq is None:
+            return
+        new = []
+        for s in pts:
+            x, y = site_xy(s["lat"], s["lon"], sq)
+            new.append(dict(kind=s["kind"], group=site_group(s["kind"], strategic=source in ("osm", "places")),
+                            priority=scanner.KINDS[s["kind"]]["prio"], lat=s["lat"], lon=s["lon"],
+                            x=round(x, 4), y=round(y, 4), batch=len(self.batches) + 1))
+        self.partial = self.partial + new
+        self.batches = self.batches + [dict(source=source, n=len(new))]
+
     def progress(self):
-        return dict(status=self.status, stage=self.stage, elapsed_s=round(time.monotonic() - self.t0))
+        return dict(status=self.status, stage=self.stage, elapsed_s=round(time.monotonic() - self.t0),
+                    image=self.image, sites=self.partial, batches=self.batches)
 
     def run(self):
         with SCAN_LOCK:
@@ -297,13 +323,42 @@ class Job:
                 traceback.print_exc(limit=3)
 
 
+def aerial_square(im, ox, oy, z, mpp, lat, lon, r):
+    """The square of the mosaic the demo shows: (r + 60) m each side of the scan centre."""
+    gx_c, gy_c = scanner.global_px(lat, lon, z)
+    half = int((r + 60) / mpp)
+    x0, y0 = int(gx_c - ox - half), int(gy_c - oy - half)
+    return dict(z=z, mpp=mpp, ox=ox, oy=oy, x0=x0, y0=y0, half=half, side_m=2 * half * mpp)
+
+
+def write_aerial(out, im, sq):
+    x0, y0, half = sq["x0"], sq["y0"], sq["half"]
+    square = im[max(0, y0):y0 + 2 * half, max(0, x0):x0 + 2 * half]
+    tmp = out / "aerial.tmp.jpg"
+    cv2.imwrite(str(tmp), cv2.resize(square, (AERIAL_PX, AERIAL_PX), interpolation=cv2.INTER_AREA),
+                [cv2.IMWRITE_JPEG_QUALITY, 80])
+    tmp.replace(out / "aerial.jpg")
+
+
+def site_xy(lat, lon, sq):
+    """A place's position in the aerial square, 0 to 1 from the top left (the demo JSON's x, y)."""
+    gx, gy = scanner.global_px(lat, lon, sq["z"])
+    return (gx - sq["ox"] - sq["x0"]) / (2 * sq["half"]), (gy - sq["oy"] - sq["y0"]) / (2 * sq["half"])
+
+
+def site_group(kind, strategic):
+    return "strategic" if strategic else ("tank" if kind in ("water_tank", "tank") else kind)
+
+
 def build_scan(job, out=None):
     lat, lon, r = job.lat, job.lon, job.r
     out = Path(out) if out else CACHE / job.key
     (out / "crops").mkdir(parents=True, exist_ok=True)
+    job.out = out
     # scan.py v2 defaults: detectors on, business registers on, tarps off. The detector models stay loaded in
     # this process between scans (scan.detector_model() keeps them).
-    res = scanner.scan(lat, lon, r, out=out, use_context=False, log=job.on_log)
+    res = scanner.scan(lat, lon, r, out=out, use_context=False, log=job.on_log,
+                       on_mosaic=job.on_mosaic, on_sites=job.on_sites)
     meta = res["meta"]
     # Places to check: what the image shows (pools, water tanks, ponds; OSM points are skipped here) and the
     # strategic points (OSM plus business registers), which scan() lists apart under `strategic`.
@@ -317,13 +372,10 @@ def build_scan(job, out=None):
     img = meta["imagery"]
     z, mpp = img["zoom"], img["m_per_px"]
     im, ox, oy, _ = scanner.mosaic(lat, lon, r, z)   # tiles are cached by the scan: no new requests
-    gx_c, gy_c = scanner.global_px(lat, lon, z)
-    half = int((r + 60) / mpp)
-    x0, y0 = int(gx_c - ox - half), int(gy_c - oy - half)
-    square = im[max(0, y0):y0 + 2 * half, max(0, x0):x0 + 2 * half]
-    cv2.imwrite(str(out / "aerial.jpg"), cv2.resize(square, (AERIAL_PX, AERIAL_PX), interpolation=cv2.INTER_AREA),
-                [cv2.IMWRITE_JPEG_QUALITY, 80])
-    side_m = 2 * half * mpp
+    sq = aerial_square(im, ox, oy, z, mpp, lat, lon, r)
+    x0, y0, half, side_m = sq["x0"], sq["y0"], sq["half"], sq["side_m"]
+    if job.square != sq:   # a live job wrote the same square when the mosaic came in
+        write_aerial(out, im, sq)
 
     img_source = "Esri World Imagery" + (f" ({img['provider']})" if img.get("provider") else "")
     img_date = fmt_date(img.get("date"))
@@ -351,14 +403,14 @@ def build_scan(job, out=None):
         if crop.size:
             cv2.imwrite(str(out / "crops" / f"{s['id']}.jpg"), cv2.resize(crop, (360, 360), interpolation=cv2.INTER_CUBIC),
                         [cv2.IMWRITE_JPEG_QUALITY, 84])
-        x, y = (gx - ox - x0) / (2 * half), (gy - oy - y0) / (2 * half)
+        x, y = site_xy(s["lat"], s["lon"], sq)
         bearing = (math.degrees(math.atan2(x - 0.5, 0.5 - y)) + 360) % 360
         label, check, fix = KINDS.get(kind, (kind.replace("_", " ").capitalize(),
                                              "Could water be standing here?", "Empty or cover anything that holds water."))
         if kind == "construction" and s.get("mapped_year"):  # OSM keeps finished sites tagged for years
             label = f"{'Stalled' if s.get('stalled') else 'Possible'} building site (mapped {s['mapped_year']})"
         how, src = src_line(s)
-        group = "strategic" if s["id"].startswith("s") else ("tank" if kind in ("water_tank", "tank") else kind)
+        group = site_group(kind, strategic=s["id"].startswith("s"))
         sites.append(dict(id=s["id"], kind=kind, group=group, label=label, check=check, fix=fix, how=how, src=src,
                           priority=s["priority"], dist_m=s["dist_m"], area_m2=s.get("area_m2"), source=s.get("source"),
                           lat=s["lat"], lon=s["lon"], x=round(x, 4), y=round(y, 4), bearing=round(bearing, 1),

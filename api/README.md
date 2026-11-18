@@ -1,7 +1,8 @@
 # api: local backend for the demo
 
 A small local server that lets the demo (`demo/`) scan any point in Brazil, not only the bundled
-Venda Nova example. It imports `scanner/scan.py` and `scanner/context.py` and calls them as they are.
+Venda Nova example. It imports `scanner/scan.py` and `scanner/context.py` and calls them as they are (`scan()` takes two
+optional callbacks, `on_mosaic` and `on_sites`, that feed the live progress below).
 
 ## Run
 
@@ -17,7 +18,8 @@ point is sent to `http://127.0.0.1:8765` (CORS is open for that case).
 
 A new point takes about 2 minutes the first time (Esri tiles, detectors, Sentinel-2, OSM and business
 registers, about 10 Landsat scenes). Measured on 17 Nov 2026: a fresh point in São Paulo took 108 s; the
-Venda Nova example, 109 s. The aerial image shows after about 13 s, the places only when the whole scan ends.
+Venda Nova example, 109 s. The aerial image shows as soon as the mosaic exists, and the places pop in as
+each source finishes (see "Live progress").
 The same point again is instant: results are cached in `api/cache/` (gitignored).
 
 ## The bundled example
@@ -36,7 +38,7 @@ v1 shape.
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/scan?lat=&lon=&radius=500` | `202` with `{status, stage, elapsed_s}` while the scan runs; `200` with the demo JSON when done; `502` once if it failed (the next call retries). |
+| GET | `/scan?lat=&lon=&radius=500` | `202` with the live progress below while the scan runs; `200` with the demo JSON when done; `502` once if it failed (the next call retries). |
 | POST | `/route` | Body `{"start": [lat, lon], "stops": [[lat, lon], ...]}`. Returns the visiting order and each leg's path along streets. |
 | GET | `/geocode?q=` | Address search, Brazil only. The demo calls it on Enter, never while typing. |
 | GET | `/place?lat=&lon=` | Neighbourhood, city and state for a point. |
@@ -62,6 +64,21 @@ Fields added for scanner v2 (`v: 2`):
 | site `crop_m` | Side of the close-up in metres: 24 for water tanks, 40 otherwise. |
 
 Tarps are off in scanner v2, so the tarp stage and layer appear only when a scan has tarps.
+
+## Live progress
+
+While a scan runs, `GET /scan` answers `202` with:
+
+| Field | What it holds |
+|---|---|
+| `status`, `stage`, `elapsed_s`, `key` | Job state, the current stage key (`image`, `pool`, `pond`, `osm`, `heat`, `low`, `build`), seconds since it started, the cache key. |
+| `image` | `null` until the mosaic exists, then `{src: "aerial.jpg", side_m, px}`. `aerial.jpg` is already written and can be fetched from `/scans/<key>/aerial.jpg`; it is the same square the final JSON uses. |
+| `sites` | Places found so far, each `{kind, group, priority, lat, lon, x, y, batch}`. `x`, `y` and `group` are computed as in the final JSON, so a pin sits at the same spot before and after. `batch` is the 1-based index into `batches`. Only places within the scan radius (the final list's filter). |
+| `batches` | One `{source, n}` per finished source, in order: `image` (pools, water tanks; tarps if on), `sentinel-2` (ponds), `osm`, `places` (register points OSM does not already have). A source that fails sends no batch. |
+
+The final list can still differ a little: it is the same places, sorted and given ids. The demo matches
+partial and final pins by kind, lat and lon (6 decimals), keeps the pins it already showed, and fades out
+any the final list does not have. Partial sites are never logged.
 
 ## Choices
 
