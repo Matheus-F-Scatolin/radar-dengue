@@ -82,7 +82,7 @@ STRATEGIC_SRC = {
     "pbh-atividade-economica": ("Prefeitura de Belo Horizonte", "Listed in the city's business register"),
     "overture": ("Overture Maps", "Listed in Overture Maps Places"),
 }
-DATA_V = 2           # demo JSON version: scans cached by an older server are scanned again
+DATA_V = 3           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on reflectance)
 STAGES = ["image", "pool", "tarp", "pond", "osm", "heat", "low", "build"]
 
 
@@ -513,7 +513,7 @@ def scan_status(lat, lon, r):
         d = json.loads(done.read_text(encoding="utf-8"))
         if d.get("v") == DATA_V:
             return 200, d
-        done.unlink()   # built from scan.py v1 (tarps, no strategic points): scan again
+        done.unlink()   # built by an older scanner (see DATA_V): scan again
     with JOBS_LOCK:
         job = JOBS.get(key)
         if job and job.status == "error":
