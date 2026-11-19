@@ -51,7 +51,9 @@ Each detection is a place to check, never a focus.
 
 **Fallbacks.** At zoom 18 (`meta.detector.skipped`; the models were trained at 0.28 m/px), with
 `--no-detector`, or when torch, rfdetr or the weights are missing (`meta.detector.error`), pools and open
-tanks come from the colour detector + classifier as before (kind `tank`, not `water_tank`). `--no-places`
+tanks come from the colour detector + classifier as before (kind `tank`, not `water_tank`). Tarps stay off
+in a fallback too: the colour detector's tarp hits are counted in `meta.tarps` but not listed unless
+`--tarps` is on (before 19 Nov 2026 a fallback scan listed them). `--no-places`
 skips the registers; a `places.py` failure is recorded in `meta.places.error`.
 
 **Output changes for `api/`.** Nothing removed or renamed; `scan()` takes two new keyword arguments at the end

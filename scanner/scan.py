@@ -764,7 +764,11 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
         sites = pools + [h for h in det_hits if h["kind"] == "water_tank"] + tarps
         dropped = [o for o in dropped if o["kind"] == "tarp"]  # the classifier's pool calls no longer matter
     else:
-        sites = pools + tarps
+        # Tarps only on request: without the detector (zoom 18, a missing model) the colour tarps were noise too
+        # (Recife, 19 Nov 2026: 0 of 13 real).
+        sites = pools + (tarps if use_tarps else [])
+        if not use_tarps:
+            meta["tarps"] = f"off: {len(tarps)} colour tarp hits not listed (use_tarps / --tarps)"
     emit("image", sites)
 
     if use_s2:
@@ -866,7 +870,7 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
         wr = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         wr.writeheader()
         wr.writerows(sites)
-    write_kml(sites, out / "sites.kml", f"Focos candidatos {lat:.5f}, {lon:.5f} ({radius} m)")
+    write_kml(sites, out / "sites.kml", f"Lugares para checar {lat:.5f}, {lon:.5f} ({radius} m)")
     draw_map(im, ox, oy, z, lat, lon, radius, mpp, sites, out / "map.jpg")
     draw_gallery(im, ox, oy, z, mpp, sites, out / "gallery.jpg")
     if dropped:  # what the classifier threw away, for checking it

@@ -126,6 +126,7 @@
           <p class="eyebrow" id="confirmVia">Found you</p>
           <h2 id="h-confirm" tabindex="-1">Is this your spot?</h2>
           <p class="place-line"><span class="ic-slot" data-icon="pin"></span><span id="confirmPlace"></span></p>
+          <p class="place-warn" id="confirmWarn" role="alert" hidden></p>
           <div class="row-btns">
             <button class="btn btn-outline" id="confirmMove">Move the pin</button>
             <button class="btn btn-primary grow" id="confirmGo">Yes, scan here</button>
@@ -143,7 +144,9 @@
               <span data-for="resident">Looking around you</span><span data-for="agent">Scanning your micro-area</span>
             </h2>
             <button class="text-btn" id="scanSkip">Skip</button>
+            <button class="text-btn" id="scanCancel" hidden>Cancel</button>
           </div>
+          <p class="scan-time" id="scanTime" aria-live="off" hidden></p>
           <ol class="stages" id="stages"></ol>
           <div class="scan-err" id="scanErr" hidden>
             <p id="scanErrMsg"></p>
@@ -172,14 +175,16 @@
               <span class="trait-txt">
                 <span class="trait-top"><b id="heatName">Hotter ground</b><span class="trait-val" id="heatVal"></span></span>
                 <span class="trait-read" id="readHeat"></span>
+                <span class="trait-src" id="srcHeat"></span>
                 <span class="trait-show">Show on map</span>
               </span>
             </button>
             <button class="trait trait-low" data-layer="low" aria-pressed="false">
               <span class="trait-ic ic-slot" data-icon="valley"></span>
               <span class="trait-txt">
-                <span class="trait-top"><b>Homes on low ground</b><span class="trait-val" id="lowVal"></span></span>
+                <span class="trait-top"><b>Built-up area on low ground</b><span class="trait-val" id="lowVal"></span></span>
                 <span class="trait-read" id="readLow"></span>
+                <span class="trait-src" id="srcLow"></span>
                 <span class="trait-show">Show on map</span>
               </span>
             </button>

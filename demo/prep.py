@@ -31,13 +31,13 @@ lat, lon, r, z, mpp = meta["center"]["lat"], meta["center"]["lon"], meta["radius
 
 # English copy per kind: label, one-line "what to check", what a resident does, what an agent does
 KINDS = {
-    "pool": ("Pool", "Is it treated? A pool without chlorine, or left empty with rain in it, breeds thousands of mosquitoes.",
+    "pool": ("Pool", "Is the water green, or is it empty with rain in it? An untreated pool can breed mosquitoes.",
              "Keep it chlorinated, or cover it if it is not in use."),
-    "tank": ("Open water tank", "Does it have a lid? An uncovered water tank is a classic breeding site.",
+    "tank": ("Tank or small pool", "Is it open, or is the lid loose? Open water in a tank can breed mosquitoes.",
              "Close it with a tight lid or a fine screen."),
-    "tarp": ("Tarp or plastic cover", "Folds in a tarp hold rainwater for days.",
+    "tarp": ("Tarp or plastic cover", "Is rain sitting in its folds? Folds in a tarp can hold rainwater for days.",
              "Stretch it tight or tilt it so the water runs off."),
-    "pond": ("Pond", "Open water rarely breeds Aedes; look at still edges and rubbish around it.",
+    "pond": ("Pond", "Is there rubbish or containers along the edge? Open water rarely breeds Aedes; still edges and rubbish can.",
              "Clear rubbish and containers along the edge."),
     "tyres": ("Tyre shop", "Tyres stored outdoors collect water.", "Store tyres under a roof, drilled or dry."),
     "scrap_yard": ("Scrap yard", "Scrap outdoors holds water in many small containers.", "Cover or drain the scrap."),

@@ -38,11 +38,11 @@ v1 shape.
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/scan?lat=&lon=&radius=500` | `202` with the live progress below while the scan runs; `200` with the demo JSON when done; `502` once if it failed (the next call retries). |
+| GET | `/scan?lat=&lon=&radius=500` | `202` with the live progress below while the scan runs; `200` with the demo JSON when done; `502` once if it failed (the next call retries); `422` `{status: "refused", message}` for a point outside Brazil or at sea (checked with Nominatim before a new scan starts; if Nominatim does not answer, the scan runs). |
 | POST | `/route` | Body `{"start": [lat, lon], "stops": [[lat, lon], ...]}`. Returns the visiting order and each leg's path along streets. |
 | GET | `/suggest?q=[&lat=&lon=]` | Search as you type, Brazil only: streets, neighbourhoods, cities and named places (shops, malls, clinics). Up to 6 results `{lat, lon, main, sub, kind}`, `kind` one of `street`, `area`, `place`, `address`. `lat`/`lon` only rank nearby results first and are rounded to 1 decimal. |
 | GET | `/geocode?q=` | Address search, Brazil only. The demo's fallback, on Enter only, when `/suggest` fails. |
-| GET | `/place?lat=&lon=` | Neighbourhood, city and state for a point. |
+| GET | `/place?lat=&lon=` | Neighbourhood, city and state for a point, plus `where`: `br` (a place in Brazil), `abroad` or `sea` (Nominatim names no town or district, as for open water). The demo warns and blocks the scan on the confirm screen for `abroad` and `sea`. |
 | GET | `/scans/<key>/<file>` | `aerial.jpg`, `heat.png`, `low.png` or `crops/<id>.jpg` of a finished scan. |
 | GET | `/health` | `{"ok": true}`. |
 
@@ -57,14 +57,15 @@ Fields added for scanner v2 (`v: 2`):
 | `groups` | Count per map layer: `pool`, `tank` (`water_tank` and the colour rule's `tank`), `pond`, `tarp`, `strategic`. |
 | `strategic_by_source` | Count of listed places per register: `osm`, `pbh-atividade-economica`, `overture`. |
 | `credits` | `meta.credits` from the scanner, shown under the results. |
-| `finder`, `detector` | How pools and tanks were found: trained detectors, or the colour rule (zoom 18, or a detector error). |
+| `finder`, `detector` | How pools and tanks were found: trained detectors, or the colour rule (zoom 18, or a detector error). `detector.reason` says why the colour rule ran: "no detector at this zoom", "detector off", "detector not loaded"; empty when the detectors ran. |
 | `image.date_label`, `image.source` | Date and provider of the aerial image, e.g. "25 Dec 2025", "Esri World Imagery (Vantor)". |
-| `sources` | `sentinel2_error`, `osm_error`, `places_error` when a source failed. |
+| `sources` | `sentinel2_error`, `osm_error`, `places_error` when a source failed; `sentinel2_note` when Sentinel-2 answered but had no clear scene in its window (the demo says "No clear pass", not "None found"). |
 | site `group` | The layer the site belongs to. |
 | site `how`, `src` | How it was found and from what, e.g. "Spotted by a detector on the aerial image." and the image date. Listed places say "…, not seen from above." and name their register. |
 | site `crop_m` | Side of the close-up in metres: 24 for water tanks, 40 otherwise. |
 
-Tarps are off in scanner v2, so the tarp stage and layer appear only when a scan has tarps.
+Tarps are off in scanner v2, also when the colour rule stands in for the detectors (data version 4), so the
+tarp stage and layer appear only when a scan has tarps.
 
 ## Live progress
 
@@ -72,7 +73,8 @@ While a scan runs, `GET /scan` answers `202` with:
 
 | Field | What it holds |
 |---|---|
-| `status`, `stage`, `elapsed_s`, `key` | Job state, the current stage key (`image`, `pool`, `pond`, `osm`, `heat`, `low`, `build`), seconds since it started, the cache key. |
+| `status`, `stage`, `elapsed_s`, `stage_s`, `key` | Job state (`queued` while another scan runs, then `running`), the current stage key (`image`, `pool`, `pond`, `osm`, `heat`, `low`, `build`), seconds since it started and since the stage started, the cache key. A stage moves on when the scanner finishes a batch (`image` → `pond`, `sentinel-2` → `osm`, `places` → `heat`), not on log text. |
+| `ahead` | Only while `queued`: how many scans started or queued before this one. |
 | `image` | `null` until the mosaic exists, then `{src: "aerial.jpg", side_m, px}`. `aerial.jpg` is already written and can be fetched from `/scans/<key>/aerial.jpg`; it is the same square the final JSON uses. |
 | `sites` | Places found so far, each `{kind, group, priority, lat, lon, x, y, batch}`. `x`, `y` and `group` are computed as in the final JSON, so a pin sits at the same spot before and after. `batch` is the 1-based index into `batches`. Only places within the scan radius (the final list's filter). |
 | `batches` | One `{source, n}` per finished source, in order: `image` (pools, water tanks; tarps if on), `sentinel-2` (ponds), `osm`, `places` (register points OSM does not already have). A source that fails sends no batch. |

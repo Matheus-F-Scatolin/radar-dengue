@@ -57,17 +57,18 @@ UF = {"Acre": "AC", "Alagoas": "AL", "Amapá": "AP", "Amazonas": "AM", "Bahia": 
       "Rio Grande do Sul": "RS", "Rondônia": "RO", "Roraima": "RR", "Santa Catarina": "SC", "São Paulo": "SP",
       "Sergipe": "SE", "Tocantins": "TO"}
 
-# English copy per kind: label, what to check (question first), what to do.
+# English copy per kind: label, what to check (question first), what to do. Every question is put so that
+# "yes" means there is something to act on.
 KINDS = {
-    "pool": ("Pool", "Is it treated? A pool without chlorine, or left empty with rain in it, breeds thousands of mosquitoes.",
+    "pool": ("Pool", "Is the water green, or is it empty with rain in it? An untreated pool can breed mosquitoes.",
              "Keep it chlorinated, or cover it if it is not in use."),
-    "tank": ("Open water tank", "Does it have a lid? An uncovered water tank is a classic breeding site.",
+    "tank": ("Tank or small pool", "Is it open, or is the lid loose? Open water in a tank can breed mosquitoes.",
              "Close it with a tight lid or a fine screen."),
-    "water_tank": ("Water tank", "Does it have a lid? An uncovered water tank is a classic breeding site.",
+    "water_tank": ("Water tank", "Is it open, or is the lid loose? Open water in a tank can breed mosquitoes.",
                    "Close it with a tight lid or a fine screen."),
-    "tarp": ("Tarp or plastic cover", "Folds in a tarp hold rainwater for days.",
+    "tarp": ("Tarp or plastic cover", "Is rain sitting in its folds? Folds in a tarp can hold rainwater for days.",
              "Stretch it tight or tilt it so the water runs off."),
-    "pond": ("Pond", "Open water rarely breeds Aedes; look at still edges and rubbish around it.",
+    "pond": ("Pond", "Is there rubbish or containers along the edge? Open water rarely breeds Aedes; still edges and rubbish can.",
              "Clear rubbish and containers along the edge."),
     "tyres": ("Tyre shop", "Are tyres kept in the open? Tyres left outside collect rainwater.",
               "Store tyres under a roof, drilled or dry."),
@@ -78,7 +79,7 @@ KINDS = {
     "cemetery": ("Cemetery", "Do the flower vases hold water? Vases on graves are a classic breeding site.",
                  "Fill vases with sand."),
     "landfill": ("Mapped waste site", "Is rubbish lying in the open? It holds rainwater.", "Report it to the city."),
-    "construction": ("Possible building site", "Is work still going on? Water stands on slabs and in drums left outside.",
+    "construction": ("Possible building site", "Is water standing on slabs or in drums? Building sites often leave both outside.",
                      "Drain slabs and cover drums."),
     "brownfield": ("Vacant lot", "Is rubble or rubbish dumped here? It holds rainwater.", "Report it to the city."),
     "car_repair": ("Car repair shop", "Are tyres or parts kept in the open? They hold rainwater.",
@@ -91,7 +92,8 @@ STRATEGIC_SRC = {
     "pbh-atividade-economica": ("Prefeitura de Belo Horizonte", "Listed in the city's business register"),
     "overture": ("Overture Maps", "Listed in Overture Maps Places"),
 }
-DATA_V = 3           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on reflectance)
+DATA_V = 4           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
+                     # reflectance; 4: no colour tarps without the detector, sentinel2_note, detector reason)
 STAGES = ["image", "pool", "tarp", "pond", "osm", "heat", "low", "build"]
 
 
@@ -161,6 +163,10 @@ def place_name(lat, lon):
              or a.get("village") or a.get("town") or a.get("city") or "This area",
              city=a.get("city") or a.get("town") or a.get("municipality") or a.get("village") or "",
              state=(a.get("ISO3166-2-lvl4") or "").replace("BR-", "") or a.get("state", ""))
+    # Out at sea Nominatim gives only the state (Copacabana beach, 1 km out: "Rio de Janeiro", no city).
+    on_land = any(a.get(f) for f in ("city", "town", "village", "municipality", "suburb", "hamlet", "city_district"))
+    p["where"] = ("abroad" if a.get("country_code") not in (None, "br")
+                  else "br" if on_land else "sea")
     _place_cache[k] = p
     return p
 
@@ -319,6 +325,7 @@ class Job:
     def __init__(self, key, lat, lon, r):
         self.key, self.lat, self.lon, self.r = key, lat, lon, r
         self.status, self.stage, self.stage_t, self.error, self.t0 = "queued", "image", time.monotonic(), None, time.monotonic()
+        self.created = time.monotonic()
         # Live progress: the aerial square once the mosaic exists, and the places each source found so far.
         # Lists are replaced, never changed in place, so a progress reply never sees half an update.
         self.out, self.square, self.image, self.partial, self.batches = None, None, None, [], []
@@ -327,13 +334,12 @@ class Job:
         self.stage, self.stage_t = s, time.monotonic()
 
     def on_log(self, msg):
-        """scan() and context() progress lines -> stage keys. Nothing is printed."""
+        """scan() and context() progress lines -> stage keys. Nothing is printed. The image stage ends with its
+        batch (on_sites), not with a log line: "detector not used" comes before the pools are found."""
         m = str(msg)
         if m.startswith("mosaic"):
             self.set_stage("pool")
-        elif m.startswith(("detector", "classifier")):
-            self.set_stage("pond")
-        elif m.startswith("sentinel-2"):
+        elif m.startswith("sentinel-2"):   # done or failed
             self.set_stage("osm")
         elif m.startswith("places"):
             self.set_stage("heat")
@@ -350,6 +356,8 @@ class Job:
 
     def on_sites(self, source, pts):
         """A source is final: keep its places (kind, group, lat, lon, x, y as in the demo JSON). Never logged."""
+        if source == "image":
+            self.set_stage("pond")
         sq = self.square
         if sq is None:
             return
@@ -363,8 +371,14 @@ class Job:
         self.batches = self.batches + [dict(source=source, n=len(new))]
 
     def progress(self):
-        return dict(status=self.status, stage=self.stage, elapsed_s=round(time.monotonic() - self.t0),
-                    image=self.image, sites=self.partial, batches=self.batches)
+        now = time.monotonic()
+        d = dict(status=self.status, stage=self.stage, elapsed_s=round(now - self.t0), stage_s=round(now - self.stage_t),
+                 image=self.image, sites=self.partial, batches=self.batches)
+        if self.status == "queued":
+            with JOBS_LOCK:
+                d["ahead"] = sum(1 for j in JOBS.values() if j is not self and j.status in ("queued", "running")
+                                 and j.created < self.created)
+        return d
 
     def run(self):
         with SCAN_LOCK:
@@ -406,6 +420,18 @@ def site_xy(lat, lon, sq):
 
 def site_group(kind, strategic):
     return "strategic" if strategic else ("tank" if kind in ("water_tank", "tank") else kind)
+
+
+def detector_reason(det):
+    """Why the trained detectors did not run, in a few words for the page."""
+    if det.get("used"):
+        return ""
+    skip = str(det.get("skipped") or "")
+    if skip.startswith("zoom"):
+        return "no detector at this zoom"
+    if skip.startswith("--no-detector"):
+        return "detector off"
+    return "detector not loaded" if det.get("error") else "detector not used"
 
 
 def build_scan(job, out=None):
@@ -501,7 +527,7 @@ def build_scan(job, out=None):
     stages = [
         dict(key="image", label="Fetching the aerial image", detail=f"{img_date or 'date unknown'} · {mpp:.1f} m per pixel"),
         dict(key="pool", label="Looking for pools and water tanks",
-             detail="Trained detectors" if det.get("used") else "Colour rule (no detector at this zoom)"),
+             detail="Trained detectors" if det.get("used") else "Colour rule (" + detector_reason(det) + ")"),
     ]
     if groups.get("tarp"):
         stages.append(dict(key="tarp", label="Looking for tarps"))
@@ -518,12 +544,13 @@ def build_scan(job, out=None):
         overlays=dict(heat="heat.png" if has_heat else None, low="low.png" if arrays is not None else None),
         counts=counts, groups=groups, strategic_by_source=by_source,
         credits=credits, finder=finder,
-        detector=dict(used=bool(det.get("used")), note=det.get("skipped") or det.get("error")),
+        detector=dict(used=bool(det.get("used")), note=det.get("skipped") or det.get("error"), reason=detector_reason(det)),
         context=dict(heat_anom_c=ctx.get("heat_anom_built_c"), heat_percentile=ctx.get("heat_percentile"),
                      low_ground_share=ctx.get("low_ground_built_share"), low_ground_level=ctx.get("low_ground_level"),
                      landsat_scenes=(ctx.get("landsat") or {}).get("scenes"), sentinel2_date=s2.get("date"),
                      error=ctx.get("error")),
-        sources=dict(sentinel2_error=s2.get("error"), osm_error=(meta.get("osm") or {}).get("error"),
+        sources=dict(sentinel2_error=s2.get("error"), sentinel2_note=None if s2.get("date") or s2.get("error") else s2.get("note"),
+                     osm_error=(meta.get("osm") or {}).get("error"),
                      places_error=(meta.get("places") or {}).get("error")),
         flight=dict(half_within_m=350, ninety_within_m=500, mean_m=288),
         stages=stages,
@@ -564,6 +591,24 @@ def draw_overlays(out, a, lat, lon, r, z, gx0, gy0, span_px):
     cv2.imwrite(str(out / "low.png"), cv2.cvtColor(cv2.GaussianBlur(low, (5, 5), 0), cv2.COLOR_RGBA2BGRA))
 
 
+BR_LON, BR_LAT = (-74.1, -34.7), (-33.8, 5.3)
+
+
+def where_refused(lat, lon):
+    """A reason not to scan this point (outside Brazil, out at sea), or None. Nominatim down: scan anyway."""
+    if not (BR_LAT[0] <= lat <= BR_LAT[1] and BR_LON[0] <= lon <= BR_LON[1]):
+        return "That point is outside Brazil. Radar Dengue only scans places in Brazil."
+    try:
+        w = place_name(lat, lon).get("where")
+    except Exception:
+        return None
+    if w == "abroad":
+        return "That point is outside Brazil. Radar Dengue only scans places in Brazil."
+    if w == "sea":
+        return "That point looks like open water, not a neighbourhood. Move the pin onto land."
+    return None
+
+
 def scan_status(lat, lon, r):
     key = scan_key(lat, lon, r)
     done = CACHE / key / "demo.json"
@@ -572,6 +617,10 @@ def scan_status(lat, lon, r):
         if d.get("v") == DATA_V:
             return 200, d
         done.unlink()   # built by an older scanner (see DATA_V): scan again
+    if key not in JOBS:
+        why = where_refused(lat, lon)
+        if why:
+            return 422, dict(status="refused", message=why)
     with JOBS_LOCK:
         job = JOBS.get(key)
         if job and job.status == "error":
