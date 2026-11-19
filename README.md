@@ -2,49 +2,76 @@
 
 Entry for **Hack Brasil 2026**, track **Saúde & bem-estar**.
 
-Share your location and Radar Dengue looks at the 500 m around you from above. It lists the places where the
-*Aedes* mosquito could breed (pools, open water tanks, tarps, ponds, tyre shops and scrap yards) and reads two
+Share your location and Radar Dengue looks at the 500 m around you from above. It shows places where the
+*Aedes* mosquito could breed: pools, water tanks and ponds seen on aerial and satellite images, plus tyre
+shops, scrap yards, building sites and other places from open maps and business registers. It also reads two
 traits of the area that went with more dengue in Brazilian cities: built ground hotter than its surroundings,
-and houses on low ground near a stream. Then it tells you what to check.
+and houses on low ground near a stream. Each place is a place to check, not a focus. A health agent gets the
+same places as a walking route along the streets.
 
-**Why now.** On 4 Nov 2026 the Health Ministry said El Niño could raise dengue cases by 20% to 40% in 2027. In
-Belo Horizonte, 3 of the 4 biggest dengue seasons since 2010 followed an El Niño summer, and the link runs
-through heat. The full story and its sources are in [docs/narrative.md](docs/narrative.md).
+**Why now.** NOAA (12 Nov 2026) puts a strong to very strong El Niño through January–March 2027 above a 79%
+chance. On 4 Nov 2026 the Health Ministry told the press it expects 20% to 40% more dengue cases in 2027,
+without giving data. In Brazil's 27 state capitals, the three strong El Niño summers since 2009 came before
+seasons with 10, 13 and 23 capitals in a bad dengue year, against a median of 7 in other seasons
+(InfoDengue + NOAA ONI, 17 seasons). Three events are a pattern, not proof: immunity and the virus type also
+decide a season. The full story and its sources are in [docs/narrative.md](docs/narrative.md).
 
-## Status (16 Nov 2026)
+## Status (19 Nov 2026)
 
 | Part | State |
 |---|---|
-| Scanner (`scanner/`) | Works end to end from the command line for any point. Prototype detector, tuned on two images. |
-| Landing page | Not started. Being rewritten from zero. |
-| App (share location → result) | Not started. |
+| Scanner (`scanner/`) | v2 (17 Nov). Trained detectors for pools and water tanks, ponds from Sentinel-2, places from OSM, the BH business register and Overture, heat and low-ground context. Checked on an eval set in 5 cities. |
+| API (`api/`) | Works locally. Scans any point in Brazil in about 2 minutes (instant when cached), streams places as each source finishes, plans a walking route along streets. |
+| App (`demo/`) | One demo with a resident mode and a health-agent mode, running on the local API. A bundled example (Venda Nova, BH) also opens from disk. |
+| Landing page (`prototypes/`) | Three openings prototyped (Pacific to your block, The flight, Headlines). None picked yet. |
+| Deploy | Not started. Esri imagery and the public OSRM and Nominatim servers are for the prototype only. |
 
 ## Repository
 
 | Path | What |
 |---|---|
-| [`scanner/`](scanner/README.md) | `scan.py LAT LON --radius 500`: candidate breeding sites plus area context (heat, low ground). Outputs JSON, CSV, KML, a map, a gallery and a context figure. |
-| [`research/el-nino/`](research/el-nino/README.md) | El Niño and dengue in BH, 17 seasons: the evidence for the why-now, with its season table and chart. |
+| [`scanner/`](scanner/README.md) | `scan.py LAT LON --radius 500`: candidate breeding sites plus area context (heat, low ground). Outputs JSON, CSV, KML, a map, a gallery and a context figure. Also the detectors (`detector/`), the eval set (`eval/`, audit page in `eval_review/`), the crop classifier (`classifier/`) and the places lookup (`places.py`). |
+| [`api/`](api/README.md) | Local server for the demo: `/scan` with live progress, `/route`, `/geocode`, `/place`. Also serves `demo/`. Privacy rules for the shared location are in its README. |
+| `demo/` | The app: share a location (GPS, address or map), watch the radar scan, browse the places, or get the agent's worklist and route. |
+| `prototypes/` | Landing page prototypes; `prototypes/index.html` lists them. |
+| [`research/el-nino/`](research/el-nino/README.md) | El Niño and dengue: Belo Horizonte over 17 seasons and the 27 capitals (`capitals/`), the evidence for the why-now. |
 | [`research/satellite/`](research/satellite/README.md) | What satellite imagery can and cannot say about dengue, tested in BH, São Paulo, Rio, Recife and Campinas. |
 | [`docs/narrative.md`](docs/narrative.md) | The story, the why-now sources, the Health Ministry guidance (verbatim), what the scan may claim. |
+| [`docs/storyline.md`](docs/storyline.md) | The four beats the landing page tells. |
 | [`docs/decisions.md`](docs/decisions.md) | Why things are the way they are, newest last. |
 
 This repo was split from **dengue-alert** (private), which keeps the original BH data-story website and the
 full analysis code. See `docs/decisions.md`.
 
-## Run the scanner
+## Run it
 
 ```bash
 uv venv --python 3.13 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
+uv pip install --python .venv/bin/python -r scanner/detector/requirements.txt
+```
+
+The demo and its backend:
+
+```bash
+.venv/bin/python -I api/server.py
+```
+
+Open <http://localhost:8765/>. "Try an example" plays the bundled scan; any other point is scanned live.
+
+The scanner alone, from the command line:
+
+```bash
 .venv/bin/python scanner/scan.py -19.8165 -43.9555 --radius 500
 ```
 
 Results go to `scanner/out/<lat>_<lon>_<radius>m/`. A cold run fetches about 250 imagery tiles and Landsat,
-DEM and WorldCover windows from Planetary Computer; expect a few minutes.
+Sentinel-2, DEM and WorldCover windows from Planetary Computer; expect a couple of minutes.
 
 ## Data sources
 
 Esri World Imagery (prototype only; a product needs licensed imagery), Sentinel-2 L2A, Landsat 8/9, Copernicus
-DEM GLO-30 and ESA WorldCover via Microsoft Planetary Computer, OpenStreetMap (Overpass), InfoDengue, Open-Meteo
-(ERA5), NOAA Oceanic Niño Index, Ministério da Saúde.
+DEM GLO-30 and ESA WorldCover via Microsoft Planetary Computer, OpenStreetMap (Overpass, Nominatim, OSRM),
+Prefeitura de Belo Horizonte business register (CC-BY), Overture Places, UFMG BH-Pools and BH-WaterTanks
+(imagery © Google Earth) for detector training, InfoDengue, Open-Meteo (ERA5), NOAA Oceanic Niño Index,
+Ministério da Saúde.

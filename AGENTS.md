@@ -9,14 +9,18 @@ Notes for coding agents working in this repository. Read these first, in order:
 
 Radar Dengue, an entry for Hack Brasil 2026 (track Saúde & bem-estar). A person shares a location; the product
 scans 500 m around it for candidate *Aedes* breeding sites and reads area traits linked to dengue (surface heat,
-low ground near streams).
+low ground near streams). A health agent gets the same places as a walking route.
 
 | Part | Where | Stack |
 |---|---|---|
-| Scanner | `scanner/` | Python 3.13: OpenCV, rasterio, pyproj, pysheds |
+| Scanner (v2) | `scanner/` | Python 3.13: OpenCV, rasterio, pyproj, pysheds; RF-DETR detectors (`detector/`, PyTorch) |
+| API, local backend for the demo | `api/` | Python standard library HTTP server; OSRM and Nominatim |
+| App (the demo) | `demo/` | Plain HTML, CSS and one classic script, no build step |
+| Landing page prototypes | `prototypes/` | Plain HTML and JS (d3 from a CDN); none picked yet |
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
-| Landing page and app | not started | to be decided |
+
+Not started: the chosen landing page and a deploy.
 
 This repo was split on 16 Nov 2026 from `dengue-alert` (github.com/Matheus-F-Scatolin/dengue-alert, private,
 locally at `../dengue-alert`). That repo has the old BH data-story site and every analysis script and dataset.
@@ -33,11 +37,26 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 - Outputs in `scanner/out/` (gitignored): `sites.json`, CSV, KML, `map.jpg`, `gallery.jpg`, `context.png`.
 - Use `-I` when a script reads downloaded files.
 - Details, test runs and limits: `scanner/README.md`.
+- The detectors need `scanner/detector/requirements.txt` on top of the repo's requirements.
+
+## API and demo
+
+```bash
+.venv/bin/python -I api/server.py                          # http://localhost:8765/, serves demo/ too
+```
+
+- Scans are cached in `api/cache/` (gitignored). Bump the data version when the scan output changes, so old
+  cached scans run again.
+- The exact spot a person shares never leaves the browser; the server sees a rounded point and logs no
+  coordinates. Rules and endpoints: `api/README.md`.
+- `demo/shared/` holds the bundled example, rebuilt by `api/build_example.py`. Its aerial image and crops are
+  Esri pixels and stay out of git.
 
 **Esri World Imagery.**
 - Do not bulk-download it; the terms forbid it. A single small scan that fetches a few tiles is fine.
 - Tiles are cached in `scanner/cache/` (gitignored, never committed or published).
-- Never use Google tiles.
+- Never use Google tiles. The one exception is the UFMG BH-Pools/BH-WaterTanks dataset (Google Earth exports),
+  allowed for training and the demo with credit; its images stay out of git (`docs/decisions.md`).
 - A product needs a licensed imagery source; Esri is for the prototype.
 
 **Imagery for other cities.** Use only openly licensed municipal orthophotos (GeoSampa, IPP Rio). Record the
