@@ -135,3 +135,29 @@ them. UFMG rows are left out of the audit: they carry UFMG's own human labels an
   of the screen, so the spot was wherever the map stopped. Now dragging moves the map and the pin with it, a
   click drops the pin where you clicked without moving the map, and zoom keeps it on the same point. "Use this
   spot" takes the pin's position. The pin starts on the current spot.
+
+## Fixes from the six-city usability test (19 Nov 2026)
+
+Commits abfb699, e0c7893 and 1712dad. The demo was tried end to end in six cities, then in iOS Safari and on
+desktop. What changed on purpose, beyond plain bugs:
+
+- **Tarps stay off when the colour rule stands in for the detectors** (zoom 18, a missing model). Its tarp hits
+  were noise here too (Recife: 0 of 13 real). They are counted in `meta.tarps`, listed only with `--tarps`.
+  API data version 4, so older cached scans run again.
+- **No fake states.** Nothing says "Sent" when it was not: sharing is a copy, the phone's share sheet or a
+  wa.me link. The home checklist is replaced by the Health Ministry's text, verbatim with a link. With no
+  places, the page reads "Nothing spotted from above" (not "no risk"). A source that failed is named
+  ("OpenStreetMap did not answer"); Sentinel-2 with no clear scene says "No clear pass", not "None found".
+- **Area numbers name their source**: Landsat, Copernicus DEM and ESA WorldCover, and "built-up area".
+- **Card questions are put so that yes means act** ("Is the water green, or is it empty with rain in it?").
+  The colour rule's `tank` is labelled "Tank or small pool", not "Open water tank": no lid can be judged from
+  above (see the 17 Nov notes).
+- **Points outside Brazil or at sea are refused.** `/place` returns `where` (`br`, `abroad`, `sea`); the confirm
+  screen warns and blocks, and `/scan` answers `422` before starting. If Nominatim does not answer, the scan runs.
+- **Waiting screen.** Elapsed time with "usually about 2 min", "Still working" past a stage's usual time, counts
+  per finished stage, Cancel, and a queue position (`ahead`) when another scan is running. Progress moves on
+  the scanner's batches, not on log text.
+- **Phones.** On screens under 960 px the address field moves to the top while it has focus and the results
+  open below it: a list opening upwards above the iOS keyboard could not be scrolled reliably. The entry radar
+  shrinks to fit, pins have a 44 px touch area, buttons wrap at 320 px, and a sheet never focuses a text field
+  (it would open the keyboard).
