@@ -450,7 +450,7 @@ h2.big { font-size: 34px; line-height: 1.05; letter-spacing: -.025em; }
 @media (max-width: 440px) { .t-lbl { display: none; } .tally { gap: 6px; } .t { padding: 0 12px; } }
 @keyframes bump { 40% { transform: scale(1.18); } }
 .deck-views { position: relative; flex: 1; min-height: 0; }
-.stack { position: absolute; inset: 0; }
+.stack { position: absolute; inset: 0 0 24px; }   /* the cards behind peek out up to 24 px below: keep them off the buttons */
 .card {
   position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
   background: var(--white); border-radius: 22px; border: 1px solid var(--line);
@@ -757,14 +757,16 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 
 .screen.entry {
   position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end;
-  padding: calc(var(--top) + 8px) 16px max(20px, var(--safe-b));
+  padding: calc(var(--top) + 8px) 16px max(32px, var(--safe-b));   /* room for the two-line credit under the buttons */
   background: linear-gradient(to bottom, rgba(14, 12, 10, .55), rgba(14, 12, 10, .78) 40%, rgba(14, 12, 10, .96) 70%);
   color: var(--on-frame);
 }
 .screen.entry.is-active { pointer-events: auto; }
 .entry :focus-visible { outline-color: var(--water-on-dark); }
 
-.entry-radar { position: absolute; left: 50%; top: calc(var(--top) + 26%); width: 240px; height: 240px; transform: translate(-50%, -50%); }
+.entry-radar {      /* takes the free space above the card, up to 240 px, and shrinks away on a short screen */
+  position: relative; flex: 1 1 0; min-height: 0; max-height: 240px; aspect-ratio: 1; margin: auto; align-self: center;
+}
 .er-ring { position: absolute; border-radius: 50%; border: 1px solid rgba(250, 248, 244, .32); }
 .er-ring.r1 { inset: 0; }
 .er-ring.r2 { inset: 16%; border-style: dashed; border-color: rgba(250, 248, 244, .24); }
@@ -816,12 +818,13 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 .entry .addr-list {
   list-style: none; margin: 0; padding: 4px; border: 0; border-radius: 12px; background: var(--paper); color: var(--ink);
   position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 2; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); display: none;
+  /* it opens upwards: never taller than what is visible above the field (set in app.js, the keyboard counts) */
+  max-height: var(--addr-max, 50vh); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
 }
 .entry .addr-list.on { display: block; animation: open .2s var(--ease); }
 .entry .addr-opt { border-radius: 9px; }
 
 @media (max-height: 700px) {
-  .entry-radar { width: 170px; height: 170px; top: calc(var(--top) + 18%); }
   .entry-title { font-size: 25px; }
 }
 
@@ -831,7 +834,7 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
     justify-content: center; align-items: center; padding: 40px;
     background: radial-gradient(ellipse at 50% 50%, rgba(14, 12, 10, .62), rgba(14, 12, 10, .92) 75%);
   }
-  .entry-radar { position: relative; left: auto; top: auto; transform: none; width: 220px; height: 220px; margin: 0 auto 36px; flex: none; }
+  .entry-radar { width: 220px; height: 220px; margin: 0 auto 36px; flex: none; }
   .entry-title { font-size: 34px; }
   /* Layer chips move right so they never sit under the found counter */
   .layers { left: auto; right: 16px; }
@@ -871,6 +874,8 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 @media (max-width: 959px) { .app[data-screen="picker"] .attrib { top: 6px; bottom: auto; left: 8px; right: auto; } }
 /* the sheet overlaps the map's last 18 px on a phone: keep the credit line above it, not over the sheet's text */
 @media (max-width: 959px) { .app:is([data-screen="confirm"], [data-screen="scan"], [data-screen="result"]) .attrib { bottom: 22px; } }
+/* ... and the strip of found crops sits above the credit line, which takes two lines on a phone */
+@media (max-width: 959px) { .found-strip { bottom: 54px; } }
 
 /* =====================================================================
    scan.py v2: pools, water tanks and listed places as their own layers

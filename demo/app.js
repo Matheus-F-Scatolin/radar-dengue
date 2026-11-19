@@ -800,6 +800,21 @@
   }
   var SUGGEST_MS = 250;
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // The list opens upwards over the entry card. Keep it within the part of the screen still visible above
+  // the field: on a phone the keyboard takes the bottom half, and the entry screen is fixed, so a list
+  // taller than that could never be scrolled into view.
+  function fitAddr() {
+    if (!addrList.classList.contains('on')) return;
+    // how far the visible part sits below the layout viewport (Safari reports offsetTop as the page scroll)
+    var vv = window.visualViewport, top = vv ? Math.max(0, vv.pageTop - window.scrollY) : 0;
+    var room = addrInput.getBoundingClientRect().top - top - 6 - 12;
+    addrList.style.setProperty('--addr-max', Math.max(120, Math.round(room)) + 'px');
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', fitAddr);
+    window.visualViewport.addEventListener('scroll', fitAddr);
+  }
+  window.addEventListener('resize', fitAddr);
   function closeAddr() {
     addrList.classList.remove('on');
     addrInput.setAttribute('aria-expanded', 'false');
@@ -807,7 +822,7 @@
   }
   function addrTip(t, cls) {
     addrList.innerHTML = '<li class="addr-tip' + (cls ? ' ' + cls : '') + '">' + t + '</li>';
-    addrList.classList.add('on');
+    addrList.classList.add('on'); fitAddr();
     addrInput.setAttribute('aria-expanded', 'false');
   }
   // The typed words in bold inside a result, like a search box does (accents ignored).
@@ -839,7 +854,7 @@
         icon(r.kind === 'area' ? 'map' : 'pin') +
         '<span><span class="addr-main">' + markTyped(r.main, q) + '</span><small>' + esc(r.sub || '') + '</small></span></li>';
     }).join('');
-    addrList.classList.add('on');
+    addrList.classList.add('on'); fitAddr(); addrList.scrollTop = 0;
     addrInput.setAttribute('aria-expanded', 'true');
     addrInput.removeAttribute('aria-activedescendant');
     $$('.addr-opt', addrList).forEach(function (li) {
@@ -901,7 +916,7 @@
   function hiAddr(nx) {
     var opts = $$('.addr-opt', addrList);
     opts.forEach(function (o, i) { o.classList.toggle('is-hi', i === nx); o.setAttribute('aria-selected', String(i === nx)); });
-    if (opts[nx]) addrInput.setAttribute('aria-activedescendant', opts[nx].id);
+    if (opts[nx]) { addrInput.setAttribute('aria-activedescendant', opts[nx].id); opts[nx].scrollIntoView({ block: 'nearest' }); }
   }
   addrInput.addEventListener('focus', renderAddr);
   addrInput.addEventListener('blur', function () { setTimeout(closeAddr, 180); });
@@ -1006,6 +1021,10 @@
     if (key === 'heat' && D.overlays.heat && heatHot()) setLayer('heat', true);
     if (key === 'low' && D.overlays.low && !S.layers.heat) setLayer('low', true);   // one layer at a time: heat when hot, else low ground
   }
+  function setFound(n) {
+    $('#foundN').textContent = n;
+    $('#foundLbl').textContent = (n === 1 ? 'place' : 'places') + ' to check so far';
+  }
   function startScan() {
     stopScan();
     S.scanned = false;
@@ -1017,8 +1036,7 @@
     $('#scanCancel').hidden = true;
     $('#scanTime').hidden = true;
     $('#foundStrip').innerHTML = '';
-    $('#foundN').textContent = '0';
-    $('#foundLbl').textContent = 'places to check so far';
+    setFound(0);
     if (D.pending) liveScan(); else playScan();
   }
 
@@ -1062,7 +1080,7 @@
         if (!scan.skip || found > reveal.length - 8) addFound(s);
         ri++;
       }
-      $('#foundN').textContent = found;
+      setFound(found);
       if (el < total) scan.raf = requestAnimationFrame(frame);
       else finishScan();
     }
@@ -1201,7 +1219,7 @@
     if (!added) return;
     setCam(S.cam, true);
     Object.keys(livePins).forEach(function (k) { livePins[k].el.classList.add('is-found'); });
-    $('#foundN').textContent = Object.keys(livePins).length;
+    setFound(Object.keys(livePins).length);
   }
   function clearLive() {
     Object.keys(livePins).forEach(function (k) { livePins[k].el.remove(); });
@@ -1253,7 +1271,7 @@
         addFound(order[ri]);
         ri++;
       }
-      $('#foundN').textContent = kept + ri;
+      setFound(kept + ri);
       if (a < 360) scan.raf = requestAnimationFrame(frame);
       else { sweep.classList.remove('on'); finishScan(); }
     }
@@ -1747,8 +1765,9 @@
     sheetWrap.hidden = false;
     void sheetWrap.offsetWidth;
     sheetWrap.classList.add('open');
+    // never a text field: on a phone that opens the keyboard over the sheet before anyone asked to type
     setTimeout(function () {
-      var f = $('[autofocus], .sheet-body button, .sheet-body textarea', sheetWrap);
+      var f = $('[autofocus], .sheet-body button', sheetWrap);
       if (f) f.focus({ preventScroll: true });
     }, 60);
   }
