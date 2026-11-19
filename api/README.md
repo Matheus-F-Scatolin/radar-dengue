@@ -40,7 +40,8 @@ v1 shape.
 |---|---|---|
 | GET | `/scan?lat=&lon=&radius=500` | `202` with the live progress below while the scan runs; `200` with the demo JSON when done; `502` once if it failed (the next call retries). |
 | POST | `/route` | Body `{"start": [lat, lon], "stops": [[lat, lon], ...]}`. Returns the visiting order and each leg's path along streets. |
-| GET | `/geocode?q=` | Address search, Brazil only. The demo calls it on Enter, never while typing. |
+| GET | `/suggest?q=[&lat=&lon=]` | Search as you type, Brazil only: streets, neighbourhoods, cities and named places (shops, malls, clinics). Up to 6 results `{lat, lon, main, sub, kind}`, `kind` one of `street`, `area`, `place`, `address`. `lat`/`lon` only rank nearby results first and are rounded to 1 decimal. |
+| GET | `/geocode?q=` | Address search, Brazil only. The demo's fallback, on Enter only, when `/suggest` fails. |
 | GET | `/place?lat=&lon=` | Neighbourhood, city and state for a point. |
 | GET | `/scans/<key>/<file>` | `aerial.jpg`, `heat.png`, `low.png` or `crops/<id>.jpg` of a finished scan. |
 | GET | `/health` | `{"ok": true}`. |
@@ -95,8 +96,15 @@ any the final list does not have. Partial sites are never logged.
   fails, the server orders the stops by nearest neighbour plus 2-opt and asks `route` for the paths.
   If OSRM does not answer at all, the demo keeps its own straight-line order and says
   "in a straight line". Requests are spaced 1 s apart. A product would need its own OSRM instance.
-- **Place names and address search: Nominatim** (openstreetmap.org), 1 request per second, search
-  on Enter only (its usage policy rules out autocomplete), results cached in memory.
+- **Search as you type: Photon** (komoot's public server, `photon.komoot.io`, OpenStreetMap data, free, no
+  key). Built for autocomplete, unlike Nominatim, whose policy rules it out. The page waits 250 ms after the
+  last key and cancels stale requests; the server spaces requests 0.25 s apart, caches them in memory, keeps
+  Brazil only, drops bus stops and parking entrances, and merges the segments of one long avenue. It finds
+  places by name only when they are on OpenStreetMap: malls, hospitals, clinics and markets yes, many small
+  shops no. Ranking is national until a spot is chosen; then the last scanned area (1 decimal) goes first.
+  Names come in the local language (`lang=default`). A product would run its own Photon (also free).
+- **Place names and the fallback search: Nominatim** (openstreetmap.org), 1 request per second, results
+  cached in memory. Requests ask for Portuguese names ("Centro", not "Centre").
 - **Map picking.** The picker shows Esri World Imagery tiles in the browser, like any web map, with the
   attribution on the map. Nothing is pre-fetched; a scan fetches only the tiles of its own square.
 
@@ -111,12 +119,13 @@ any the final list does not have. Partial sites are never logged.
   places within 500 m of it; a page-made route still starts at the rounded point.
 - The request log prints the path only, never the query string. The job log prints no coordinates or
   cache keys (checked on 17 Nov 2026 after a live scan).
-- The address someone types is sent to Nominatim to find it, and kept only in memory.
+- What someone types in the search box is sent to Photon (or Nominatim on the fallback) to find it, and kept
+  only in memory. Only queries of 3 or more characters are sent.
 
 ## Limits
 
 - Esri World Imagery is for the prototype only (see `AGENTS.md`). Do not point this server at many
   areas in a row; it is one scan per request, on demand.
-- Public OSRM and Nominatim servers are for light use. Do not load-test them.
+- Public OSRM, Nominatim and Photon servers are for light use. Do not load-test them.
 - The heat and low-ground readings need a clear Landsat pass and the Copernicus DEM; when either is
   missing the demo hides that trait.

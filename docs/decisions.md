@@ -119,3 +119,15 @@ them. UFMG rows are left out of the audit: they carry UFMG's own human labels an
   End to end on 122 labelled candidates: 12 of 16 ponds kept, 0 of 62 shadows, 0 of 30 other. Thresholds were
   set on the same rows, by one labeller, with 7 lakes; 21 filters were tried per rule. Scans with a pond
   candidate take ~40 s longer.
+
+## Search as you type, layers off when choosing a spot (19 Nov 2026)
+
+- **Search as you type with Photon** (`api/README.md`). The owner asked for a search box like Google Maps:
+  results while typing, and places found by name. Photon (komoot, OpenStreetMap data) is free, needs no key
+  and is built for autocomplete; Nominatim's policy rules autocomplete out, so it stays as the Enter-only
+  fallback. Not chosen: Google Places Autocomplete (best coverage of shops, but paid past a monthly free
+  quota and its terms tie Places results to a Google map, while ours is Esri), Mapbox Search, and the
+  Geoapify/LocationIQ/Stadia free tiers (the same OSM data behind a key). Limit: a place is found by name only
+  if it is on OpenStreetMap. Place names now come in Portuguese ("Centro", not "Centre").
+- **The last scan's heat and low-ground layers are switched off** on the entry, picker and confirm screens.
+  They stayed on after going back, so "Tap on a map" showed the old scan's low ground over a new area.

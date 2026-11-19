@@ -14,7 +14,7 @@ low ground near streams). A health agent gets the same places as a walking route
 | Part | Where | Stack |
 |---|---|---|
 | Scanner (v2) | `scanner/` | Python 3.13: OpenCV, rasterio, pyproj, pysheds; RF-DETR detectors (`detector/`, PyTorch) |
-| API, local backend for the demo | `api/` | Python standard library HTTP server; OSRM and Nominatim |
+| API, local backend for the demo | `api/` | Python standard library HTTP server; OSRM, Nominatim and Photon |
 | App (the demo) | `demo/` | Plain HTML, CSS and one classic script, no build step |
 | Landing page prototypes | `prototypes/` | Plain HTML and JS (d3 from a CDN); none picked yet |
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |

@@ -6,7 +6,8 @@ Then open http://localhost:8765/ (the demo is served from demo/).
 Endpoints
   GET  /scan?lat=&lon=&radius=500   202 + progress while the scan runs, 200 + the demo JSON when done
   POST /route  {"start": [lat, lon], "stops": [[lat, lon], ...]}   stop order and leg paths along streets
-  GET  /geocode?q=                  address search (Nominatim, Brazil only, one request per search)
+  GET  /suggest?q=[&lat=&lon=]       search as you type: addresses and places by name (Photon, Brazil only)
+  GET  /geocode?q=                  address search (Nominatim, Brazil only), the fallback when Photon fails
   GET  /place?lat=&lon=             neighbourhood and city for a point (Nominatim reverse)
   GET  /scans/<key>/<file>          aerial.jpg, heat.png, low.png, crops/<id>.jpg of a finished scan
   GET  /health
@@ -47,6 +48,14 @@ CROP_M_SMALL = 12    # water tanks are 1-2 m across: a tighter close-up (the sca
 OSRM = "https://routing.openstreetmap.de/routed-foot"   # FOSSGIS public OSRM, foot profile
 OSRM_TRIP_MAX = 100  # OSRM's default trip limit; above it the order stays straight-line
 NOMINATIM = "https://nominatim.openstreetmap.org"
+PHOTON = "https://photon.komoot.io/api/"   # komoot's public Photon (OSM data); fair use, built for typing
+BRAZIL_BBOX = "-74.1,-33.8,-34.7,5.3"
+UF = {"Acre": "AC", "Alagoas": "AL", "Amapá": "AP", "Amazonas": "AM", "Bahia": "BA", "Ceará": "CE",
+      "Distrito Federal": "DF", "Espírito Santo": "ES", "Goiás": "GO", "Maranhão": "MA", "Mato Grosso": "MT",
+      "Mato Grosso do Sul": "MS", "Minas Gerais": "MG", "Pará": "PA", "Paraíba": "PB", "Paraná": "PR",
+      "Pernambuco": "PE", "Piauí": "PI", "Rio de Janeiro": "RJ", "Rio Grande do Norte": "RN",
+      "Rio Grande do Sul": "RS", "Rondônia": "RO", "Roraima": "RR", "Santa Catarina": "SC", "São Paulo": "SP",
+      "Sergipe": "SE", "Tocantins": "TO"}
 
 # English copy per kind: label, what to check (question first), what to do.
 KINDS = {
@@ -126,11 +135,13 @@ class Throttle:
 
 
 NOMI_T, OSRM_T = Throttle(1.1), Throttle(1.0)   # Nominatim policy: max 1 request per second
+PHOTON_T = Throttle(0.25)                       # the page already waits for a pause in typing
 
 
 def http_json(url, throttle, timeout=30):
     throttle.wait()
-    req = urllib.request.Request(url, headers=dict(UA, **{"Accept-Language": "en"}))
+    # Place names as people there say them ("Centro", not "Centre"); the UI copy around them is English.
+    req = urllib.request.Request(url, headers=dict(UA, **{"Accept-Language": "pt-BR,pt"}))
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
 
@@ -174,6 +185,53 @@ def geocode(q):
         sub = " · ".join(x for x in [area if area != main else "", ", ".join(x for x in [city, st] if x)] if x)
         out.append(dict(lat=float(r["lat"]), lon=float(r["lon"]), main=main, sub=sub))
     _geo_cache[q.lower()] = out
+    return out
+
+
+_sug_cache = {}
+SKIP_PLACES = {("highway", "bus_stop"), ("highway", "platform"), ("public_transport", "platform"),
+               ("public_transport", "stop_position"), ("amenity", "bicycle_parking"), ("amenity", "parking_entrance")}
+
+
+def suggest(q, bias=None):
+    """Search as you type with Photon: streets, neighbourhoods, cities and named places, Brazil only.
+    bias is a point rounded to 1 decimal (~11 km), only to rank nearby results first."""
+    q = " ".join(q.split())[:120]
+    k = (q.lower(), bias)
+    if k in _sug_cache:
+        return _sug_cache[k]
+    params = dict(q=q, limit=12, bbox=BRAZIL_BBOX, lang="default")   # local names, not English ones
+    if bias:
+        params.update(lat=bias[0], lon=bias[1])
+    out, seen = [], set()
+    for f in http_json(f"{PHOTON}?{urllib.parse.urlencode(params)}", PHOTON_T, timeout=10).get("features", []):
+        p = f.get("properties", {})
+        if p.get("countrycode") != "BR" or (p.get("osm_key"), p.get("osm_value")) in SKIP_PLACES:
+            continue
+        lon, lat = f["geometry"]["coordinates"][:2]
+        name, street, num = p.get("name"), p.get("street"), p.get("housenumber")
+        main = name or (f"{street}, {num}" if street and num else street) or p.get("city")
+        if not main:
+            continue
+        addr = f"{street}, {num}" if street and num else (street if street and street != main else "")
+        area = p.get("district") or p.get("locality") or ""
+        city = p.get("city") or p.get("county") or ""
+        st = UF.get(p.get("state", ""), p.get("state", ""))
+        where = ", ".join(x for x in [city if city != main else "", st] if x)
+        sub = " · ".join(x for x in [addr if name else "", area if area not in (main, city) else "", where] if x)
+        key = (main.lower(), sub.lower())
+        if key in seen:   # a long avenue comes back once per OSM segment
+            continue
+        seen.add(key)
+        out.append(dict(lat=round(lat, 6), lon=round(lon, 6), main=main, sub=sub,
+                        kind="street" if p.get("osm_key") == "highway" else
+                        "area" if p.get("osm_key") in ("place", "boundary") else
+                        "address" if not name else "place"))
+        if len(out) == 6:
+            break
+    if len(_sug_cache) > 2000:
+        _sug_cache.clear()
+    _sug_cache[k] = out
     return out
 
 
@@ -589,6 +647,12 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/place":
                 lat, lon = round_point(_num(qs, "lat", -90, 90), _num(qs, "lon", -180, 180))
                 return self.send_json(200, place_name(lat, lon))
+            if u.path == "/suggest":
+                q = (qs.get("q") or [""])[0].strip()
+                bias = None
+                if "lat" in qs and "lon" in qs:
+                    bias = (round(_num(qs, "lat", -35, 6), 1), round(_num(qs, "lon", -75, -34), 1))
+                return self.send_json(200, dict(results=suggest(q, bias) if len(q) >= 3 else []))
             if u.path == "/geocode":
                 q = (qs.get("q") or [""])[0].strip()
                 return self.send_json(200, dict(results=geocode(q) if len(q) >= 3 else []))

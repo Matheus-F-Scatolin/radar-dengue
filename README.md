@@ -24,14 +24,14 @@ decide a season. The full story and its sources are in [docs/narrative.md](docs/
 | API (`api/`) | Works locally. Scans any point in Brazil in about 2 minutes (instant when cached), streams places as each source finishes, plans a walking route along streets. |
 | App (`demo/`) | One demo with a resident mode and a health-agent mode, running on the local API. A bundled example (Venda Nova, BH) also opens from disk. |
 | Landing page (`prototypes/`) | Three openings prototyped (Pacific to your block, The flight, Headlines). None picked yet. |
-| Deploy | Not started. Esri imagery and the public OSRM and Nominatim servers are for the prototype only. |
+| Deploy | Not started. Esri imagery and the public OSRM, Nominatim and Photon servers are for the prototype only. |
 
 ## Repository
 
 | Path | What |
 |---|---|
 | [`scanner/`](scanner/README.md) | `scan.py LAT LON --radius 500`: candidate breeding sites plus area context (heat, low ground). Outputs JSON, CSV, KML, a map, a gallery and a context figure. Also the detectors (`detector/`), the eval set (`eval/`, audit page in `eval_review/`), the crop classifier (`classifier/`) and the places lookup (`places.py`). |
-| [`api/`](api/README.md) | Local server for the demo: `/scan` with live progress, `/route`, `/geocode`, `/place`. Also serves `demo/`. Privacy rules for the shared location are in its README. |
+| [`api/`](api/README.md) | Local server for the demo: `/scan` with live progress, `/route`, `/suggest` (search as you type), `/place`. Also serves `demo/`. Privacy rules for the shared location are in its README. |
 | `demo/` | The app: share a location (GPS, address or map), watch the radar scan, browse the places, or get the agent's worklist and route. |
 | `prototypes/` | Landing page prototypes; `prototypes/index.html` lists them. |
 | [`research/el-nino/`](research/el-nino/README.md) | El Niño and dengue: Belo Horizonte over 17 seasons and the 27 capitals (`capitals/`), the evidence for the why-now. |
@@ -71,7 +71,7 @@ Sentinel-2, DEM and WorldCover windows from Planetary Computer; expect a couple 
 ## Data sources
 
 Esri World Imagery (prototype only; a product needs licensed imagery), Sentinel-2 L2A, Landsat 8/9, Copernicus
-DEM GLO-30 and ESA WorldCover via Microsoft Planetary Computer, OpenStreetMap (Overpass, Nominatim, OSRM),
+DEM GLO-30 and ESA WorldCover via Microsoft Planetary Computer, OpenStreetMap (Overpass, Nominatim, Photon, OSRM),
 Prefeitura de Belo Horizonte business register (CC-BY), Overture Places, UFMG BH-Pools and BH-WaterTanks
 (imagery © Google Earth) for detector training, InfoDengue, Open-Meteo (ERA5), NOAA Oceanic Niño Index,
 Ministério da Saúde.

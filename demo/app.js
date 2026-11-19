@@ -637,6 +637,8 @@
     S.screen = name;
     if (prev !== name) { clearTimeout(toastT); toastEl.classList.remove('show'); }
     if (name !== 'deck') { setMapOpen(false); setListOpen(false); }
+    // Choosing a spot shows the plain image: the last scan's heat and low-ground layers belong to that scan.
+    if (name === 'entry' || name === 'picker' || name === 'confirm') { setLayer('heat', false); setLayer('low', false); }
     app.setAttribute('data-screen', name);
     $$('.screen').forEach(function (s) {
       var on = s.id === 's-' + name;
@@ -728,42 +730,99 @@
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   });
 
-  // Address search runs on Enter only (Nominatim's policy rules out search-as-you-type).
-  var addrInput = $('#addrInput'), addrList = $('#addrList'), addrReq = 0, addrRes = [];
+  // Address search as you type (Photon via /suggest): streets, neighbourhoods, cities and places by name.
+  // It waits for a short pause in typing; Enter takes the highlighted or first result. If Photon fails,
+  // Enter falls back to /geocode (Nominatim, one request per search).
+  var addrInput = $('#addrInput'), addrList = $('#addrList'), addrReq = 0, addrRes = [], addrT = 0, addrAbort = null, addrDown = false;
+  var SUGGEST_MS = 250;
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function closeAddr() {
     addrList.classList.remove('on');
     addrInput.setAttribute('aria-expanded', 'false');
+    addrInput.removeAttribute('aria-activedescendant');
   }
   function addrTip(t, cls) {
     addrList.innerHTML = '<li class="addr-tip' + (cls ? ' ' + cls : '') + '">' + t + '</li>';
     addrList.classList.add('on');
     addrInput.setAttribute('aria-expanded', 'false');
   }
+  // The typed words in bold inside a result, like a search box does (accents ignored).
+  function markTyped(text, q) {
+    var fold = function (t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+    var words = fold(q).split(/\s+/).filter(function (w) { return w.length > 1; });
+    var f = fold(text), hit = [];
+    if (f.length !== text.length) return esc(text);
+    words.forEach(function (w) {
+      for (var i = f.indexOf(w); i >= 0; i = f.indexOf(w, i + 1)) {
+        if (i === 0 || /[\s,.\-(]/.test(f[i - 1])) for (var j = i; j < i + w.length; j++) hit[j] = true;
+      }
+    });
+    var out = '', on = false;
+    for (var k = 0; k < text.length; k++) {
+      if (!!hit[k] !== on) { out += hit[k] ? '<b>' : '</b>'; on = !!hit[k]; }
+      out += esc(text[k]);
+    }
+    return out + (on ? '</b>' : '');
+  }
   function renderAddr() {
     if (addrRes.length) { showAddr(); return; }
-    addrTip(addrInput.value.trim() ? 'Press Enter to search' : 'Type a street, a neighbourhood or a city, then press Enter');
+    if (addrInput.value.trim().length < 3) addrTip('Type a street, a place or a neighbourhood');
   }
   function showAddr() {
+    var q = addrInput.value.trim();
     addrList.innerHTML = addrRes.map(function (r, i) {
-      return '<li role="option" tabindex="-1" class="addr-opt" data-i="' + i + '">' + icon('pin') + '<span><b>' + esc(r.main) + '</b><small>' + esc(r.sub || '') + '</small></span></li>';
+      return '<li role="option" id="addrOpt' + i + '" aria-selected="false" class="addr-opt" data-i="' + i + '">' +
+        icon(r.kind === 'area' ? 'map' : 'pin') +
+        '<span><span class="addr-main">' + markTyped(r.main, q) + '</span><small>' + esc(r.sub || '') + '</small></span></li>';
     }).join('');
     addrList.classList.add('on');
     addrInput.setAttribute('aria-expanded', 'true');
+    addrInput.removeAttribute('aria-activedescendant');
     $$('.addr-opt', addrList).forEach(function (li) {
       li.addEventListener('mousedown', function (e) { e.preventDefault(); });
       li.addEventListener('click', function () { pickAddr(+li.getAttribute('data-i')); });
     });
   }
+  // A rough area to rank nearby results first: the last spot scanned, to 1 decimal (~11 km). Never the
+  // exact spot, and nothing before a spot was chosen.
+  function addrBias() {
+    if (!SPOT || SPOT.example || !D || !D.center) return '';
+    return '&lat=' + D.center.lat.toFixed(1) + '&lon=' + D.center.lon.toFixed(1);
+  }
+  function suggestAddr(now) {
+    clearTimeout(addrT);
+    var q = addrInput.value.trim(), my = ++addrReq;
+    if (addrAbort) { addrAbort.abort(); addrAbort = null; }
+    if (q.length < 3) { addrRes = []; renderAddr(); return; }
+    var run = function () {
+      if (!addrRes.length) addrTip('Searching…', 'searching');
+      addrAbort = window.AbortController ? new AbortController() : null;
+      fetch(API + '/suggest?q=' + encodeURIComponent(q) + addrBias(), addrAbort ? { signal: addrAbort.signal } : undefined)
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (b) {
+          if (my !== addrReq) return;
+          addrDown = false;
+          addrRes = b.results || [];
+          if (addrRes.length) showAddr(); else addrTip('Nothing found. Try adding the city.');
+        })
+        .catch(function (e) {
+          if (my !== addrReq || (e && e.name === 'AbortError')) return;
+          addrDown = true; addrRes = [];
+          addrTip('Suggestions are not available. Press Enter to search, or tap on the map.');
+        });
+    };
+    if (now) run(); else addrT = setTimeout(run, SUGGEST_MS);
+  }
+  // Fallback when Photon does not answer: Nominatim, on Enter only (its policy rules out search-as-you-type).
   function searchAddr() {
     var q = addrInput.value.trim(), my = ++addrReq;
-    if (q.length < 3) { addrTip('Type a little more, then press Enter'); return; }
+    if (q.length < 3) { addrTip('Type a little more'); return; }
     addrTip('Searching…', 'searching');
     fetch(API + '/geocode?q=' + encodeURIComponent(q))
       .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
       .then(function (b) {
         if (my !== addrReq) return;
-        addrRes = b.results || [];
+        addrRes = (b.results || []).map(function (r) { r.kind = 'address'; return r; });
         if (addrRes.length) showAddr(); else addrTip('Nothing found. Try a street and a city.');
       })
       .catch(function () { if (my === addrReq) addrTip('Search is not available. Tap on the map instead.'); });
@@ -772,23 +831,30 @@
     var r = addrRes[i];
     if (!r) return;
     buzz(8); closeAddr(); addrInput.blur();
-    chooseSpot(r, 'Address found');
+    chooseSpot(r, r.kind === 'place' ? r.main : 'Address found');
+  }
+  function hiAddr(nx) {
+    var opts = $$('.addr-opt', addrList);
+    opts.forEach(function (o, i) { o.classList.toggle('is-hi', i === nx); o.setAttribute('aria-selected', String(i === nx)); });
+    if (opts[nx]) addrInput.setAttribute('aria-activedescendant', opts[nx].id);
   }
   addrInput.addEventListener('focus', renderAddr);
   addrInput.addEventListener('blur', function () { setTimeout(closeAddr, 180); });
-  addrInput.addEventListener('input', function () { addrReq++; addrRes = []; renderAddr(); });
+  addrInput.addEventListener('input', function () { suggestAddr(false); });
   addrInput.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (addrRes.length && addrList.classList.contains('on') && $('.addr-opt.is-hi', addrList)) pickAddr(+$('.addr-opt.is-hi', addrList).getAttribute('data-i'));
-      else if (addrRes.length === 1) pickAddr(0);
-      else if (!addrRes.length) searchAddr();
+      var hi = $('.addr-opt.is-hi', addrList);
+      if (hi && addrList.classList.contains('on')) pickAddr(+hi.getAttribute('data-i'));
+      else if (addrRes.length) pickAddr(0);
+      else if (addrDown) searchAddr();
+      else suggestAddr(true);
     }
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && addrRes.length) {
       e.preventDefault();
+      if (!addrList.classList.contains('on')) showAddr();
       var opts = $$('.addr-opt', addrList), cur = opts.findIndex(function (o) { return o.classList.contains('is-hi'); });
-      var nx = (cur + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length;
-      opts.forEach(function (o, i) { o.classList.toggle('is-hi', i === nx); });
+      hiAddr((cur + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length);
     }
     if (e.key === 'Escape') { closeAddr(); addrInput.blur(); }
   });
