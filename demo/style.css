@@ -201,7 +201,10 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .app.pin-drop[data-screen="confirm"] .you-dot, .app.pin-drop[data-screen="confirm"] .you-lbl { animation: drop .55s var(--spring) both; }
 @keyframes drop { 0% { translate: 0 -40px; opacity: 0; } 100% { translate: 0 0; opacity: 1; } }
 
-.crosshair { position: absolute; left: 50%; top: 50%; display: none; pointer-events: none; }
+/* The picker's pin sits on the ground (S.pick), like a dropped pin on a web map: it moves with the map. */
+.crosshair { position: absolute; left: 0; top: 0; display: none; pointer-events: none; z-index: 5; transition: transform .7s var(--ease); will-change: transform; }
+.map.no-anim .crosshair { transition: none !important; }
+.crosshair.is-dropped span { animation: drop .4s var(--spring) both; }
 .crosshair span {
   position: absolute; left: -13px; top: -34px; width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
   background: var(--ink); border: 3px solid #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .45);
@@ -209,6 +212,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .crosshair::after { content: ""; position: absolute; left: -5px; top: -3px; width: 10px; height: 5px; border-radius: 50%; background: rgba(0, 0, 0, .45); }
 .app[data-screen="picker"] .crosshair { display: block; }
 .app[data-screen="picker"] .map { cursor: grab; }
+.app[data-screen="picker"] .map.is-panning { cursor: grabbing; }
 
 /* map ui */
 .map-ui { position: absolute; inset: 0; pointer-events: none; z-index: 5; }

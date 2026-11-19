@@ -363,6 +363,7 @@
   youPin.className = 'you';
   youPin.innerHTML = '<span class="you-dot"></span><span class="you-lbl">You</span>';
   pinsEl.appendChild(youPin);
+  var pickPin = $('.crosshair');
   function buildPins() {
     Object.keys(pinEls).forEach(function (id) { pinEls[id].remove(); });
     pinEls = {};
@@ -419,6 +420,7 @@
       el.style.transform = 'translate(' + (p.tx + x * B * p.k) + 'px,' + (p.ty + y * B * p.k) + 'px)';
     };
     place(youPin, YOU.x, YOU.y);
+    if (S.pick) place(pickPin, S.pick.x, S.pick.y);
     sites.forEach(function (s) { if (pinEls[s.id]) place(pinEls[s.id], s.x, s.y); });
     Object.keys(livePins).forEach(function (k) { place(livePins[k].el, livePins[k].x, livePins[k].y); });
     mapEl.style.setProperty('--k', p.k);
@@ -550,7 +552,13 @@
     $('#routeDone').setAttribute('points', done.length ? routePts(done) : '');
   }
 
-  /* ---------- Map picking: drag to pan, tap to centre, wheel or pinch to zoom ---------- */
+  /* ---------- Map picking: drag to pan, tap to drop the pin, wheel or pinch to zoom ---------- */
+  // The pin stays on its ground point while the map moves under it; a tap moves the pin, not the map.
+  function dropPick(x, y) {
+    S.pick = { x: x, y: y };
+    setCam(S.cam, true);
+    pickPin.classList.remove('is-dropped'); void pickPin.offsetWidth; pickPin.classList.add('is-dropped');
+  }
   var SPAN_MIN = 0.12, SPAN_MAX = 120;
   function zoomTo(span, sx, sy) {
     span = clamp(span, SPAN_MIN, SPAN_MAX);
@@ -581,7 +589,7 @@
       if (!drag || drag.tapOnly) return;
       if (drag.pinch) { if (count() === 2) zoomTo(drag.span0 * drag.d0 / Math.max(10, gap())); return; }
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      if (Math.hypot(dx, dy) > 4) drag.moved = true;
+      if (Math.hypot(dx, dy) > 4 && !drag.moved) { drag.moved = true; mapEl.classList.add('is-panning'); }
       if (!drag.moved) return;
       setCam({ cx: drag.cx - dx / (B * drag.k), cy: drag.cy - dy / (B * drag.k), span: S.cam.span }, true);
     });
@@ -589,6 +597,7 @@
       delete ptrs[e.pointerId];
       if (!drag) return;
       var d = drag;
+      mapEl.classList.remove('is-panning');
       if (d.pinch) { if (!count()) drag = null; return; }
       drag = null;
       if (e.type !== 'pointerup') return;
@@ -598,8 +607,7 @@
       }
       if (!d.moved) {
         var r = mapEl.getBoundingClientRect(), p = camPlace(S.cam);
-        var wx = (e.clientX - r.left - p.tx) / (B * p.k), wy = (e.clientY - r.top - p.ty) / (B * p.k);
-        setCam({ cx: wx, cy: wy, span: S.cam.span });
+        dropPick((e.clientX - r.left - p.tx) / (B * p.k), (e.clientY - r.top - p.ty) / (B * p.k));
         buzz(6);
       }
     }
@@ -660,6 +668,8 @@
 
   var ENTER = {
     entry: function () { resetEntry(); },
+    // The pin starts on the current spot; it is placed at once so it travels with the map, not from a corner.
+    picker: function () { dropPick(YOU.x, YOU.y); },
     confirm: function (prev, opt) {
       $('#confirmVia').textContent = opt.via || 'Your spot';
       app.classList.remove('pin-drop'); void app.offsetWidth; app.classList.add('pin-drop');
@@ -861,7 +871,11 @@
   $('#pickMap').addEventListener('click', function () { buzz(6); go('picker'); });
   function useExample() { chooseSpot(EXAMPLE.center, 'Example', true); }
   $('#tryExample').addEventListener('click', function () { buzz(8); useExample(); });
-  $('#pickGo').addEventListener('click', function () { buzz(8); chooseSpot(fromWorld(S.cam.cx, S.cam.cy), 'Your pick'); });
+  $('#pickGo').addEventListener('click', function () {
+    buzz(8);
+    var p = S.pick || { x: S.cam.cx, y: S.cam.cy };
+    chooseSpot(fromWorld(p.x, p.y), 'Your pick');
+  });
   $('#confirmMove').addEventListener('click', function () { go('picker'); });
   $('#confirmGo').addEventListener('click', function () { buzz(10); go('scan'); });
 

@@ -131,3 +131,7 @@ them. UFMG rows are left out of the audit: they carry UFMG's own human labels an
   if it is on OpenStreetMap. Place names now come in Portuguese ("Centro", not "Centre").
 - **The last scan's heat and low-ground layers are switched off** on the entry, picker and confirm screens.
   They stayed on after going back, so "Tap on a map" showed the old scan's low ground over a new area.
+- **The picker's pin sits on the ground, like a dropped pin on a web map.** It used to be fixed at the centre
+  of the screen, so the spot was wherever the map stopped. Now dragging moves the map and the pin with it, a
+  click drops the pin where you clicked without moving the map, and zoom keeps it on the same point. "Use this
+  spot" takes the pin's position. The pin starts on the current spot.
