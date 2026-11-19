@@ -807,9 +807,22 @@
     if (!addrList.classList.contains('on')) return;
     // how far the visible part sits below the layout viewport (Safari reports offsetTop as the page scroll)
     var vv = window.visualViewport, top = vv ? Math.max(0, vv.pageTop - window.scrollY) : 0;
-    var room = addrInput.getBoundingClientRect().top - top - 6 - 12;
+    var room = searching()
+      ? top + (vv ? vv.height : window.innerHeight) - addrList.getBoundingClientRect().top - 12   // opens down, above the keyboard
+      : addrInput.getBoundingClientRect().top - top - 6 - 12;                                     // opens up, over the card
     addrList.style.setProperty('--addr-max', Math.max(120, Math.round(room)) + 'px');
   }
+  // On a phone the field moves to the top while it has focus and the results open below it, in the space
+  // above the keyboard. A list opening upwards from a field at the bottom made Safari pan the page to show
+  // the field, and a drag on the list then panned the page or picked a result instead of scrolling.
+  var entryEl = $('#s-entry'), phoneQ = window.matchMedia('(max-width: 959px)');
+  function searching() { return entryEl.classList.contains('searching'); }
+  function startSearch() {
+    if (!phoneQ.matches) return;
+    entryEl.classList.add('searching');
+    window.scrollTo(0, 0);
+  }
+  function endSearch() { entryEl.classList.remove('searching'); }
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', fitAddr);
     window.visualViewport.addEventListener('scroll', fitAddr);
@@ -918,8 +931,8 @@
     opts.forEach(function (o, i) { o.classList.toggle('is-hi', i === nx); o.setAttribute('aria-selected', String(i === nx)); });
     if (opts[nx]) { addrInput.setAttribute('aria-activedescendant', opts[nx].id); opts[nx].scrollIntoView({ block: 'nearest' }); }
   }
-  addrInput.addEventListener('focus', renderAddr);
-  addrInput.addEventListener('blur', function () { setTimeout(closeAddr, 180); });
+  addrInput.addEventListener('focus', function () { startSearch(); renderAddr(); });
+  addrInput.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== addrInput) { closeAddr(); endSearch(); } }, 180); });
   addrInput.addEventListener('input', function () {
     addrPickFirst = false;
     addrList.classList.toggle('stale', addrStale() && addrRes.length > 0);

@@ -806,6 +806,12 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 .entry-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
 .entry .addr { position: relative; }
+/* Phones: while the address field has focus, it moves to the top and the results open below it (app.js) */
+@media (max-width: 959px) {
+  .screen.entry.searching { justify-content: flex-start; }
+  .screen.entry.searching :is(.entry-radar, .seg-entry, .entry-title, .entry-sub, #useLoc, .entry-row) { display: none; }
+  .screen.entry.searching .addr-list { position: static; margin-top: 8px; }
+}
 .entry .addr-ico { position: absolute; left: 14px; top: 15px; width: 20px; height: 20px; color: var(--on-frame-2); pointer-events: none; display: flex; }
 .entry .addr-ico .ic { width: 20px; height: 20px; }
 .entry .addr input {
