@@ -161,3 +161,17 @@ desktop. What changed on purpose, beyond plain bugs:
   open below it: a list opening upwards above the iOS keyboard could not be scrolled reliably. The entry radar
   shrinks to fit, pins have a 44 px touch area, buttons wrap at 320 px, and a sheet never focuses a text field
   (it would open the keyboard).
+
+## App copy in Brazilian Portuguese (19 Nov 2026)
+
+- **The demo app speaks Portuguese** (owner, 19 Nov 2026): `demo/` and every string the API sends (card label,
+  question and action, how a place was found, stage names, refusals and errors). Code, comments, docs and
+  findings stay in English. The landing page prototypes were not translated.
+- **Terms.** A detection is "lugar para checar", never "foco"; "criadouro" for breeding site. Modes "Morador"
+  and "Agente de saúde"; the agent's walk is the "roteiro". Kinds: Piscina, Caixa-d'água, Lagoa, Borracharia,
+  Ferro-velho, Oficina mecânica, Terreno baldio, "Possível obra (mapeada em <ano>)". Dates "25 dez 2025",
+  decimal comma.
+- **Health Ministry text**: now only the verbatim Portuguese quote with its link; our English translation is gone.
+- **Card reasons stand alone.** A listed place's card puts its register line before the reason, so a reason
+  starting with a pronoun ("Eles juntam água") read as if the register held water. Each reason names its subject.
+- API data version 5, so scans cached in English run again. The bundled example was rebuilt (same 106 places).

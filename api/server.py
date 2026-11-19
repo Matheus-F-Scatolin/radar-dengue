@@ -57,50 +57,54 @@ UF = {"Acre": "AC", "Alagoas": "AL", "Amapá": "AP", "Amazonas": "AM", "Bahia": 
       "Rio Grande do Sul": "RS", "Rondônia": "RO", "Roraima": "RR", "Santa Catarina": "SC", "São Paulo": "SP",
       "Sergipe": "SE", "Tocantins": "TO"}
 
-# English copy per kind: label, what to check (question first), what to do. Every question is put so that
-# "yes" means there is something to act on.
+# Portuguese copy per kind: label, what to check (question first), what to do. Every question is put so that
+# "yes" means there is something to act on. UI copy is in Brazilian Portuguese (owner, 19 Nov 2026).
 KINDS = {
-    "pool": ("Pool", "Is the water green, or is it empty with rain in it? An untreated pool can breed mosquitoes.",
-             "Keep it chlorinated, or cover it if it is not in use."),
-    "tank": ("Tank or small pool", "Is it open, or is the lid loose? Open water in a tank can breed mosquitoes.",
-             "Close it with a tight lid or a fine screen."),
-    "water_tank": ("Water tank", "Is it open, or is the lid loose? Open water in a tank can breed mosquitoes.",
-                   "Close it with a tight lid or a fine screen."),
-    "tarp": ("Tarp or plastic cover", "Is rain sitting in its folds? Folds in a tarp can hold rainwater for days.",
-             "Stretch it tight or tilt it so the water runs off."),
-    "pond": ("Pond", "Is there rubbish or containers along the edge? Open water rarely breeds Aedes; still edges and rubbish can.",
-             "Clear rubbish and containers along the edge."),
-    "tyres": ("Tyre shop", "Are tyres kept in the open? Tyres left outside collect rainwater.",
-              "Store tyres under a roof, drilled or dry."),
-    "scrap_yard": ("Scrap yard", "Is scrap left in the open? It holds water in many small containers.",
-                   "Cover or drain the scrap."),
-    "recycling": ("Recycling or waste depot", "Are containers or waste stored outdoors? They hold rainwater.",
-                  "Keep containers under cover or upside down."),
-    "cemetery": ("Cemetery", "Do the flower vases hold water? Vases on graves are a classic breeding site.",
-                 "Fill vases with sand."),
-    "landfill": ("Mapped waste site", "Is rubbish lying in the open? It holds rainwater.", "Report it to the city."),
-    "construction": ("Possible building site", "Is water standing on slabs or in drums? Building sites often leave both outside.",
-                     "Drain slabs and cover drums."),
-    "brownfield": ("Vacant lot", "Is rubble or rubbish dumped here? It holds rainwater.", "Report it to the city."),
-    "car_repair": ("Car repair shop", "Are tyres or parts kept in the open? They hold rainwater.",
-                   "Store tyres and parts under a roof."),
+    "pool": ("Piscina", "A água está verde, ou ela está vazia com água de chuva? Uma piscina sem tratamento pode criar mosquitos.",
+             "Mantenha com cloro, ou cubra se não estiver em uso."),
+    "tank": ("Caixa-d'água ou piscina pequena", "Está aberta, ou a tampa está solta? Água parada em caixa pode criar mosquitos.",
+             "Feche com tampa bem ajustada ou tela fina."),
+    "water_tank": ("Caixa-d'água", "Está aberta, ou a tampa está solta? Água parada em caixa pode criar mosquitos.",
+                   "Feche com tampa bem ajustada ou tela fina."),
+    "tarp": ("Lona ou cobertura plástica", "Tem água de chuva parada nas dobras? Dobras de lona seguram água por dias.",
+             "Estique bem ou incline para a água escorrer."),
+    "pond": ("Lagoa", "Tem lixo ou recipientes na beira? Água aberta raramente cria Aedes; beiras paradas e lixo podem criar.",
+             "Tire lixo e recipientes da beira."),
+    "tyres": ("Borracharia", "Os pneus ficam ao ar livre? Pneus do lado de fora juntam água de chuva.",
+              "Guarde os pneus cobertos, furados ou secos."),
+    "scrap_yard": ("Ferro-velho", "Tem sucata ao ar livre? Sucata junta água em muitos recipientes pequenos.",
+                   "Cubra ou escoe a sucata."),
+    "recycling": ("Depósito de reciclagem ou resíduos", "Há recipientes ou resíduos guardados ao ar livre? Recipientes e resíduos juntam água de chuva.",
+                  "Guarde os recipientes cobertos ou de boca para baixo."),
+    "cemetery": ("Cemitério", "Os vasos de flores acumulam água? Vasos nos túmulos são um criadouro clássico.",
+                 "Encha os vasos com areia."),
+    "landfill": ("Área de resíduos mapeada", "Tem lixo a céu aberto? Lixo junta água de chuva.", "Avise a prefeitura."),
+    "construction": ("Possível obra", "Tem água parada em lajes ou tambores? Obras costumam deixar os dois ao ar livre.",
+                     "Escoe as lajes e cubra os tambores."),
+    "brownfield": ("Terreno baldio", "Tem entulho ou lixo jogado aqui? Entulho e lixo juntam água de chuva.", "Avise a prefeitura."),
+    "car_repair": ("Oficina mecânica", "Pneus ou peças ficam ao ar livre? Pneus e peças juntam água de chuva.",
+                   "Guarde pneus e peças cobertos."),
 }
 IMAGE_KINDS = ("pool", "water_tank", "tank", "tarp")
 # Where a strategic point comes from, as said on its card: a listing, never a sighting.
 STRATEGIC_SRC = {
-    "osm": ("© OpenStreetMap contributors (ODbL)", "Mapped in OpenStreetMap"),
-    "pbh-atividade-economica": ("Prefeitura de Belo Horizonte", "Listed in the city's business register"),
-    "overture": ("Overture Maps", "Listed in Overture Maps Places"),
+    "osm": ("© colaboradores do OpenStreetMap (ODbL)", "Mapeado no OpenStreetMap"),
+    "pbh-atividade-economica": ("Prefeitura de Belo Horizonte", "Consta no cadastro de atividades econômicas da prefeitura"),
+    "overture": ("Overture Maps", "Consta no Overture Maps Places"),
 }
-DATA_V = 4           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
-                     # reflectance; 4: no colour tarps without the detector, sentinel2_note, detector reason)
+DATA_V = 5           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
+                     # reflectance; 4: no colour tarps without the detector, sentinel2_note, detector reason;
+                     # 5: copy in Portuguese)
 STAGES = ["image", "pool", "tarp", "pond", "osm", "heat", "low", "build"]
+
+
+MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 
 def fmt_date(iso):
     try:
         y, m, d = (int(x) for x in str(iso)[:10].split("-"))
-        return f"{d} {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} {y}"
+        return f"{d} {MESES[m - 1]} {y}"
     except Exception:
         return None
 
@@ -160,7 +164,7 @@ def place_name(lat, lon):
     q = urllib.parse.urlencode(dict(lat=lat, lon=lon, format="jsonv2", zoom=16, addressdetails=1))
     a = http_json(f"{NOMINATIM}/reverse?{q}", NOMI_T).get("address", {})
     p = dict(name=a.get("suburb") or a.get("neighbourhood") or a.get("quarter") or a.get("city_district")
-             or a.get("village") or a.get("town") or a.get("city") or "This area",
+             or a.get("village") or a.get("town") or a.get("city") or "Esta área",
              city=a.get("city") or a.get("town") or a.get("municipality") or a.get("village") or "",
              state=(a.get("ISO3166-2-lvl4") or "").replace("BR-", "") or a.get("state", ""))
     # Out at sea Nominatim gives only the state (Copacabana beach, 1 km out: "Rio de Janeiro", no city).
@@ -428,10 +432,10 @@ def detector_reason(det):
         return ""
     skip = str(det.get("skipped") or "")
     if skip.startswith("zoom"):
-        return "no detector at this zoom"
+        return "sem detector neste zoom"
     if skip.startswith("--no-detector"):
-        return "detector off"
-    return "detector not loaded" if det.get("error") else "detector not used"
+        return "detector desligado"
+    return "detector não carregado" if det.get("error") else "detector não usado"
 
 
 def build_scan(job, out=None):
@@ -468,13 +472,13 @@ def build_scan(job, out=None):
 
     def src_line(s):
         if s["id"].startswith("s"):
-            who, how = STRATEGIC_SRC.get(s.get("source"), ("a register", "Listed in a register"))
+            who, how = STRATEGIC_SRC.get(s.get("source"), ("um cadastro", "Consta em um cadastro"))
             full = next((c for c in credits if c.startswith(who)), who)
             return how + ".", full
         if s["kind"] == "pond":
-            return "Open water on the Sentinel-2 pass.", f"Sentinel-2 L2A (ESA Copernicus), {fmt_date((meta.get('sentinel2') or {}).get('date')) or ''}".rstrip(", ")
-        how = "Spotted by a detector on the aerial image." if s.get("source") == "detector" else "Spotted by colour on the aerial image."
-        return how, f"{img_source}, {img_date or 'date unknown'}"
+            return "Água aberta na passagem do Sentinel-2.", f"Sentinel-2 L2A (ESA Copernicus), {fmt_date((meta.get('sentinel2') or {}).get('date')) or ''}".rstrip(", ")
+        how = "Visto por um detector na imagem aérea." if s.get("source") == "detector" else "Visto pela cor na imagem aérea."
+        return how, f"{img_source}, {img_date or 'data desconhecida'}"
 
     sites = []
     for s in raw:
@@ -490,9 +494,9 @@ def build_scan(job, out=None):
         x, y = site_xy(s["lat"], s["lon"], sq)
         bearing = (math.degrees(math.atan2(x - 0.5, 0.5 - y)) + 360) % 360
         label, check, fix = KINDS.get(kind, (kind.replace("_", " ").capitalize(),
-                                             "Could water be standing here?", "Empty or cover anything that holds water."))
+                                             "Pode ter água parada aqui?", "Esvazie ou cubra o que junta água."))
         if kind == "construction" and s.get("mapped_year"):  # OSM keeps finished sites tagged for years
-            label = f"{'Stalled' if s.get('stalled') else 'Possible'} building site (mapped {s['mapped_year']})"
+            label = f"{'Obra parada' if s.get('stalled') else 'Possível obra'} (mapeada em {s['mapped_year']})"
         how, src = src_line(s)
         group = site_group(kind, strategic=s["id"].startswith("s"))
         sites.append(dict(id=s["id"], kind=kind, group=group, label=label, check=check, fix=fix, how=how, src=src,
@@ -515,27 +519,27 @@ def build_scan(job, out=None):
     try:
         place = place_name(lat, lon)
     except Exception:
-        place = dict(name="This area", city="", state="")
+        place = dict(name="Esta área", city="", state="")
     try:
         route = route_cached([lat, lon], [[s["lat"], s["lon"]] for s in sites])
     except Exception as ex:
         route = dict(source="error", error=type(ex).__name__)
 
     s2 = meta.get("sentinel2", {})
-    finder = ("Pools and water tanks: trained detectors" if det.get("used")
-              else "Pools and open tanks: colour rule" + (" and crop classifier" if (meta.get("classifier") or {}).get("used") else ""))
+    finder = ("Piscinas e caixas-d'água: detectores treinados" if det.get("used")
+              else "Piscinas e caixas abertas: regra de cor" + (" e classificador de recortes" if (meta.get("classifier") or {}).get("used") else ""))
     stages = [
-        dict(key="image", label="Fetching the aerial image", detail=f"{img_date or 'date unknown'} · {mpp:.1f} m per pixel"),
-        dict(key="pool", label="Looking for pools and water tanks",
-             detail="Trained detectors" if det.get("used") else "Colour rule (" + detector_reason(det) + ")"),
+        dict(key="image", label="Baixando a imagem aérea", detail=f"{img_date or 'data desconhecida'} · {f'{mpp:.1f}'.replace('.', ',')} m por pixel"),
+        dict(key="pool", label="Procurando piscinas e caixas-d'água",
+             detail="Detectores treinados" if det.get("used") else "Regra de cor (" + detector_reason(det) + ")"),
     ]
     if groups.get("tarp"):
-        stages.append(dict(key="tarp", label="Looking for tarps"))
+        stages.append(dict(key="tarp", label="Procurando lonas"))
     stages += [
-        dict(key="pond", label="Checking ponds on the latest Sentinel-2 pass", detail=fmt_date(s2.get("date")) or ""),
-        dict(key="osm", label="Listing tyre shops, car repair and scrap yards", detail="OpenStreetMap and business registers"),
-        dict(key="heat", label="Measuring surface heat", detail=f"{(ctx.get('landsat') or {}).get('scenes', 0)} Landsat passes"),
-        dict(key="low", label="Mapping low ground by streams"),
+        dict(key="pond", label="Checando lagoas na última passagem do Sentinel-2", detail=fmt_date(s2.get("date")) or ""),
+        dict(key="osm", label="Listando borracharias, oficinas e ferros-velhos", detail="OpenStreetMap e cadastros de empresas"),
+        dict(key="heat", label="Medindo o calor da superfície", detail=f"{(ctx.get('landsat') or {}).get('scenes', 0)} passagens do Landsat"),
+        dict(key="low", label="Mapeando terreno baixo perto de córregos"),
     ]
     data = dict(
         v=DATA_V, key=job.key, place=place, center=dict(lat=lat, lon=lon), radius_m=r,
@@ -597,15 +601,15 @@ BR_LON, BR_LAT = (-74.1, -34.7), (-33.8, 5.3)
 def where_refused(lat, lon):
     """A reason not to scan this point (outside Brazil, out at sea), or None. Nominatim down: scan anyway."""
     if not (BR_LAT[0] <= lat <= BR_LAT[1] and BR_LON[0] <= lon <= BR_LON[1]):
-        return "That point is outside Brazil. Radar Dengue only scans places in Brazil."
+        return "Esse ponto fica fora do Brasil. O Radar Dengue só faz a varredura de lugares no Brasil."
     try:
         w = place_name(lat, lon).get("where")
     except Exception:
         return None
     if w == "abroad":
-        return "That point is outside Brazil. Radar Dengue only scans places in Brazil."
+        return "Esse ponto fica fora do Brasil. O Radar Dengue só faz a varredura de lugares no Brasil."
     if w == "sea":
-        return "That point looks like open water, not a neighbourhood. Move the pin onto land."
+        return "Esse ponto parece estar na água, não num bairro. Mova o marcador para a terra."
     return None
 
 
@@ -625,7 +629,7 @@ def scan_status(lat, lon, r):
         job = JOBS.get(key)
         if job and job.status == "error":
             del JOBS[key]   # report once; the next request starts a fresh scan
-            return 502, dict(status="error", message="The scan failed. Try again in a minute.")
+            return 502, dict(status="error", message="A varredura falhou. Tente de novo em um minuto.")
         if job and job.status == "done" and done.exists():
             return 200, json.loads(done.read_text(encoding="utf-8"))
         if not job or job.status == "done":
@@ -710,10 +714,10 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path.startswith("/scans/"):
                 return self.send_scan_file(urllib.parse.unquote(u.path[len("/scans/"):]))
         except (KeyError, ValueError, IndexError):
-            return self.send_json(400, dict(status="error", message="Bad parameters."))
+            return self.send_json(400, dict(status="error", message="Parâmetros inválidos."))
         except Exception as ex:
             log(f"{u.path} failed: {type(ex).__name__}")
-            return self.send_json(502, dict(status="error", message="An outside service did not answer."))
+            return self.send_json(502, dict(status="error", message="Um serviço externo não respondeu."))
         return super().do_GET()
 
     def do_POST(self):
@@ -728,12 +732,12 @@ class Handler(SimpleHTTPRequestHandler):
             start = [round(float(v), 6) for v in body["start"]][:2]
             stops = [[round(float(p[0]), 6), round(float(p[1]), 6)] for p in body["stops"]][:400]
         except Exception:
-            return self.send_json(400, dict(status="error", message="Bad route request."))
+            return self.send_json(400, dict(status="error", message="Pedido de rota inválido."))
         try:
             return self.send_json(200, route_cached(start, stops))
         except Exception as ex:
             log(f"route failed: {type(ex).__name__}")
-            return self.send_json(502, dict(status="error", message="The routing service did not answer."))
+            return self.send_json(502, dict(status="error", message="O serviço de rotas não respondeu."))
 
     def send_scan_file(self, rest):
         key, _, f = rest.partition("/")

@@ -1,7 +1,7 @@
 # Narrative
 
 The story Radar Dengue tells, and the facts it can lean on. The landing page is being rewritten from zero; this
-file is the input for that work, not the copy itself. UI copy is in English.
+file is the input for that work, not the copy itself. UI copy is in Brazilian Portuguese (since 19 Nov 2026).
 
 ## The idea in one line
 

@@ -278,7 +278,8 @@ def classify_candidates(im, z, mpp, pools_all, tarps_all, log=print):
 # pools and water tanks; the colour detector + classifier then only supplies tarps. Not used at zoom 18.
 DETECTOR_RUNS = [HERE / "detector" / "runs" / "pools028", HERE / "detector" / "runs" / "tanks028"]
 DETECTOR_THRESHOLD = 0.4  # as in detector/eval_tiles.py; not tuned
-DETECTOR_CREDIT = "Imagery © Google Earth (training data) · UFMG BH-Pools/BH-WaterTanks"
+DETECTOR_CREDIT = "Imagens © Google Earth (dados de treino) · UFMG BH-Pools/BH-WaterTanks"
+MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 DETECTOR_SAME_M = 3  # a colour hit this close to a detector hit is the same object
 _DETECTOR = None
 
@@ -813,7 +814,7 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
             ext = {f.name.split("-")[0]: f.name for f in sorted((CACHE / "places").glob("*.csv.gz"))}
             if by.get("pbh-atividade-economica"):  # CC-BY requires the attribution (places/README.md)
                 d = ext.get("pbh", "")[4:12]
-                when = dt.date(int(d[:4]), int(d[4:6]), int(d[6:])).strftime(", %b %Y") if d.isdigit() else ""
+                when = f", {MESES[int(d[4:6]) - 1]} {d[:4]}" if d.isdigit() else ""
                 meta["credits"].append(f"Prefeitura de Belo Horizonte, Atividade Econômica{when} (CC-BY)")
             if by.get("overture"):
                 rel = ext.get("overture", "")[len("overture-"):-len("-br.csv.gz")]

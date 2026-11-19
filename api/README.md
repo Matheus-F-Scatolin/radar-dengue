@@ -58,10 +58,10 @@ Fields added for scanner v2 (`v: 2`):
 | `strategic_by_source` | Count of listed places per register: `osm`, `pbh-atividade-economica`, `overture`. |
 | `credits` | `meta.credits` from the scanner, shown under the results. |
 | `finder`, `detector` | How pools and tanks were found: trained detectors, or the colour rule (zoom 18, or a detector error). `detector.reason` says why the colour rule ran: "no detector at this zoom", "detector off", "detector not loaded"; empty when the detectors ran. |
-| `image.date_label`, `image.source` | Date and provider of the aerial image, e.g. "25 Dec 2025", "Esri World Imagery (Vantor)". |
-| `sources` | `sentinel2_error`, `osm_error`, `places_error` when a source failed; `sentinel2_note` when Sentinel-2 answered but had no clear scene in its window (the demo says "No clear pass", not "None found"). |
+| `image.date_label`, `image.source` | Date and provider of the aerial image, e.g. "25 dez 2025", "Esri World Imagery (Vantor)". |
+| `sources` | `sentinel2_error`, `osm_error`, `places_error` when a source failed; `sentinel2_note` when Sentinel-2 answered but had no clear scene in its window (the demo says "Sem passagem limpa", not that none were found). |
 | site `group` | The layer the site belongs to. |
-| site `how`, `src` | How it was found and from what, e.g. "Spotted by a detector on the aerial image." and the image date. Listed places say "…, not seen from above." and name their register. |
+| site `how`, `src` | How it was found and from what, e.g. "Visto por um detector na imagem aérea." and the image date. Listed places say where they are listed ("Mapeado no OpenStreetMap") and name their register. All copy the server sends is in Brazilian Portuguese (data version 5). |
 | site `crop_m` | Side of the close-up in metres: 24 for water tanks, 40 otherwise. |
 
 Tarps are off in scanner v2, also when the colour rule stands in for the detectors (data version 4), so the

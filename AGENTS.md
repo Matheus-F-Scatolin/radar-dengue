@@ -70,7 +70,7 @@ accumulation output as a `Raster` when passing it to `compute_hand`.
 
 ## Claims and copy
 
-- UI copy is in English.
+- UI copy is in Brazilian Portuguese (owner, 19 Nov 2026). Code, comments, docs and findings stay in English.
 - A detected object is "a place to check", never "a focus". Most breeding sites are invisible from above: never
   claim that no visible sites means no risk, but the demo UI carries no caveat notes (owner, 17 Nov 2026).
 - No risk percentages or forecasts: no validated model supports them (`research/satellite/`,
