@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Radar Dengue · A tampa (protótipo 7)</title>
+<meta name="description" content="O mosquito que pica você nasceu a poucos quarteirões. Veja os seus 500 m.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+
+<div class="stage" aria-hidden="true">
+  <canvas id="c"></canvas>
+  <div class="vignette"></div>
+  <div class="hud">
+    <div class="brand"><i></i>RADAR DENGUE</div>
+  </div>
+  <div class="loading" id="loading">carregando a cena…</div>
+</div>
+
+<main>
+  <section class="step hero">
+    <div class="card bare">
+      <p class="eyebrow">Dengue</p>
+      <h1>Ela nasceu aqui.</h1>
+      <p class="hint">Role para ver <i>↓</i></p>
+    </div>
+  </section>
+
+  <section class="step s1">
+    <div class="card">
+      <p class="eyebrow">Brasil, 2024</p>
+      <h2>O pior ano de dengue já registrado no país: cerca de <em>6,5 milhões</em> de casos prováveis.</h2>
+      <p class="src">Ministério da Saúde, Painel de Monitoramento das Arboviroses, dados até 28 dez 2024, via <a href="https://www.folhape.com.br/noticias/casos-de-dengue-em-2024-passam-de-64-milhoes-mortes-somam-59-mil/382152/" target="_blank" rel="noopener">Folha de Pernambuco</a>.</p>
+    </div>
+  </section>
+
+  <section class="step s2">
+    <div class="card note">
+      <p class="eyebrow">Protótipo: primeira cena</p>
+      <p>Próximas cenas: as lajes até o horizonte, o reflexo do Pacífico na água da caixa (El Niño), o voo que acaba nos 500 m e os lugares para checar.</p>
+      <p class="src">Mosquito: modelo <a href="https://sketchfab.com/3d-models/aedes-aegypti-adult-female-ct-scan-23e2e8fc30ea43599dd1711f541394bf" target="_blank" rel="noopener">“Aedes aegypti - Adult female - CT Scan”</a>, de <a href="https://sketchfab.com/etainproject" target="_blank" rel="noopener">etainproject</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>. Adaptado: marcas brancas, pernas e asas separadas.</p>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

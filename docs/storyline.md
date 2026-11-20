@@ -1,5 +1,18 @@
 # Storyline
 
+> **Revised 19 Nov 2026 (owner).** The page now opens on dengue, not on climate; El Niño is one short scene.
+> Copy is in Brazilian Portuguese. The chosen concept is **"A tampa"** (`prototypes/7-tampa/`):
+> 1. A blue water tank alone in the dark, its lid slightly off; a mosquito comes out of the gap. "Ela nasceu aqui."
+> 2. The camera orbits and rises: rooftops with the same tanks to the horizon. The 2024 record enters here.
+> 3. El Niño, one scene: the camera looks through the gap into the tank; the still water reflects the Pacific
+>    seen from space, warm tongue and Niño 3.4 box lit. A drop falls, the reflection ripples, back to the roof.
+>    The NOAA and Ministry numbers with the caveat. (Rejected: heat shimmer in the air.)
+> 4. The turn: the mosquito's flight runs short; a 500 m ring closes on the ground (CDC, Rio study).
+> 5. Places to check light up inside the ring (a tank is one place to check among others, never "the culprit").
+> 6. The ring becomes the button: "Veja os seus 500 m".
+> Not wanted: blinking capitals, week-by-week timelines, chart-first openings. The four beats below keep their
+> claims and sources; their order is superseded by the list above.
+
 The argument the landing page makes, agreed with the owner on 16 Nov 2026. Four beats, in this order. Layout,
 copy and visuals are open; the claims and their sources are not. Sources and what may not be said:
 `docs/narrative.md`. Copy on the page is in English; the drafts below are meaning, not final wording.

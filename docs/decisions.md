@@ -175,3 +175,60 @@ desktop. What changed on purpose, beyond plain bugs:
 - **Card reasons stand alone.** A listed place's card puts its register line before the reason, so a reason
   starting with a pronoun ("Eles juntam água") read as if the register held water. Each reason names its subject.
 - API data version 5, so scans cached in English run again. The bundled example was rebuilt (same 106 places).
+
+## Landing page prototype 6, "O mergulho" (19 Nov 2026)
+
+`prototypes/6-mergulho/`, built from prototype 1's storyline and opened the way earth.nullschool.net opens (owner's
+ask). The first prototype written in Portuguese.
+
+- **Sea temperature: NOAA OISST v2.1 daily anomaly**, mean of the last 7 available days (10 to 16 Nov 2026),
+  0.5° grid, from the PSL THREDDS OPeNDAP server, one request per day (longer responses get cut). The Niño 3.4
+  figure on the page (+3.4 °C) is this weekly area-weighted mean, **not the ONI**; the card says so. The ONI is a
+  3-month mean against a different base and runs lower.
+- **Wind: NOAA GFS 1° analysis** (00 UTC, f000), U and V at 10 m, read by byte range from the NOAA Open Data
+  bucket on AWS. NCEP reanalysis was considered and dropped: its files ended in March 2026. The particles are
+  decoration with a real field under them; no claim is made from them.
+- **`prototypes/prep_ocean.py`** rebuilds `ocean.js` (about 300 kB: SST as an 8-bit PNG data URI, wind as Int8
+  base64), so the page still runs from `file://` with classic scripts. Both sources are US government works.
+- **Globe**: a WebGL shader samples the SST per pixel (inverse orthographic); d3 draws coasts, the Niño box and
+  the capitals on a canvas over it. The colour ramp keeps bright orange for anomalies above about +3 °C, so the
+  Niño tongue is the one hot thing on screen.
+- **The dive** ends on the bundled example block (Esri aerial, local only, not in git). During the fall a
+  lock-on bracket marks the block, and the screen width is shown in the coordinate readout.
+- **Phones**: long steps do not keep their card stuck on screen; the card scrolls past so the animation gets the
+  whole screen (capitals and product: animation first, then the card; the turn: card first, then the fall).
+
+## Landing page prototype 7, "A tampa" (19 Nov 2026)
+
+The owner picked "A tampa" from five openings: a water tank with its lid pushed aside, a mosquito climbing out.
+This is the first scene only (`prototypes/7-tampa/`).
+
+- **Pipeline.** `build_scene.py` builds the tank, lid, slab and inlet pipe in Blender 5.2 from code (lathe
+  profiles, joined primitives) and exports `tampa.glb` (about 200 kB). Run it with
+  `Blender -b --factory-startup --python prototypes/7-tampa/build_scene.py`. three.js 0.170 (importmap, no build)
+  loads the glb, lights it (warm low key, cool rim, ACES) and drives it from scroll. It needs an http server.
+- **Choreography.** A time-based intro (the mosquito climbs out of the gap; scrolling completes it), then scroll:
+  push-in to a macro on the rim (the 2024 record card), takeoff with the camera following, pull-back to a high
+  view. A thin orange line traces her flight; it sets up the later 500 m scene.
+- **Scale.** The mosquito is about 5 cm against a 1.6 m tank, ten times life size. At life size she was 3 px in
+  the opening shot and the concept did not read.
+- **Testing note.** The hidden Browser pane pauses `requestAnimationFrame`, and its screenshots lag one capture.
+  Testing used a temporary hook that steps frames by hand; it is removed.
+- **Next scenes**, per `docs/storyline.md`: rooftops to the horizon, the Pacific reflected in the tank water
+  (El Niño, with its caveat), the 500 m ring, places to check, the CTA.
+- **The mosquito is a micro-CT scan, not a hand model** (owner, 19 Nov 2026: the procedural one looked
+  cartoonish, and its side-to-side turning had to go). Source: "Aedes aegypti - Adult female - CT Scan" by
+  etainproject (ETAIN) on Sketchfab, CC BY 4.0; the credit is on the page. `build_mosquito.py` turns it into
+  `mosquito.glb` (434 kB):
+  - splits the one scan mesh into body, two wings and two hind legs (thin-membrane test for the wings, flood
+    from the knee for the legs), so the wings can beat and the hind legs can lift;
+  - drops the scan's texture (a generic tiling grunge, not the insect's colours) and bakes `_mark` instead: a
+    per-vertex signed distance to the white scale pattern of a female *Ae. aegypti* (lyre on the scutum, pleural
+    patches, knee spots, tarsal bands, abdominal patches). Edges are refined by splitting the edges that cross
+    the pattern, and the shader thresholds `_mark` per pixel, so the edges stay sharp in a close-up;
+  - Draco compression (4.7 MB down to 434 kB); three.js decodes it with the DRACOLoader from the same CDN.
+- **Pose and motion.** Perched along the rim, side-on to the macro camera; the body stays still. Only the hind
+  legs move: *Aedes* rests with them raised, so they lift and lower slowly. The wings beat only in flight. The
+  heading blends from the climb into the perch and from the perch into the takeoff, so nothing snaps.
+- **Look.** Dark scales are matte with a sheen (velvet), not lacquered; white scales are a cool silver with some
+  metalness. The scan surface carries the detail; there are no normal maps.

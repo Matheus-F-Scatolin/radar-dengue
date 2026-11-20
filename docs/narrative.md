@@ -57,7 +57,9 @@ What Brazil's health authorities said (checked 16 Nov 2026; three different sour
 **Our own evidence: the 27 state capitals** (`research/el-nino/capitals/`, 17 seasons, InfoDengue + NOAA ONI):
 - The three strong El Niño summers since 2009 came before the seasons with the most capitals in a bad dengue
   year: 10, 13 and 23 of 27, against a median of 7 in other seasons (permutation p = 0.006). 2023-24, the
-  national record (about 6.5 million probable cases), put 23 of 27 capitals in a bad year.
+  national record (about 6.5 million probable cases: 6,484,890 probable cases and 5,972 deaths in 2024, Health
+  Ministry Painel de Monitoramento das Arboviroses, data to 28 Dec 2024, as reported by Folha de Pernambuco:
+  https://www.folhape.com.br/noticias/casos-de-dengue-em-2024-passam-de-64-milhoes-mortes-somam-59-mil/382152/), put 23 of 27 capitals in a bad year.
 - Weak or moderate El Niños did not stand out (median 6). The forecast event is strong, which is why it matters.
 - Caveat to keep next to it: three events, a pattern, not proof. Immunity and the virus type also decide a
   season (DENV-3 returned in 2024). This is exploratory.

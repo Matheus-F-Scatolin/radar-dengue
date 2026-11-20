@@ -23,3 +23,9 @@ demo/shared/crops/
 # Detector eval set: imagery and crops stay local (Esri terms; municipal photos show private homes)
 scanner/eval/*/images/
 scanner/places/landuse_test/*/images/
+
+# Raw third-party scans: the processed model is committed, the downloads are not
+prototypes/7-tampa/source/
+
+# Blender backups
+*.blend1
