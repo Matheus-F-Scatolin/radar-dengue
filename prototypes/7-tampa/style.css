@@ -117,3 +117,4 @@ blockquote { margin: 4px 0 6px; font: italic 400 21px/1.35 var(--serif); color: 
   .nogl .cta, .noring .cta { flex-direction: column; justify-content: center; align-items: stretch; }
 }
 @media (prefers-reduced-motion: reduce) { .hint i { animation: none; } }
+.tag.nino { color: var(--heat2); font-size: 12px; }

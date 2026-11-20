@@ -288,3 +288,32 @@ storyline from `docs/storyline.md` in one 3D scene.
   - The globe is still drawn on the main thread at load, about half a second on a laptop.
   - The 4096 shadow map re-renders every frame on desktop.
   - Real phones, Safari and Firefox are untested. The screenshots came from headless Chrome with software GL.
+
+## El Niño globe, rebuilt (20 Nov 2026)
+
+The owner found the El Niño globe unreadable: a smeared Earth seen in the tank water, the tank edges all around
+it, and a large specular highlight over it. It is now a plain Earth in the dark, then the water's reflection.
+
+- **Sequence (`E` in `app.js`).** Past the lid the screen fades to black (T 4.6 to 4.8) and the scene stops
+  drawing. A small ball appears (4.8), grows into the Earth facing Brazil, turns west to the equatorial Pacific
+  (5.35 to 5.85), the sea anomaly fades in (5.6 to 5.9) and the Niño 3.4 box draws itself round (5.72 to 5.96)
+  with a "Niño 3.4" label. The view drifts a little to 140°W while the three cards pass. From 8.12 the globe
+  glides onto its reflection in the water while the black lifts (8.24 to 8.46), so the drop, ripples and larvae
+  read as before.
+- **Layout.** Desktop: right of the cards. Phones: in the upper part above the cards, smaller and higher under
+  the tall capitals card.
+- **One spacer section** was added before the NOAA card, so every later T moved by +1 (drop 8.55, city cards
+  11 and 12, CTA 13). Five stages did not fit in a quarter screen.
+- **Drawing.** `makeEarth` in `water.js` draws an analytic orthographic globe on a fullscreen quad into a
+  half-float render target with mips, only when the view, tint or box changes. The same texture is shown on
+  screen by an overlay quad (affine-mapped, so it can move onto the water) and mirrored by the water shader, so
+  the hand-off is seamless. The old CPU canvas bake (about half a second) and the stars and box in the water
+  shader are gone. Lighting is soft and diffuse, with a thin atmosphere rim and no specular.
+- **Tint.** NOAA OISST v2.1 weekly anomaly, as before: a restrained red over water at least about 1 °C warmer,
+  stronger above 2 °C, and a faint blue over cool water. No number changed.
+- **Texture.** `prototypes/7-tampa/earth-bluemarble-2004-12.jpg`, 4096x2048, 694 KB: NASA Earth Observatory
+  Blue Marble Next Generation, topography and bathymetry, December 2004
+  (<https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/>), resized by NASA's image
+  service from `world.topo.bathy.200412.3x5400x2700.jpg`. NASA imagery is public domain; credited in the footer.
+- **Copy.** "o retângulo no reflexo" became "o retângulo no globo".
+- **Untested.** Real phones, Safari and Firefox; the headless screenshots use software GL.

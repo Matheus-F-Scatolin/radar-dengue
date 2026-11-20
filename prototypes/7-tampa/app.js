@@ -1,8 +1,9 @@
 // Prototype 7, "A tampa": the whole landing page as one scroll-driven three.js scene.
 //  1. A water tank with its lid pushed aside; a mosquito climbs out of the gap and flies off. "Ela nasceu aqui."
 //  2. The camera rises over the rooftops (city.js); the 2024 record.
-//  3. It dives back through the gap: the water reflects the Pacific's warm anomaly (water.js); a drop falls,
-//     the reflection breaks up and the larvae show. NOAA, Health Ministry and capitals cards.
+//  3. It dives back through the gap into the dark: a small ball grows into the Earth, turns to the Pacific and
+//     its warm anomaly shows (water.js). NOAA, Health Ministry and capitals cards. The Earth settles onto the
+//     water as its reflection; a drop falls, the reflection breaks up and the larvae show.
 //  4. Back up high: the mosquito's flight runs short and a 500 m ring closes on the ground (CDC, Rio study).
 //  5. A radar sweep lights up places to check inside the ring.
 //  6. The ring becomes the button: "Veja os seus 500 m".
@@ -132,15 +133,30 @@ let Ts = 0;           // set after the first layout()
 
 /* ---------- choreography ---------- */
 // Beats, in screens scrolled. index.html has one 100vh section per screen; a card is centred at its index.
-const DROP_T = 7.55;            // the drop starts to form (after the capitals card)
+const DROP_T = 8.55;            // the drop starts to form (after the capitals card)
 const B = {
-  trail: [9.4, 10.0],          // the mosquito's flight over the city
-  ring: [9.95, 10.55],          // the 500 m ring closes
-  grid: [10.45, 10.95],         // faint range rings inside it
-  sweep: [10.7, 11.5],          // radar sweep lights up the places
-  dim: [10.6, 11.1],            // outside the ring dims
-  button: [11.72, 11.98],       // the ring becomes the button
+  trail: [10.4, 11.0],          // the mosquito's flight over the city
+  ring: [10.95, 11.55],         // the 500 m ring closes
+  grid: [11.45, 11.95],         // faint range rings inside it
+  sweep: [11.7, 12.5],          // radar sweep lights up the places
+  dim: [11.6, 12.1],            // outside the ring dims
+  button: [12.72, 12.98],       // the ring becomes the button
 };
+// The El Niño sequence. Through the gap the screen goes dark; a small ball grows into the Earth, which turns from
+// the Americas to the equatorial Pacific; the warm anomaly and the Niño 3.4 box come in before the NOAA card is
+// centred (T 6). After the capitals card (T 8) the Earth settles onto the water: it was the water's reflection.
+const E = {
+  dark: [4.6, 4.8],             // the inside of the tank goes black
+  ball: [4.8, 4.9],             // a small ball shows in the dark
+  zoom: [4.85, 5.45],           // ...and grows into the Earth, facing the Americas
+  turn: [5.35, 5.85],           // west to the equatorial Pacific
+  warm: [5.6, 5.9],             // the sea-surface anomaly
+  box: [5.72, 5.96],            // the Niño 3.4 box draws on
+  drift: [6.0, 8.2],            // a slow turn while the cards pass
+  land: [8.12, 8.42],           // the Earth moves onto the water...
+  lift: [8.24, 8.46],           // ...as the dark lifts and the tank shows again
+};
+const LON = [-50, -60, -134, -140], LAT = [-14, -12, -3, -3];   // zoom start, zoom end, after the turn, after the drift
 
 const MOSQ_SCALE = 0.05;                            // the model is 1 unit from head to abdomen tip
 const PERCH = V(-0.75, 0.897, 0.0);
@@ -178,16 +194,17 @@ function buildKeys() {
     k(3.70, V(-430, 470, 600), V(0, GROUND, 0), { c: 1, orb: true }),
     k(4.30, V(-2.0, 1.55, 0.55), V(-0.6, 0.88, 0.0), { f: 1.1, c: 0, orb: true }),
     k(4.70, GAP_OUT.p, GAP_OUT.t, { f: 1.2, s: 0.4 }),
-    k(5.05, INSIDE.p, INSIDE.t, { f: 1.33, s: 0.2 }),
-    k(7.45, V(-0.565, 0.848, 0.0), INSIDE.t, { f: 1.33, s: 0.2 }),
-    k(7.80, V(-0.6, 0.83, 0.04), DROP_VIEW, { f: 1.45, s: 0.15 }),       // the drop: lid underside to water
-    k(8.05, V(-0.6, 0.83, 0.04), DROP_VIEW, { f: 1.45, s: 0.15 }),
-    k(8.55, V(-0.21, 0.70, 0.115), LARVAE, { f: 1.2, s: 0.08 }),        // down to the larvae
-    k(8.95, V(-0.19, 0.685, 0.12), LARVAE, { f: 1.2, s: 0.08 }),
-    k(9.25, GAP_OUT.p, GAP_OUT.t, { f: 1.15, s: 0.4 }),
-    k(9.95, mobile ? V(-560, 640, 640) : V(-690, 790, 790), V(0, GROUND, 0), { c: 1, orb: true }),
-    k(11.0, V(-760, 700, 300), V(0, GROUND, 0), { c: 1, orb: true }),
-    k(12.0, top.add(V(0, GROUND, 0)), V(0, GROUND, 0), { c: 1, s: 0.15, orb: true }),
+    k(5.05, INSIDE.p, INSIDE.t, { f: 1.33, s: 0.2 }),                   // hidden by the dark from 4.8 to 8.24
+    k(8.10, INSIDE.p, INSIDE.t, { f: 1.33, s: 0.2 }),
+    k(8.45, V(-0.565, 0.848, 0.0), INSIDE.t, { f: 1.33, s: 0.2 }),
+    k(8.80, V(-0.6, 0.83, 0.04), DROP_VIEW, { f: 1.45, s: 0.15 }),       // the drop: lid underside to water
+    k(9.05, V(-0.6, 0.83, 0.04), DROP_VIEW, { f: 1.45, s: 0.15 }),
+    k(9.55, V(-0.21, 0.70, 0.115), LARVAE, { f: 1.2, s: 0.08 }),        // down to the larvae
+    k(9.95, V(-0.19, 0.685, 0.12), LARVAE, { f: 1.2, s: 0.08 }),
+    k(10.25, GAP_OUT.p, GAP_OUT.t, { f: 1.15, s: 0.4 }),
+    k(10.95, mobile ? V(-560, 640, 640) : V(-690, 790, 790), V(0, GROUND, 0), { c: 1, orb: true }),
+    k(12.0, V(-760, 700, 300), V(0, GROUND, 0), { c: 1, orb: true }),
+    k(13.0, top.add(V(0, GROUND, 0)), V(0, GROUND, 0), { c: 1, s: 0.15, orb: true }),
   ];
 }
 const _o = V(0, 0, 0);
@@ -373,11 +390,44 @@ function placeTag(e, p, alpha, dx = 0, dy = 0) {
 const tagSpecies = makeTag("Aedes aegypti <b>fêmea</b>", "species");
 const tagRing = makeTag("500 m", "ring");
 const tagLarva = makeTag("larvas de <i>Aedes</i>", "species");
+const tagNino = makeTag("Niño 3.4", "nino");
 let larvaPin = null;
+function placeTagPx(e, x, y, alpha) {               // a label at a screen point, above and right of it
+  if (alpha <= 0.001) { if (e._a !== 0) { e.style.opacity = 0; e._a = 0; } return; }
+  e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(0, -100%)`;
+  e.style.opacity = alpha.toFixed(3);
+  e._a = alpha;
+}
+
+/* ---------- the dark and the Earth, drawn over the scene (El Niño) ---------- */
+// The Earth is a render target (water.js); this quad shows it anywhere on screen through an affine map, so it can
+// glide onto its reflection in the water. Both pass through the same tone mapping as the scene.
+const overlay = new THREE.Scene(), overlayCam = new THREE.Camera();
+const darkQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: { uA: { value: 0 }, uCol: { value: BG.clone() } },
+  vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
+  fragmentShader: "uniform float uA; uniform vec3 uCol;\nvoid main() {\n gl_FragColor = vec4(uCol, uA);\n #include <colorspace_fragment>\n}",
+  transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+}));
+const earthQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: { uTex: { value: null }, uOp: { value: 0 }, uC: { value: new THREE.Vector2() },
+    uA: { value: new THREE.Vector2() }, uB: { value: new THREE.Vector2() } },
+  vertexShader: `uniform vec2 uC, uA, uB; varying vec2 vUv;
+    void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(uC + uA * position.x + uB * position.y, 0.0, 1.0); }`,
+  fragmentShader: `uniform sampler2D uTex; uniform float uOp; varying vec2 vUv;
+    void main() {
+      gl_FragColor = vec4(texture2D(uTex, vUv).rgb, uOp);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+}));
+for (const [i, m] of [darkQuad, earthQuad].entries()) { m.frustumCulled = false; m.renderOrder = i; overlay.add(m); }
+const _gc = V(0, 0, 0), _ge = V(0, 0, 0), _gn = V(0, 0, 0);
 
 /* ---------- load ---------- */
 let mosq = null, pivot = null, wings = [], legs = [], waterMesh = null, slab = null;
-let city = null, pacific = null, places = null, placeBeams = null, placeTags = [], cityTrail = null, cityTrailN = 0;
+let city = null, pacific = null, earth = null, places = null, placeBeams = null, placeTags = [], cityTrail = null, cityTrailN = 0;
 let cityCurve = null, bugDot = null;
 const loader = new GLTFLoader();
 const draco = new DRACOLoader();
@@ -515,11 +565,19 @@ Promise.all([
   }
   // without the city there is no ring to turn into the button: show it in the page flow instead
   if (!city) document.documentElement.classList.add("noring");
-  // the Pacific in the water
+  // the Earth (shown in the dark, then mirrored by the water) and the water with the drop and the larvae
   if (waterMod && DATA) {
     try {
-      pacific = waterMod.makePacificWater({ sst: DATA.sst, waterMesh, textureSize: QUALITY === "high" ? 1536 : 1024 });
-      Promise.resolve(pacific.ready).catch((e) => console.error("globe failed:", e));
+      earth = waterMod.makeEarth({ sst: DATA.sst, dayUrl: "earth-bluemarble-2004-12.jpg",
+        size: QUALITY === "high" ? 1536 : 1024, anisotropy: renderer.capabilities.getMaxAnisotropy() });
+      earthQuad.material.uniforms.uTex.value = earth.texture;
+      earth.ready.catch((e) => { console.error("earth failed:", e); earth = null; });
+    } catch (e) {
+      console.error("earth failed:", e);
+      earth = null;
+    }
+    try {
+      pacific = waterMod.makePacificWater({ waterMesh, globe: earth ? earth.texture : null, globeExt: earth ? earth.ext : 1.25 });
       scene.add(pacific.group);
       // pin the larvae label to the one nearest the close-up's aim
       larvaPin = (pacific.larvaAnchors || []).reduce((b, a) => (!b || a.distanceTo(LARVAE) < b.distanceTo(LARVAE) ? a : b), null);
@@ -532,7 +590,7 @@ Promise.all([
   loading.style.opacity = 0;
   setTimeout(() => loading.remove(), 900);
   requestAnimationFrame(frame);
-  if (dev) Promise.resolve(pacific && pacific.ready).catch(() => {}).then(() => { dev.ready = true; });
+  if (dev) Promise.resolve(earth && earth.ready).catch(() => {}).then(() => { dev.ready = true; });
 }).catch((e) => {
   $("loading").textContent = "não foi possível carregar a cena";
   document.documentElement.classList.add("nogl");
@@ -549,7 +607,7 @@ addEventListener("load", () => { if (!(dev && dev.T != null)) { Ts = scrollT(); 
 const ringBtn = $("ringbtn");
 // keyboard: the button is see-through until the last beat, so tabbing to it scrolls there
 ringBtn.addEventListener("focus", () => {
-  if (city && !ringBtn._on) scrollTo({ top: 12 * SEC, behavior: reduce ? "auto" : "smooth" });
+  if (city && !ringBtn._on) scrollTo({ top: 13 * SEC, behavior: reduce ? "auto" : "smooth" });
 });
 const _rp = V(0, 0, 0);
 function placeRingButton(alpha) {
@@ -657,12 +715,12 @@ function frame(now) {
   }
   camera.lookAt(look);
   // past the last beat the camera stops and the picture scrolls up with the page, like the CTA card beside it
-  const up = Math.max(0, Ts - 12) * SEC;
-  const larvae = smooth(seg(Ts, 8.2, 8.6)) * (1 - smooth(seg(Ts, 9.0, 9.3)));
+  const up = Math.max(0, Ts - 13) * SEC;
+  const larvae = smooth(seg(Ts, 9.2, 9.6)) * (1 - smooth(seg(Ts, 10.0, 10.3)));
   if (mobile) {
     // phones: the cards sit at the bottom, so lift the subject further while the tall El Niño cards are up
     // (and for the button, which sits above the CTA card); the larvae sit lower, under the slogan leaving
-    const lift = smooth(seg(Ts, 4.6, 5.0)) * (1 - smooth(seg(Ts, 7.9, 8.4))) + smooth(seg(Ts, 11.3, 11.9));
+    const lift = smooth(seg(Ts, 4.6, 5.0)) * (1 - smooth(seg(Ts, 8.9, 9.4))) + smooth(seg(Ts, 12.3, 12.9));
     camera.setViewOffset(W, H, 0, H * (0.16 + 0.1 * lift - 0.24 * larvae) + up, W, H);
   } else camera.setViewOffset(W, H, -W * 0.11, -H * 0.02 + up, W, H);
   const fov = baseFov * cam.f * (mobile ? 1 - 0.3 * larvae : 1);
@@ -674,13 +732,55 @@ function frame(now) {
   scene.fog.far = lerp(d + 7, d * 2.3, cam.c);
   fitShadow(look, d);
 
-  /* --- El Niño in the water: the reflection comes in with the dive and breaks up with the drop --- */
+  /* --- El Niño: the dark, the Earth, and the Earth settling onto the water as its reflection --- */
+  let dark = 0, earthOp = 0, waterIn = 1;
+  if (earth && pacific) {
+    dark = smooth(seg(Ts, E.dark[0], E.dark[1])) * (1 - smooth(seg(Ts, E.lift[0], E.lift[1])));
+    waterIn = smooth(seg(Ts, E.lift[0], E.lift[1]));
+    const ball = smooth(seg(Ts, E.ball[0], E.ball[1]));
+    earthOp = ball * (1 - smooth(seg(Ts, E.lift[0] + 0.03, E.lift[1])));
+    if (Ts > E.ball[0] && Ts < DROP_T + 1.2) {
+      const zoom = smooth(seg(Ts, E.zoom[0], E.zoom[1])), turn = smooth(seg(Ts, E.turn[0], E.turn[1]));
+      const drift = smooth(seg(Ts, E.drift[0], E.drift[1]));
+      const lon0 = LON[0] + (LON[1] - LON[0]) * zoom + (LON[2] - LON[1]) * turn + (LON[3] - LON[2]) * drift;
+      const lat0 = LAT[0] + (LAT[1] - LAT[0]) * zoom + (LAT[2] - LAT[1]) * turn + (LAT[3] - LAT[2]) * drift;
+      const box = smooth(seg(Ts, E.box[0], E.box[1]));
+      earth.render(renderer, { lon0, lat0, warm: smooth(seg(Ts, E.warm[0], E.warm[1])), box });
+      // in the dark: right of the cards on wide screens; on phones centred, then above the cards as they come up
+      // (phones: smaller and higher again under the tall capitals card, so the box stays above it)
+      const k8 = mobile ? smooth(seg(Ts, 7.45, 7.95)) : 0;
+      const R1 = (mobile ? Math.min(W * 0.37, H * 0.17) : Math.min(H * 0.29, W * 0.2)) * (1 - 0.2 * k8);
+      const R0 = Math.max(3.5, R1 * 0.03);
+      const R = R0 * Math.pow(R1 / R0, smooth(seg(Ts, E.zoom[0], E.zoom[1] + 0.1)));
+      const cx = W * (mobile ? 0.5 : 0.655);
+      const cy = H * (mobile ? lerp(lerp(0.42, 0.245, smooth(seg(Ts, 5.4, 5.95))), 0.165, k8) : 0.5);
+      const U = earthQuad.material.uniforms, X = earth.ext;
+      U.uC.value.set((cx / W) * 2 - 1, 1 - (cy / H) * 2);
+      U.uA.value.set((R * X * 2) / W, 0);
+      U.uB.value.set(0, (R * X * 2) / H);
+      // then onto the water: the same image, where the water mirrors it
+      const land = smooth(seg(Ts, E.land[0], E.land[1]));
+      if (land > 0) {
+        const g = pacific.globeAt;
+        _gc.copy(g.center).project(camera);
+        _ge.copy(g.center).addScaledVector(g.east, g.radius).project(camera);
+        _gn.copy(g.center).addScaledVector(g.north, g.radius).project(camera);
+        U.uC.value.lerp(tmp.set(_gc.x, _gc.y, 0), land);
+        U.uA.value.lerp(tmp.set((_ge.x - _gc.x) * X, (_ge.y - _gc.y) * X, 0), land);
+        U.uB.value.lerp(tmp.set((_gn.x - _gc.x) * X, (_gn.y - _gc.y) * X, 0), land);
+      }
+      U.uOp.value = earthOp;
+      // the Niño 3.4 label, at the box's north-west corner
+      const nw = earth.project(-170, 5, lon0, lat0);
+      placeTagPx(tagNino, cx + nw.x * R, cy - nw.y * R - 6, box * (nw.z > 0.2 ? 1 : 0) * (1 - smooth(seg(Ts, E.land[0], E.land[0] + 0.1))));
+    } else placeTagPx(tagNino, 0, 0, 0);
+  }
   if (pacific) {
     if (Ts >= DROP_T && dropAt === null) dropAt = prevTs < DROP_T && prevTs > DROP_T - 0.6 && !reduce ? time : time - 30;
     if (Ts < DROP_T - 0.05) dropAt = null;
     if (dev && dev.drop != null) dropAt = Ts >= DROP_T ? time - dev.drop : null;
     const settle = dropAt === null ? 1 : 1 - smooth(clamp((time - dropAt - 1.5) / 1.8));
-    const reveal = smooth(seg(Ts, 4.45, 4.95)) * Math.min(settle, 1 - smooth(seg(Ts, DROP_T + 0.45, DROP_T + 0.95)));
+    const reveal = waterIn * Math.min(settle, 1 - smooth(seg(Ts, DROP_T + 0.45, DROP_T + 0.95)));
     pacific.update(time, { reveal, dropAt: reduce ? null : dropAt });
   }
 
@@ -689,18 +789,18 @@ function frame(now) {
     const tr = smooth(seg(Ts, B.trail[0], B.trail[1]));
     cityTrail.geometry.instanceCount = Math.floor(tr * cityTrailN);
     cityTrail.material.opacity = 0.9 * (1 - 0.6 * smooth(seg(Ts, B.sweep[0], B.sweep[1]))) * (1 - smooth(seg(Ts, B.button[0], B.button[1])));
-    cityTrail.visible = tr > 0 && Ts > 9.3;
+    cityTrail.visible = tr > 0 && Ts > 10.3;
     const head = cityCurve.getPointAt(Math.max(0.0001, tr));
     if (!reduce) head.y += Math.sin(time * 3.1) * 0.6;
     bugDot.geometry.attributes.position.setXYZ(0, head.x, head.y, head.z);
     bugDot.geometry.attributes.position.needsUpdate = true;
-    bugDot.geometry.attributes.aOn.setX(0, Ts > 9.3 && Ts < B.button[1] ? 1 : 0);
+    bugDot.geometry.attributes.aOn.setX(0, Ts > 10.3 && Ts < B.button[1] ? 1 : 0);
     bugDot.geometry.attributes.aOn.needsUpdate = true;
     bugDot.material.uniforms.uTime.value = time;
     bugDot.material.uniforms.uPx.value = renderer.getPixelRatio();
 
     RU.uRingP.value = smooth(seg(Ts, B.ring[0], B.ring[1]));
-    RU.uRingI.value = (Ts > 9.3 ? 1 : 0) * (1 - smooth(seg(Ts, B.button[0] + 0.08, B.button[1])));
+    RU.uRingI.value = (Ts > 10.3 ? 1 : 0) * (1 - smooth(seg(Ts, B.button[0] + 0.08, B.button[1])));
     RU.uGrid.value = smooth(seg(Ts, B.grid[0], B.grid[1])) * (1 - 0.5 * smooth(seg(Ts, B.button[0], B.button[1])));
     RU.uDim.value = smooth(seg(Ts, B.dim[0], B.dim[1]));
     const sw = seg(Ts, B.sweep[0], B.sweep[1]);
@@ -711,7 +811,7 @@ function frame(now) {
     const sweepAng = sw * Math.PI * 2, fade = 1 - smooth(seg(Ts, B.button[1], B.button[1] + 0.6)) * 0.4;
     city.sites.forEach((s, i) => {
       const rel = (((s.ang - RU.uRingA0.value) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-      const v = smooth(clamp((sweepAng - rel) / 0.35)) * fade * (Ts > 9.3 ? 1 : 0);
+      const v = smooth(clamp((sweepAng - rel) / 0.35)) * fade * (Ts > 10.3 ? 1 : 0);
       on.setX(i, v);
       bon.setX(i * 2, v); bon.setX(i * 2 + 1, v);
     });
@@ -728,10 +828,20 @@ function frame(now) {
       smooth(seg(Ts, B.ring[1] - 0.1, B.ring[1] + 0.15)) * (1 - smooth(seg(Ts, B.button[0] - 0.12, B.button[0] + 0.05))), 10, 0);
   }
   placeTag(tagSpecies, pos, smooth(seg(Ts, 0.86, 0.97)) * (1 - smooth(seg(Ts, 1.1, 1.2))), mobile ? -W * 0.1 : W * 0.06, mobile ? -H * 0.2 : -H * 0.2);
-  if (larvaPin) placeTag(tagLarva, larvaPin, smooth(seg(Ts, 8.45, 8.6)) * (1 - smooth(seg(Ts, 8.95, 9.08))), 12, -2);
+  if (larvaPin) placeTag(tagLarva, larvaPin, smooth(seg(Ts, 9.45, 9.6)) * (1 - smooth(seg(Ts, 9.95, 10.08))), 12, -2);
   placeRingButton(city ? smooth(seg(Ts, B.button[0], B.button[1])) : 0);
 
-  renderer.render(scene, camera);
+  // in the full dark the scene is not drawn at all
+  if (dark > 0.999) renderer.clear();
+  else renderer.render(scene, camera);
+  if (dark > 0.001 || earthOp > 0.001) {
+    darkQuad.visible = dark > 0.001;
+    darkQuad.material.uniforms.uA.value = dark;
+    earthQuad.visible = earthOp > 0.001;
+    renderer.autoClear = false;
+    renderer.render(overlay, overlayCam);
+    renderer.autoClear = true;
+  }
   prevTs = Ts;
   requestAnimationFrame(frame);
 }

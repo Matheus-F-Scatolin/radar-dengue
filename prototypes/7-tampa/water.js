@@ -1,9 +1,11 @@
-// Prototype 7, El Niño scene: the still water inside the tank.
-// The water carries a glowing image of the Pacific seen from space (NOAA OISST v2.1 sea-surface-temperature
-// anomaly, the Niño 3.4 box lit), a drop falls from the lid, ripples break the image up, and the Aedes larvae
-// hanging at the surface show once the glow fades.
+// Prototype 7, El Niño scene: the Earth, and the still water inside the tank.
+// makeEarth draws the Earth (NASA Blue Marble, the NOAA OISST v2.1 sea-surface-temperature anomaly as a tint,
+// the Niño 3.4 box) into a render target. app.js shows it in the dark; the water mirrors the same image, a drop
+// falls from the lid, ripples break the reflection up, and the Aedes larvae hanging at the surface show.
 //
-//   const pw = makePacificWater({ sst: window.TAMPA.sst, waterMesh });
+//   const earth = makeEarth({ sst: window.TAMPA.sst, dayUrl: "earth.jpg" });
+//   earth.render(renderer, { lon0, lat0, warm, box });   // redraws only when the view changed
+//   const pw = makePacificWater({ waterMesh, globe: earth.texture, globeExt: earth.ext });
 //   scene.add(pw.group);
 //   pw.update(time, { reveal, dropAt });            // every frame; pure in its arguments, so scrubbing works
 //
@@ -28,145 +30,153 @@ function mulberry32(a) {
 }
 const hash2 = (i, k) => mulberry32((i * 7919 + k * 104729 + 13) | 0)();
 
-/* ---------- the globe: an orthographic Earth drawn once to a canvas ---------- */
-// Prototype 6's ramp (anomaly in °C to display colour): teal for cold, near-black at zero, embers to cream.
-function ramp(a) {
-  const C = [[.310, .702, .784], [.122, .333, .408], [.078, .090, .098], [.20, .105, .07],
-    [.47, .17, .075], [.91, .314, .122], [1.0, .62, .30], [1.0, .93, .80]];
-  const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
-  if (a < -1.5) return mix(C[0], C[1], clamp((a + 3) / 1.5));
-  if (a < 0) return mix(C[1], C[2], (a + 1.5) / 1.5);
-  if (a < 1) return mix(C[2], C[3], a);
-  if (a < 2) return mix(C[3], C[4], a - 1);
-  if (a < 3) return mix(C[4], C[5], a - 2);
-  if (a < 4) return mix(C[5], C[6], a - 3);
-  return mix(C[6], C[7], clamp(a - 4));
-}
+/* ---------- the Earth: drawn per pixel on the GPU into a square render target ---------- */
+// An orthographic globe: NASA Blue Marble (December 2004, public domain) with the NOAA OISST anomaly as a tint
+// over the sea and the Niño 3.4 box. app.js shows the target on screen during the El Niño cards, and the water
+// below mirrors the same target, so the Earth on screen and its reflection are one image.
+const EXT = 1.25;                                  // the target spans ±EXT globe radii (room for the atmosphere)
 
-const GLOBE_K = 0.84;                              // globe radius as a fraction of the canvas half-width
-
-async function drawGlobe(sst, lon0, lat0, S) {
+async function sstTexture(sst) {
   const img = new Image();
   img.src = sst.uri;
   await img.decode();
-  const g = document.createElement("canvas");
-  g.width = sst.w; g.height = sst.h;
-  const gx = g.getContext("2d", { willReadFrequently: true });
-  gx.drawImage(img, 0, 0);
-  const raw = gx.getImageData(0, 0, sst.w, sst.h).data;
-  const n = sst.w * sst.h, an = new Float32Array(n), sea = new Float32Array(n);
+  const c = document.createElement("canvas");
+  c.width = sst.w; c.height = sst.h;
+  const cx = c.getContext("2d", { willReadFrequently: true });
+  cx.drawImage(img, 0, 0);
+  const raw = cx.getImageData(0, 0, sst.w, sst.h).data;
+  // R: warm anomaly, G: cool anomaly (both 0..5 °C), B: sea. Row 0 is the northernmost row (v = 0).
+  const n = sst.w * sst.h, d = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) {
     const v = raw[i * 4];
-    sea[i] = v === 255 ? 0 : 1;
-    an[i] = v === 255 ? 0 : v / (sst.scale || 25.4) + (sst.offset ?? -5);
+    d[i * 4 + 3] = 255;
+    if (v === 255) continue;                       // land
+    const a = v / (sst.scale || 25.4) + (sst.offset ?? -5);
+    d[i * 4] = Math.round(clamp(a / 5) * 255);
+    d[i * 4 + 1] = Math.round(clamp(-a / 5) * 255);
+    d[i * 4 + 2] = 255;
   }
-  // a softened land mask, so coasts come out rounded instead of in 0.5° steps
-  const soft = Float32Array.from(sea), tmpb = new Float32Array(n);
-  for (let pass = 0; pass < 2; pass++) {
-    for (let j = 0; j < sst.h; j++) for (let i = 0; i < sst.w; i++) {
-      const o = j * sst.w;
-      tmpb[o + i] = (soft[o + ((i + sst.w - 1) % sst.w)] + 2 * soft[o + i] + soft[o + ((i + 1) % sst.w)]) / 4;
-    }
-    for (let j = 0; j < sst.h; j++) for (let i = 0; i < sst.w; i++) {
-      const a = Math.max(0, j - 1), b = Math.min(sst.h - 1, j + 1);
-      soft[j * sst.w + i] = (tmpb[a * sst.w + i] + 2 * tmpb[j * sst.w + i] + tmpb[b * sst.w + i]) / 4;
-    }
-  }
+  const t = new THREE.DataTexture(d, sst.w, sst.h);
+  t.wrapS = THREE.RepeatWrapping;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
 
-  const out = document.createElement("canvas");
-  out.width = out.height = S;
-  const ctx = out.getContext("2d");
-  const im = ctx.createImageData(S, S), px = im.data;
-  const bright = ctx.createImageData(S, S), bp = bright.data;
-  const c = S / 2, R = c * GLOBE_K;
-  const cl = Math.cos(lat0 * DEG), sl = Math.sin(lat0 * DEG);
-  const land = [0.118, 0.106, 0.094], coastC = [0.46, 0.41, 0.35];
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      const p = ((x + 0.5) - c) / R, q = (c - (y + 0.5)) / R;   // q up = north, p right = east
-      const r2 = p * p + q * q;
-      let col;
-      if (r2 > 1) {
-        // thin pale atmosphere just outside the limb
-        const t = Math.sqrt(r2) - 1;
-        if (t > 0.18) continue;
-        const h = Math.exp(-t / 0.010) * 0.55 + Math.exp(-t / 0.045) * 0.14;
-        col = [0.55 * h, 0.70 * h, 0.95 * h];
-      } else {
-        const pz = Math.sqrt(1 - r2);
-        const xx = pz * cl - q * sl, zz = q * cl + pz * sl;
-        let lon = Math.atan2(p, xx) / DEG + lon0;
-        const lat = Math.asin(clamp(zz, -1, 1)) / DEG;
-        lon = ((lon + 540) % 360) - 180;
-        // bilinear over the 0.5° grid; the anomaly is averaged over sea cells only
-        let fx = (lon - sst.lon0) / sst.step, fy = (sst.lat0 - lat) / sst.step;
-        fx = ((fx % sst.w) + sst.w) % sst.w; fy = clamp(fy, 0, sst.h - 1.001);
-        const i0 = Math.floor(fx), i1 = (i0 + 1) % sst.w, j0 = Math.floor(fy), j1 = j0 + 1;
-        const tx = fx - i0, ty = fy - j0;
-        const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
-        const k00 = j0 * sst.w + i0, k10 = j0 * sst.w + i1, k01 = j1 * sst.w + i0, k11 = j1 * sst.w + i1;
-        const fs = w00 * sea[k00] + w10 * sea[k10] + w01 * sea[k01] + w11 * sea[k11];
-        const fsb = w00 * soft[k00] + w10 * soft[k10] + w01 * soft[k01] + w11 * soft[k11];
-        const om = smooth(seg(fsb, 0.36, 0.64));
-        const a = fs > 1e-4 ? (w00 * sea[k00] * an[k00] + w10 * sea[k10] * an[k10] + w01 * sea[k01] * an[k01]
-          + w11 * sea[k11] * an[k11]) / fs : 0;
-        // the Niño 3.4 neighbourhood stays lit, the rest of the ocean dims a little (prototype 6's focus)
-        const dq = Math.max(Math.abs(lon + 145) - 25, 0), dl = Math.max(Math.abs(lat) - 5, 0);
-        const spot = Math.exp(-(dq * dq + dl * dl) / (2 * 18 * 18));
-        const dim = 1 - 0.5 * (1 - (0.3 + 0.7 * spot));
-        const s = ramp(a);
-        const hot = smooth(seg(a, 1.2, 3.5)) * spot;
-        const so = [(s[0] + 0.25 * hot) * dim, (s[1] + 0.105 * hot) * dim, (s[2] + 0.03 * hot) * dim];
-        col = [land[0] + (so[0] - land[0]) * om, land[1] + (so[1] - land[1]) * om, land[2] + (so[2] - land[2]) * om];
-        // faint coast where the softened land mask crosses one half
-        const coast = Math.exp(-(((fsb - 0.5) / 0.07) ** 2)) * 0.30;
-        // a whisper of graticule (every 30°) so it reads as a sphere
-        const dLon = Math.abs(lon / 30 - Math.round(lon / 30)) * 30, dLat = Math.abs(lat / 30 - Math.round(lat / 30)) * 30;
-        const grid = (Math.exp(-((dLon / 0.22) ** 2)) + Math.exp(-((dLat / 0.22) ** 2))) * 0.045;
-        for (let k = 0; k < 3; k++) col[k] += coastC[k] * coast + [0.45, 0.55, 0.7][k] * grid;
-        // limb darkening and the inner edge of the atmosphere
-        const limb = 0.42 + 0.58 * Math.pow(pz, 0.7), atm = Math.pow(1 - pz, 4) * 0.55;
-        col = [col[0] * limb + 0.30 * atm, col[1] * limb + 0.38 * atm, col[2] * limb + 0.50 * atm];
-      }
-      const o = (y * S + x) * 4;
-      px[o] = clamp(col[0]) * 255; px[o + 1] = clamp(col[1]) * 255; px[o + 2] = clamp(col[2]) * 255; px[o + 3] = 255;
-      // what blooms: the warm tongue and the rim
-      const lum = Math.max(col[0], col[1], col[2]);
-      const b = Math.max(0, lum - 0.26) / Math.max(lum, 1e-3) * 1.6;
-      bp[o] = clamp(col[0] * b) * 255; bp[o + 1] = clamp(col[1] * b) * 255; bp[o + 2] = clamp(col[2] * b) * 255; bp[o + 3] = 255;
+const EARTH_FRAG = /* glsl */ `
+  uniform sampler2D uDay, uSst;
+  uniform float uLon0, uLat0, uWarm, uBox, uLine;
+  uniform vec4 uGrid;                              // sst: lon0, lat0, step (degrees), unused
+  uniform vec2 uGridN;                             // sst: columns, rows
+  uniform vec3 uL;                                 // towards the light, view space
+  varying vec2 vUv;
+  #define DEG 0.017453292519943295
+  #define EXT ${EXT.toFixed(2)}
+  void main() {
+    vec2 q = (vUv * 2.0 - 1.0) * EXT;              // globe radii, x east, y north
+    float r = length(q);
+    float aa = fwidth(r) * 1.5;
+    float cover = 1.0 - smoothstep(1.0 - aa, 1.0, r);
+    vec3 L = normalize(uL);
+    // a soft blue atmosphere beyond the limb, a little stronger on the lit side
+    float t = max(r - 1.0, 0.0);
+    float side = 0.5 + 0.5 * max(dot(q / max(r, 1e-4), normalize(L.xy)), 0.0);
+    vec3 atm = vec3(0.30, 0.55, 1.0) * (exp(-t / 0.012) * 0.30 + exp(-t / 0.05) * 0.08) * side;
+    vec3 col = vec3(0.0);
+    if (r < 1.0) {
+      float pz = sqrt(max(1.0 - r * r, 0.0));
+      float cl = cos(uLat0 * DEG), sl = sin(uLat0 * DEG);
+      float xx = pz * cl - q.y * sl, zz = q.y * cl + pz * sl;
+      float lon = mod(atan(q.x, xx) / DEG + uLon0 + 180.0, 360.0) - 180.0;
+      float lat = asin(clamp(zz, -1.0, 1.0)) / DEG;
+      // Blue Marble; the derivatives skip the ±180° seam so the mip level stays right there
+      vec2 uv = vec2((lon + 180.0) / 360.0, (lat + 90.0) / 180.0);
+      vec2 dx = dFdx(uv), dy = dFdy(uv);
+      dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5);
+      vec3 day = textureGrad(uDay, uv, dx, dy).rgb;
+      vec3 n = vec3(q, pz);
+      float lit = 0.55 + 0.6 * smoothstep(-0.45, 0.9, dot(n, L));
+      // the sea anomaly: a restrained red over warm water, a faint blue over cool water
+      vec2 su = vec2(((lon - uGrid.x) / uGrid.z + 0.5) / uGridN.x, ((uGrid.y - lat) / uGrid.z + 0.5) / uGridN.y);
+      vec4 s = texture2D(uSst, su);
+      float an = (s.r - s.g) * 5.0;
+      float warm = smoothstep(0.9, 3.2, an) * s.b * uWarm;
+      float cool = smoothstep(-0.6, -2.0, an) * s.b * uWarm;
+      vec3 hot = mix(vec3(0.24, 0.035, 0.02), vec3(0.44, 0.07, 0.03), smoothstep(2.0, 4.0, an));
+      day = mix(day, hot, warm * 0.55);
+      day += vec3(0.0, 0.008, 0.03) * cool;
+      col = day * lit * 1.35;
+      // the Niño 3.4 box (5°S-5°N, 170°W-120°W): a crisp dashed line, drawn on around its edge
+      vec2 bq = abs(vec2(lon + 145.0, lat)) - vec2(25.0, 5.0);
+      float sd = length(max(bq, 0.0)) + min(max(bq.x, bq.y), 0.0);
+      float fw = min(fwidth(sd), 0.6) + 1e-3;
+      float line = 1.0 - smoothstep(uLine - fw, uLine + fw, abs(sd));
+      float shade = exp(-pow(abs(sd) / (uLine * 3.0), 2.0));
+      float per = fract(atan(lat / 5.0, -(lon + 145.0) / 25.0) / 6.2831853 + 0.5);
+      float drawn = smoothstep(uBox * 1.04 - 0.02, uBox * 1.04 - 0.04, per);
+      float dash = smoothstep(0.30, 0.38, abs(fract((lon + lat) / 2.4) - 0.5));
+      float k = drawn * pow(pz, 0.3);
+      col *= 1.0 - 0.45 * shade * k;
+      col = mix(col, vec3(1.0, 0.93, 0.82) * 1.25, line * dash * k);
+      // the atmosphere seen through, towards the limb
+      col = mix(col, vec3(0.30, 0.52, 0.95) * (0.35 + 0.65 * lit), pow(1.0 - pz, 2.6) * 0.5);
     }
-  }
-  // black outside so the bloom layers add over a defined background
-  for (let i = 3; i < px.length; i += 4) { if (px[i] === 0) { px[i] = 255; bp[i] = 255; } }
-  ctx.putImageData(im, 0, 0);
+    gl_FragColor = vec4(col * cover + atm * (1.0 - cover), 1.0);
+  }`;
 
-  // bloom: the bright pass blurred by repeated halving, added back at a few scales
-  const bc = document.createElement("canvas");
-  bc.width = bc.height = S;
-  bc.getContext("2d").putImageData(bright, 0, 0);
-  let src = bc;
-  const layers = [];
-  for (let s = S / 2; s >= S / 64; s /= 2) {
-    const d = document.createElement("canvas");
-    d.width = d.height = s;
-    const dx = d.getContext("2d");
-    dx.imageSmoothingEnabled = true; dx.imageSmoothingQuality = "high";
-    dx.drawImage(src, 0, 0, s, s);
-    layers.push(d);
-    src = d;
+export function makeEarth({ sst, dayUrl, size = 1536, anisotropy = 8 }) {
+  const rt = new THREE.WebGLRenderTarget(size, size, {
+    type: THREE.HalfFloatType, generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false,
+  });
+  const U = {
+    uDay: { value: null }, uSst: { value: null },
+    uLon0: { value: -60 }, uLat0: { value: -10 }, uWarm: { value: 0 }, uBox: { value: 0 },
+    uLine: { value: 0.3 },
+    uGrid: { value: new THREE.Vector4(sst.lon0, sst.lat0, sst.step, 0) },
+    uGridN: { value: new THREE.Vector2(sst.w, sst.h) },
+    uL: { value: new THREE.Vector3(-0.5, 0.5, 0.7) },
+  };
+  const scene = new THREE.Scene();
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: U, depthTest: false, depthWrite: false,
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: EARTH_FRAG,
+  }));
+  quad.frustumCulled = false;
+  scene.add(quad);
+  const cam = new THREE.Camera();
+
+  const dayP = new Promise((ok, fail) => new THREE.TextureLoader().load(dayUrl, ok, undefined, fail)).then((t) => {
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.anisotropy = anisotropy;
+    U.uDay.value = t;
+  });
+  const ready = Promise.all([dayP, sstTexture(sst).then((t) => { U.uSst.value = t; })]).then(() => true);
+  let isReady = false, key = "";
+  ready.then(() => { isReady = true; }, () => {});
+
+  // draws the target again only when the view changed
+  function render(renderer, { lon0, lat0, warm, box }) {
+    if (!isReady) return false;
+    const k = [lon0, lat0, warm, box].map((v) => v.toFixed(4)).join();
+    if (k === key) return true;
+    key = k;
+    U.uLon0.value = lon0; U.uLat0.value = lat0; U.uWarm.value = warm; U.uBox.value = box;
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, cam);
+    renderer.setRenderTarget(prev);
+    return true;
   }
-  ctx.globalCompositeOperation = "lighter";
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  const weights = { [S / 4]: 0.22, [S / 8]: 0.28, [S / 16]: 0.30, [S / 32]: 0.26, [S / 64]: 0.2 };
-  for (const d of layers) {
-    const w = weights[d.width];
-    if (!w) continue;
-    ctx.globalAlpha = w;
-    ctx.drawImage(d, 0, 0, S, S);
+  // screen position of a point on the globe (lon, lat in degrees) in globe radii, x east, y north; z > 0 is visible
+  function project(lon, lat, lon0, lat0) {
+    const dl = (lon - lon0) * DEG, la = lat * DEG, c0 = Math.cos(lat0 * DEG), s0 = Math.sin(lat0 * DEG);
+    const x = Math.cos(la) * Math.sin(dl), y = Math.sin(la), z = Math.cos(la) * Math.cos(dl);
+    return { x, y: y * c0 - z * s0, z: y * s0 + z * c0 };
   }
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = "source-over";
-  return out;
+  return { texture: rt.texture, ext: EXT, ready, render, project, uniforms: U };
 }
 
 /* ---------- larvae: one merged mesh, bent in the vertex shader ---------- */
@@ -299,19 +309,19 @@ function larvaTemplate() {
 
 /* ---------- the module ---------- */
 export function makePacificWater({
-  sst, waterMesh,
-  center = [-0.17, 0.02],                          // world x, z of the globe centre on the water
-  radius = 0.19,                                   // globe radius on the water, m
+  waterMesh,
+  globe = null,                                    // the Earth's render target texture (makeEarth), or null
+  globeExt = EXT,                                  // half-width of that texture, in globe radii
+  center = [-0.16, -0.034],                        // world x, z of the globe centre on the water (the drop lands
+  radius = 0.09,                                   //   in the Niño 3.4 box); globe radius on the water, m
   north = [1, 0],                                  // world xz direction that is north
-  lon0 = -118, lat0 = -4,
   dropFrom = new THREE.Vector3(-0.16, 0.9634, -0.06),  // a point on the lid's underside (raycast in tampa.glb)
-  glow = 1.05,                                     // emissive gain of the globe
+  glow = 1.0,                                      // emissive gain of the reflection (1: as bright as on screen)
   lightDir = [-4.5, 2.6, 2.2],                     // towards the key light (app.js's key.position)
   envReflect = 0.04,                               // share of the scene environment the water mirrors
   larvaCount = 14,
   larvaLength = 0.007,
   larvaSpots = null,                               // optional [[x, z, headingDeg, tiltDeg], ...]
-  textureSize = 1536,
   seed = 7,
 } = {}) {
   const group = new THREE.Group();
@@ -320,21 +330,6 @@ export function makePacificWater({
   const bb = waterMesh.geometry.boundingBox.clone().applyMatrix4(waterMesh.matrixWorld);
   const surfY = (bb.min.y + bb.max.y) / 2 || 0.62;
   const nv = new THREE.Vector2(north[0], north[1]).normalize();
-
-  /* ----- globe texture ----- */
-  // the placeholder has the final size: three r170 allocates texture storage once, so a later canvas of another
-  // size would never upload (the globe stayed black whenever the first frame came before the decode)
-  const blank = document.createElement("canvas");
-  blank.width = blank.height = textureSize;
-  const globeTex = new THREE.CanvasTexture(blank);
-  globeTex.colorSpace = THREE.SRGBColorSpace;
-  globeTex.anisotropy = 8;
-  globeTex.wrapS = globeTex.wrapT = THREE.ClampToEdgeWrapping;
-  const ready = drawGlobe(sst, lon0, lat0, textureSize).then((cv) => {
-    globeTex.image = cv;
-    globeTex.needsUpdate = true;
-    return true;
-  });
 
   /* ----- drop timing (s after dropAt) ----- */
   const SWELL = 0.6, FALL = 0.7, IMPACT = SWELL + FALL;
@@ -490,11 +485,10 @@ export function makePacificWater({
 
   /* ----- water material ----- */
   const WU = {
-    uGlobe: { value: globeTex },
+    uGlobe: { value: globe }, uHasGlobe: { value: globe ? 1 : 0 },
     uTime: { value: 0 }, uReveal: { value: 1 }, uGlow: { value: glow },
     uCenter: { value: new THREE.Vector2(center[0], center[1]) }, uRadius: { value: radius },
-    uNorth: { value: nv }, uK: { value: GLOBE_K },
-    uLon0: { value: lon0 * DEG }, uLat0: { value: lat0 * DEG },
+    uNorth: { value: nv }, uK: { value: 1 / globeExt },
     uImpact: { value: -1e4 }, uImpactPos: { value: impactXZ },
     uMen: { value: Array.from({ length: LMAX }, () => new THREE.Vector3(0, 0, 0)) },
     uNMen: { value: NL },
@@ -520,7 +514,7 @@ export function makePacificWater({
       .replace("#include <common>", `#include <common>
         varying vec3 vWPos;
         uniform sampler2D uGlobe;
-        uniform float uTime, uReveal, uGlow, uRadius, uK, uLon0, uLat0, uImpact;
+        uniform float uTime, uReveal, uGlow, uRadius, uK, uImpact, uHasGlobe;
         uniform vec2 uCenter, uNorth, uImpactPos;
         uniform vec3 uMen[${LMAX}];
         uniform int uNMen;
@@ -531,7 +525,6 @@ export function makePacificWater({
         float inGap(vec2 hp) {
           return smoothstep(uRimR, uRimR - 0.03, length(hp)) * smoothstep(uLidR, uLidR + 0.03, length(hp - uLidC));
         }
-        float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         // surface slope (dh/dx, dh/dz) of the water at p: impact ripples, larva menisci, a faint stir
         vec2 meniscusSlope(vec2 p) {
           vec2 g = vec2(0.0);
@@ -597,47 +590,18 @@ export function makePacificWater({
         radiance *= uEnvK; iblIrradiance *= uEnvK;`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         {
-          // the Pacific, as if reflected: globe-local coordinates (east, north) in globe radii
+          // the Earth, as if reflected: globe-local coordinates (east, north) in globe radii
           vec2 rel = vWPos.xz - uCenter;
           vec2 east = vec2(-uNorth.y, uNorth.x);
           vec2 q = vec2(dot(rel, east), dot(rel, uNorth)) / uRadius;
           float sl = length(gSlope);
-          q += gSlope * 0.9 + 0.004 * vec2(sin(uTime * 0.21), cos(uTime * 0.17));   // refraction-like warp, slow drift
+          q += gSlope * 0.45;                       // refraction-like warp from the ripples
           vec2 uv = 0.5 + 0.5 * q * uK;
-          float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-          vec3 earth = texture2D(uGlobe, uv).rgb * inside;
-          // the Niño 3.4 box: a dashed orange line with a glow, drawn analytically on the sphere
-          vec3 box = vec3(0.0);
-          float r2 = dot(q, q);
-          if (r2 < 1.0) {
-            float pz = sqrt(1.0 - r2);
-            float cl = cos(uLat0), sn = sin(uLat0);
-            float xx = pz * cl - q.y * sn, zz = q.y * cl + pz * sn;
-            float lon = degrees(atan(q.x, xx) + uLon0);
-            lon = mod(lon + 180.0, 360.0) - 180.0;
-            float lat = degrees(asin(clamp(zz, -1.0, 1.0)));
-            vec2 bq = abs(vec2(lon + 145.0, lat)) - vec2(25.0, 5.0);
-            float sd = length(max(bq, 0.0)) + min(max(bq.x, bq.y), 0.0);
-            float dd = abs(sd);
-            float fw = min(fwidth(sd), 0.6) + 0.02;   // capped: the ±180° seam would smear it
-            float line = 1.0 - smoothstep(0.18, 0.18 + fw * 1.5, dd);
-            float dash = smoothstep(0.30, 0.42, abs(fract((lon + lat) / 2.6 - uTime * 0.12) - 0.5) * 2.0);
-            float halo = exp(-dd / 1.1) * 0.35 + exp(-dd / 3.5) * 0.10;
-            float pulse = 0.78 + 0.22 * sin(uTime * 1.6);
-            box = vec3(1.0, 0.541, 0.239) * (line * (1.0 - dash) * 1.3 + halo * pulse) * pow(pz, 0.5);
-          }
-          // faint stars in the dark around the Earth
-          vec2 sc = q / 0.055;
-          vec2 ci = floor(sc);
-          float h = hsh(ci);
-          vec2 so = vec2(hsh(ci + 7.1), hsh(ci + 3.3)) * 0.6 + 0.2;
-          float star = step(0.88, h) * (h - 0.88) * 8.0 * smoothstep(0.10, 0.0, length(fract(sc) - so));
-          float rr = sqrt(r2);
-          star *= smoothstep(1.08, 1.2, rr) * smoothstep(2.4, 1.5, rr);
+          float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0) * uHasGlobe;
+          vec3 earth = texture2D(uGlobe, clamp(uv, 0.0, 1.0)).rgb * inside;
           // ripples break the image up: crests catch it, troughs scatter it
           float brk = clamp(1.0 - smoothstep(0.03, 0.45, sl) * 0.75 + gRing * 0.25, 0.0, 1.6);
-          vec3 img = (earth * uGlow + box + vec3(0.65, 0.75, 0.95) * star) * brk;
-          totalEmissiveRadiance += img * uReveal;
+          totalEmissiveRadiance += earth * uGlow * brk * uReveal;
           // the crescent of daylight between rim and lid, mirrored where the surface tilts towards it
           vec3 Vw = normalize(cameraPosition - vWPos);
           vec3 Rw = reflect(-Vw, gNW);
@@ -853,8 +817,10 @@ export function makePacificWater({
   update(0, { reveal: 1, dropAt: null });
 
   return {
-    group, update, ready,
+    group, update,
     uniforms: WU,                                  // tuning: uGlow, uCenter, uRadius, uNorth live
+    globeAt: { center: new THREE.Vector3(center[0], surfY, center[1]), radius,
+      north: new THREE.Vector3(nv.x, 0, nv.y), east: new THREE.Vector3(-nv.y, 0, nv.x) },
     surfaceY: surfY,
     larvaAnchors: larvae.map((l) => l.anchor.clone()),
     _larvae: larvae, _larvaState: larvaState,
