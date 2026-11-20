@@ -16,11 +16,11 @@ low ground near streams). A health agent gets the same places as a walking route
 | Scanner (v2) | `scanner/` | Python 3.13: OpenCV, rasterio, pyproj, pysheds; RF-DETR detectors (`detector/`, PyTorch) |
 | API, local backend for the demo | `api/` | Python standard library HTTP server; OSRM, Nominatim and Photon |
 | App (the demo) | `demo/` | Plain HTML, CSS and one classic script, no build step |
-| Landing page prototypes | `prototypes/` | Plain HTML and JS (d3 from a CDN); none picked yet |
+| Landing page | `prototypes/7-tampa/` (chosen; the other folders are older openings) | Plain HTML and JS; three.js 0.170 from a CDN, no build step; needs an http server |
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
 
-Not started: the chosen landing page and a deploy.
+Not started: a deploy.
 
 This repo was split on 16 Nov 2026 from `dengue-alert` (github.com/Matheus-F-Scatolin/dengue-alert, private,
 locally at `../dengue-alert`). That repo has the old BH data-story site and every analysis script and dataset.

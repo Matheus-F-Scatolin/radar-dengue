@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Radar Dengue · A tampa (protótipo 7)</title>
-<meta name="description" content="O mosquito que pica você nasceu a poucos quarteirões. Veja os seus 500 m.">
+<title>Radar Dengue · Veja os seus 500 m</title>
+<meta name="description" content="O mosquito da dengue costuma nascer a poucos quarteirões de quem ele pica. Veja os lugares para checar nos 500 m em volta de você.">
+<meta name="theme-color" content="#0A0908">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -15,18 +16,22 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
+<script src="data.js"></script>
 </head>
 <body>
 
 <div class="stage" aria-hidden="true">
   <canvas id="c"></canvas>
   <div class="vignette"></div>
+  <div class="tags" id="tags"></div>
   <div class="hud">
     <div class="brand"><i></i>RADAR DENGUE</div>
   </div>
   <div class="loading" id="loading">carregando a cena…</div>
 </div>
 
+<!-- One section per beat. The camera in app.js is keyed to T = screens scrolled; a card in a 100vh section is
+     centred on screen at T = the section's index. Keep the section heights in sync with KEYS and BEATS in app.js. -->
 <main>
   <section class="step hero">
     <div class="card bare">
@@ -36,7 +41,10 @@
     </div>
   </section>
 
-  <section class="step s1">
+  <section class="step spacer" aria-hidden="true"></section>
+  <section class="step spacer" aria-hidden="true"></section>
+
+  <section class="step">
     <div class="card">
       <p class="eyebrow">Brasil, 2024</p>
       <h2>O pior ano de dengue já registrado no país: cerca de <em>6,5 milhões</em> de casos prováveis.</h2>
@@ -44,14 +52,94 @@
     </div>
   </section>
 
-  <section class="step s2">
-    <div class="card note">
-      <p class="eyebrow">Protótipo: primeira cena</p>
-      <p>Próximas cenas: as lajes até o horizonte, o reflexo do Pacífico na água da caixa (El Niño), o voo que acaba nos 500 m e os lugares para checar.</p>
-      <p class="src">Mosquito: modelo <a href="https://sketchfab.com/3d-models/aedes-aegypti-adult-female-ct-scan-23e2e8fc30ea43599dd1711f541394bf" target="_blank" rel="noopener">“Aedes aegypti - Adult female - CT Scan”</a>, de <a href="https://sketchfab.com/etainproject" target="_blank" rel="noopener">etainproject</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>. Adaptado: marcas brancas, pernas e asas separadas.</p>
+  <section class="step spacer" aria-hidden="true"></section>
+
+  <section class="step">
+    <div class="card">
+      <p class="eyebrow" id="ninoWhen">Pacífico equatorial, 10 a 16 de novembro de 2026</p>
+      <h2>O mar está <em id="ninoBig">3,4 °C</em> mais quente que o normal.</h2>
+      <p>É a média na faixa Niño 3.4, a região onde o El Niño é medido: o retângulo no reflexo.</p>
+      <p>Em 12 de novembro, a NOAA deu mais de <b>79%</b> de chance de um El Niño forte a muito forte até março de 2027, e cerca de <b>60%</b> de chance de ser o mais forte desde 1950.</p>
+      <p class="src">Temperatura: NOAA OISST v2.1, média semanal da anomalia, não o índice oficial (ONI). Previsão: <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml" target="_blank" rel="noopener">NOAA CPC, ENSO Diagnostic Discussion, 12 nov 2026</a>.</p>
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="card">
+      <p class="eyebrow">O que dizem as autoridades</p>
+      <h2>O Ministério da Saúde espera mais dengue em 2027.</h2>
+      <p>Em 4 de novembro, o Ministério disse à imprensa que espera de <b>20% a 40%</b> mais casos no ano que vem, sem detalhar os dados.</p>
+      <p>Sua nota técnica de 5 de julho lembra que os últimos El Niños médios a fortes, 2015/16 e 2023/24, vieram com grandes epidemias de arboviroses.</p>
+      <p class="src"><a href="https://eshoje.com.br/?p=907027" target="_blank" rel="noopener">Folhapress, via ES Hoje, 4 nov 2026</a> · <a href="https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/estudos-e-notas-informativas/2026/nota-informativa-no-10-2026-cgarb-dedt-svsa-ms.pdf/@@download/file" target="_blank" rel="noopener">Nota Informativa nº 10/2026-CGARB/DEDT/SVSA/MS</a></p>
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="card">
+      <p class="eyebrow">27 capitais, 17 temporadas</p>
+      <h2>Depois de El Niño forte, mais capitais tiveram um ano ruim.</h2>
+      <p>Nas três temporadas de El Niño forte desde 2009 (<span id="strongSeasons">2009–10, 2015–16 e 2023–24</span>), <b id="strongCounts">10, 13 e 23</b> das 27 capitais tiveram um ano ruim de dengue. Nas outras temporadas, a mediana foi <b id="otherMedian">7</b>.</p>
+      <svg class="bars" id="bars" viewBox="0 0 340 66" role="img" aria-label="Capitais em ano ruim de dengue por temporada, de 2009–10 a 2025–26. As três temporadas de El Niño forte estão destacadas."></svg>
+      <p class="caveat">Três eventos são um padrão, não uma prova. Imunidade e o tipo de vírus também decidem uma temporada.</p>
+      <p class="src">Ano ruim: casos de janeiro a junho no quartil mais alto da própria capital. InfoDengue e NOAA ONI, análise nossa.</p>
+    </div>
+  </section>
+
+  <section class="step slogan">
+    <div class="card bare">
+      <p class="big">O calor vem de longe.<br>O mosquito, não.</p>
+    </div>
+  </section>
+
+  <section class="step spacer" aria-hidden="true"></section>
+
+  <section class="step">
+    <div class="card">
+      <p class="eyebrow">500 metros</p>
+      <h2>A epidemia é nacional. O mosquito é local.</h2>
+      <blockquote>“Ao longo da vida, esses mosquitos voam só alguns quarteirões.”</blockquote>
+      <p class="src"><a href="https://www.cdc.gov/mosquitoes/about/life-cycle-of-aedes-mosquitoes.html" target="_blank" rel="noopener">CDC, Life cycle of Aedes mosquitoes</a>, tradução nossa.</p>
+      <p>Num estudo de marcação e recaptura no Rio de Janeiro, <b>90%</b> das fêmeas recapturadas tinham voado no máximo <b>500 m</b>.</p>
+      <p class="src"><a href="https://doi.org/10.1590/S0034-89102009000100002" target="_blank" rel="noopener">Maciel-de-Freitas e Lourenço-de-Oliveira, Revista de Saúde Pública 43(1), 2009</a>.</p>
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="card">
+      <p class="eyebrow">Lugares para checar</p>
+      <h2>A sua casa importa. O quintal do vizinho também.</h2>
+      <p>Vistos de cima, os 500 m em volta de uma casa podem ter piscinas, caixas-d'água abertas, lonas, lagoas, borracharias e ferros-velhos.</p>
+      <p class="caveat">Um lugar para checar não é um foco. A maioria dos criadouros não aparece de cima: vasos, garrafas, tudo o que fica sob um telhado.</p>
+      <p class="src">Cena ilustrativa. O Radar Dengue usa imagens aéreas do lugar que você escolher.</p>
+    </div>
+  </section>
+
+  <section class="step cta" id="cta">
+    <a class="ringbtn" id="ringbtn" href="../../demo/index.html?start=locate">
+      <span class="rb-in">
+        <span class="rb-k">Radar Dengue</span>
+        <span class="rb-h">Veja os seus 500&nbsp;m</span>
+        <span class="rb-s">Usar minha localização →</span>
+      </span>
+    </a>
+    <div class="card">
+      <p>Compartilhe um local. O Radar Dengue olha de cima os 500 m em volta e mostra lugares para checar, se o chão ali esquenta mais que em volta e quanto da área fica em terreno baixo perto de córrego.</p>
+      <p class="fine">O ponto exato que você compartilha não sai do seu navegador.</p>
+      <div class="actions">
+        <a class="btn ghost" href="../../demo/index.html?start=example">Ver um exemplo</a>
+        <a class="btn ghost" href="https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/d/dengue" target="_blank" rel="noopener">Sintomas: Ministério da Saúde</a>
+      </div>
     </div>
   </section>
 </main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <div class="brand"><i></i>RADAR DENGUE</div>
+    <p>Hack Brasil 2026 · Saúde &amp; bem-estar. Nada aqui é um modelo de risco nem uma previsão para a sua rua.</p>
+    <p class="src" id="footSrc">Mosquito: modelo <a href="https://sketchfab.com/3d-models/aedes-aegypti-adult-female-ct-scan-23e2e8fc30ea43599dd1711f541394bf" target="_blank" rel="noopener">“Aedes aegypti - Adult female - CT Scan”</a>, de <a href="https://sketchfab.com/etainproject" target="_blank" rel="noopener">etainproject</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>; adaptado (marcas brancas, pernas e asas separadas). Reflexo: temperatura do mar NOAA OISST v2.1 (domínio público). Cidade, caixa-d'água e larvas: modelos nossos, ilustrativos.</p>
+  </div>
+</footer>
 
 <script type="module" src="app.js"></script>
 </body>

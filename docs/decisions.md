@@ -232,3 +232,59 @@ This is the first scene only (`prototypes/7-tampa/`).
   heading blends from the climb into the perch and from the perch into the takeoff, so nothing snaps.
 - **Look.** Dark scales are matte with a sheen (velvet), not lacquered; white scales are a cool silver with some
   metalness. The scan surface carries the detail; there are no normal maps.
+
+## "A tampa", the whole page (20 Nov 2026)
+
+The owner asked for the rest of the page overnight, built and reviewed. `prototypes/7-tampa/` now runs the full
+storyline from `docs/storyline.md` in one 3D scene.
+
+- **Scroll model.** T is screens scrolled; each beat is one 100vh section and its card is centred at T = the
+  section's index. `KEYS` in `app.js` hold the camera (position, target, fov factor, fog blend, sway) per T, and
+  the section list in `index.html` must stay in step with them. Beats: mosquito and 2024 record (0 to 3), rise
+  over the rooftops (2.25 to 3.7), back down and through the lid gap (4.3 to 5.05), the Pacific in the water with
+  the NOAA, Ministry and capitals cards (5 to 7), the slogan and the drop (7.55), the larvae (8.55 to 8.95), out
+  of the tank (9.25), the trail, the 500 m ring and the places (9.4 to 11.5), the ring that becomes the button
+  (12).
+- **Orbit segments.** Keys marked `orb` interpolate azimuth and elevation and log-lerp distance, so the 600 m
+  climb is smooth. The target follows the distance, not the scroll fraction, or the camera stares at the roof
+  floor halfway up. Near and far planes, fog and the shadow frustum are refitted every frame from the distance.
+- **`city.js`** builds the neighbourhood from code (seeded): the hero roof at y = 0 around the tank, streets,
+  lots, roofs with tanks, pools, tarps, ponds and listed places (a scrapyard, tyre shops), about 1M
+  triangles in 31 draw calls (0.38M on phones and small machines). It returns 32 sites and the flight path.
+- **`water.js`** replaces the tank water: the NOAA OISST anomaly (same data as prototype 6, through `prep.py`)
+  as a reflection with the Niño 3.4 box, a drop that falls when the scroll crosses the slogan, rings that spread
+  from it, and 14 larvae, most of them in the sunlit patch. The reflection fades once the drop settles.
+- **The ring is a ground overlay, not geometry.** `patchMaterial` adds a shader chunk to every ground and roof
+  material: the 500 m ring, a grid, a radar sweep and a dim outside the ring, on up-facing surfaces only, so it
+  drapes over roofs and streets. Places are glow points with short beams; one label per kind.
+- **The button is the ring.** At T 12 the camera is top-down at a distance that makes the ring a set size on
+  screen; `placeRingButton` projects the ring each frame and sizes the HTML link to it, so the 3D ring becomes
+  the CTA. After T 12 it scrolls up with its section.
+- **Fallbacks.** No WebGL: the `nogl` class shows the cards and a flat round button. If `city.js` or `water.js`
+  fail to load, the page goes on without them (`noring` puts the button in the CTA section).
+- **Copy.** Each number on the page names its source in the card; the El Niño caveat sits under the capitals
+  chart; the Ministry's 20 to 40% is attributed as said to the press without the data. The city is a made-up
+  neighbourhood and the card says so ("Cena ilustrativa").
+- **Testing.** `?dev` exposes `window.__dev.go(T, time, dropAge)` to jump to a beat, and a headless Chrome
+  script (not in the repo) took the screenshots at 1440x900 and 375x812.
+- **Gotcha.** three.js r170 allocates a texture's storage once: a 300x150 placeholder canvas later redrawn at
+  1536 px stayed 300x150 and the globe came out black on phones. Create the placeholder at its final size.
+- **Fixes from the independent review.**
+  - T is scroll over a measured section height, not `innerHeight`. On phones 100vh is the large viewport, so the
+    beats drifted while the URL bar showed. The hero is 100vh too, not 100svh.
+  - A reload mid-page starts at the restored scroll position instead of flying in from the top.
+  - The ring button is sized from 48 projected points. Four points on the world axes made it 15% too small,
+    because the camera azimuth is off-axis.
+  - Past T 12 the 3D view scrolls with the page, so the button stays on its ring.
+  - The button is see-through but focusable before its beat. Tabbing to it scrolls to the CTA.
+  - Copy fixes:
+    - The capitals card names the three seasons and "das 27".
+    - The places card says the 500 m "podem ter" these places.
+    - The NOAA dates carry the year, and the Nota its date (5 Jul).
+    - The Rio study links its DOI and says "fêmeas recapturadas".
+  - Listed places are labelled "borracharia" or "ferro-velho".
+  - The globe bake is 1024 px on phones.
+- **Left as is.**
+  - The globe is still drawn on the main thread at load, about half a second on a laptop.
+  - The 4096 shadow map re-renders every frame on desktop.
+  - Real phones, Safari and Firefox are untested. The screenshots came from headless Chrome with software GL.

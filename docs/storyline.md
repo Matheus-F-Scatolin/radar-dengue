@@ -1,7 +1,8 @@
 # Storyline
 
 > **Revised 19 Nov 2026 (owner).** The page now opens on dengue, not on climate; El Niño is one short scene.
-> Copy is in Brazilian Portuguese. The chosen concept is **"A tampa"** (`prototypes/7-tampa/`):
+> Copy is in Brazilian Portuguese. The chosen concept is **"A tampa"** (`prototypes/7-tampa/`, first full version
+> 19 Nov 2026; the beat-by-beat build is in `docs/decisions.md`):
 > 1. A blue water tank alone in the dark, its lid slightly off; a mosquito comes out of the gap. "Ela nasceu aqui."
 > 2. The camera orbits and rises: rooftops with the same tanks to the horizon. The 2024 record enters here.
 > 3. El Niño, one scene: the camera looks through the gap into the tank; the still water reflects the Pacific
