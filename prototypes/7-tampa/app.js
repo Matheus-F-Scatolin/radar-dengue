@@ -4,7 +4,8 @@
 //     neighbourhood, drawing a line, and the camera follows her for a while.
 //  3. It dives back through the gap into the dark: a small ball grows into the Earth, turns to the Pacific and
 //     its warm anomaly shows (water.js). NOAA, Health Ministry and capitals cards. The Earth settles onto the
-//     water as its reflection; a drop falls, the reflection breaks up and the larvae show.
+//     water as its reflection, still in the dark; a drop falls onto it in the dark, the reflection breaks up,
+//     then the tank shows round it and the larvae show.
 //  4. Back up high: the rest of her flight, and a 500 m ring closes on the ground (CDC, Rio study).
 //  5. A radar sweep lights up places to check inside the ring.
 //  6. The ring becomes the button: "Veja os seus 500 m".
@@ -102,6 +103,7 @@ const rim = new THREE.DirectionalLight(0x8fb4ff, 1.6);           // cool rim fro
 rim.position.set(3, 2.8, -3.5);
 scene.add(rim);
 const hemi = new THREE.HemisphereLight(0x3a4250, 0x0a0806, 0.35);
+for (const l of [key, rim, hemi]) l.layers.enable(1);   // they also light the drop drawn alone in the dark
 scene.add(hemi);
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 60);
@@ -148,6 +150,7 @@ const B = {
 // The El Niño sequence. Through the gap the screen goes dark; a small ball grows into the Earth, which turns from
 // the Americas to the equatorial Pacific; the warm anomaly and the Niño 3.4 box come in before the NOAA card is
 // centred (T 6). After the capitals card (T 8) the Earth settles onto the water: it was the water's reflection.
+// The drop falls onto it while the screen is still black; the tank shows only once the drop has hit.
 const E = {
   dark: [4.6, 4.8],             // the inside of the tank goes black
   ball: [4.8, 4.9],             // a small ball shows in the dark
@@ -157,8 +160,11 @@ const E = {
   box: [5.72, 5.96],            // the Niño 3.4 box draws on
   drift: [6.0, 8.2],            // a slow turn while the cards pass
   land: [8.0, 8.3],             // the Earth moves onto the water, still in the dark...
-  lift: [8.3, 8.6],             // ...then the dark lifts and the tank shows round its reflection
+  swap: [8.3, 8.42],            // ...and hands over to the water's reflection, drawn alone over the dark
+  lift: [DROP_T + 0.25, DROP_T + 0.6],   // the dark lifts with the scroll, but not before LIFT_AFTER
 };
+const MOB_BAND = 9.32;          // phones: the landed Earth sits at (MOB_BAND - T) screens from the top, between the cards
+const LIFT_AFTER = [1.7, 3.3];  // seconds after the drop starts (it hits at 1.3 s): the dark lifts over these
 const LON = [-50, -60, -134, -140], LAT = [-14, -12, -3, -3];   // zoom start, zoom end, after the turn, after the drift
 
 const MOSQ_SCALE = 0.05;                            // the model is 1 unit from head to abdomen tip
@@ -597,6 +603,7 @@ Promise.all([
     }
     try {
       pacific = waterMod.makePacificWater({ waterMesh, globe: earth ? earth.texture : null, globeExt: earth ? earth.ext : 1.25 });
+      for (const o of pacific.isolate) o.layers.enable(1);
       scene.add(pacific.group);
       // pin the larvae label to the one nearest the close-up's aim
       larvaPin = (pacific.larvaAnchors || []).reduce((b, a) => (!b || a.distanceTo(LARVAE) < b.distanceTo(LARVAE) ? a : b), null);
@@ -762,13 +769,28 @@ function frame(now) {
   // past the last beat the camera stops and the picture scrolls up with the page, like the CTA card beside it
   const up = Math.max(0, Ts - 13) * SEC;
   const larvae = smooth(seg(Ts, 9.2, 9.6)) * (1 - smooth(seg(Ts, 10.0, 10.3)));
+  const fov = baseFov * cam.f * (mobile ? 1 - 0.3 * larvae : 1);
+  // From the Earth's landing to just after the drop the view is panned so the Earth on the water sits at a set
+  // height: on phones in the free band between the capitals card leaving and the slogan coming, scrolling up with
+  // the page; on wide screens right of the slogan. This is where it would sit with no pan, in pixels from the top.
+  let globeY0 = null;
+  if (pacific) {
+    camera.updateMatrixWorld();
+    tmp.copy(pacific.globeAt.center).applyMatrix4(camera.matrixWorldInverse);
+    globeY0 = H * (0.5 - 0.5 * (tmp.y / -tmp.z) / Math.tan(THREE.MathUtils.degToRad(fov) / 2));
+  }
+  const pan = (low, oy, target) => (globeY0 === null ? oy : lerp(oy, globeY0 - H * target, low));
   if (mobile) {
     // phones: the cards sit at the bottom, so lift the subject further while the tall El Niño cards are up
     // (and for the button, which sits above the CTA card); the larvae sit lower, under the slogan leaving
     const lift = smooth(seg(Ts, 4.6, 5.0)) * (1 - smooth(seg(Ts, 8.9, 9.4))) + smooth(seg(Ts, 12.3, 12.9));
-    camera.setViewOffset(W, H, 0, H * (0.16 + 0.1 * lift - 0.24 * larvae) + up, W, H);
-  } else camera.setViewOffset(W, H, -W * 0.11, -H * 0.02 + up, W, H);
-  const fov = baseFov * cam.f * (mobile ? 1 - 0.3 * larvae : 1);
+    const low = smooth(seg(Ts, 7.95, 8.3)) * (1 - smooth(seg(Ts, 9.0, 9.5)));
+    const oy = H * (0.16 + 0.1 * lift - 0.24 * larvae);
+    camera.setViewOffset(W, H, 0, pan(low, oy, clamp(MOB_BAND - Ts, 0.3, 0.72)) + up, W, H);
+  } else {
+    const low = smooth(seg(Ts, 8.3, 8.6)) * (1 - smooth(seg(Ts, 8.85, 9.25)));   // back as the dark lifts
+    camera.setViewOffset(W, H, -W * (0.11 + 0.07 * low), pan(low, -H * 0.02, 0.62) + up, W, H);
+  }
   camera.near = clamp(d * 0.02, 0.004, 20);
   camera.far = Math.max(60, d * 6 + 400);
   camera.fov = fov;
@@ -778,12 +800,19 @@ function frame(now) {
   fitShadow(look, d);
 
   /* --- El Niño: the dark, the Earth, and the Earth settling onto the water as its reflection --- */
-  let dark = 0, earthOp = 0, waterIn = 1;
+  let dark = 0, earthOp = 0, waterIn = 1, liftT = 1;
+  if (pacific) {
+    if (Ts >= DROP_T && dropAt === null) dropAt = prevTs < DROP_T && prevTs > DROP_T - 0.6 && !reduce ? time : time - 30;
+    if (Ts < DROP_T - 0.05) dropAt = null;
+    if (dev && dev.drop != null) dropAt = Ts >= DROP_T ? time - dev.drop : null;
+  }
   if (earth && pacific) {
-    dark = smooth(seg(Ts, E.dark[0], E.dark[1])) * (1 - smooth(seg(Ts, E.lift[0], E.lift[1])));
-    waterIn = smooth(seg(Ts, E.lift[0], E.lift[1]));
+    // the dark lifts once the scroll is past the drop and the drop has hit: scrubbing back brings it back
+    liftT = dropAt === null ? 0 : smooth(clamp((time - dropAt - LIFT_AFTER[0]) / (LIFT_AFTER[1] - LIFT_AFTER[0])));
+    dark = smooth(seg(Ts, E.dark[0], E.dark[1])) * (1 - Math.min(smooth(seg(Ts, E.lift[0], E.lift[1])), liftT));
+    waterIn = smooth(seg(Ts, E.swap[0], E.swap[1]));
     const ball = smooth(seg(Ts, E.ball[0], E.ball[1]));
-    earthOp = ball * (1 - smooth(seg(Ts, E.lift[0] + 0.03, E.lift[1])));
+    earthOp = ball * (1 - waterIn);
     if (Ts > E.ball[0] && Ts < DROP_T + 1.2) {
       const zoom = smooth(seg(Ts, E.zoom[0], E.zoom[1])), turn = smooth(seg(Ts, E.turn[0], E.turn[1]));
       const drift = smooth(seg(Ts, E.drift[0], E.drift[1]));
@@ -822,11 +851,8 @@ function frame(now) {
     } else placeTagPx(tagNino, 0, 0, 0);
   }
   if (pacific) {
-    if (Ts >= DROP_T && dropAt === null) dropAt = prevTs < DROP_T && prevTs > DROP_T - 0.6 && !reduce ? time : time - 30;
-    if (Ts < DROP_T - 0.05) dropAt = null;
-    if (dev && dev.drop != null) dropAt = Ts >= DROP_T ? time - dev.drop : null;
-    const settle = dropAt === null ? 1 : 1 - smooth(clamp((time - dropAt - 1.5) / 1.8));
-    const reveal = waterIn * Math.min(settle, 1 - smooth(seg(Ts, DROP_T + 0.45, DROP_T + 0.95)));
+    // the broken-up Earth stays on the water while it is dark, and fades as the tank shows round it
+    const reveal = waterIn * (1 - Math.max(smooth(seg(Ts, DROP_T + 0.45, DROP_T + 0.95)) * liftT, 1 - dark));
     pacific.update(time, { reveal, dropAt: reduce ? null : dropAt });
     waterLive = dark < 0.01 && Ts > DROP_T + 0.1 && Ts < 10.15;
     if (!waterLive && overWater) { overWater = false; document.documentElement.style.cursor = ""; }
@@ -896,6 +922,20 @@ function frame(now) {
     earthQuad.visible = earthOp > 0.001;
     renderer.autoClear = false;
     renderer.render(overlay, overlayCam);
+    // once the Earth is on the water: the water's Earth and the drop alone over the dark (layer 1), so the drop
+    // falls in the black and no part of the tank shows. Scaled by the dark, so the sum stays one image as it lifts.
+    if (pacific && dark > 0.001 && waterIn > 0.001) {
+      const mask = camera.layers.mask, bg = scene.background;
+      camera.layers.set(1);
+      scene.background = null;
+      renderer.shadowMap.autoUpdate = false;
+      pacific.uniforms.uIso.value = dark;
+      renderer.render(scene, camera);
+      pacific.uniforms.uIso.value = 0;
+      renderer.shadowMap.autoUpdate = true;
+      scene.background = bg;
+      camera.layers.mask = mask;
+    }
     renderer.autoClear = true;
   }
   prevTs = Ts;

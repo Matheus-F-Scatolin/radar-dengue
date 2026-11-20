@@ -10,6 +10,8 @@
 //   pw.update(time, { reveal, dropAt });            // every frame; pure in its arguments, so scrubbing works
 //   pw.touch(x, z, time, tap);                      // the visitor's pointer: a faint ripple, or (tap) a drop
 //                                                   // falling there; larvae near it take fright and dive
+//   pw.isolate                                      // the water and drop meshes app.js draws alone over the
+//                                                   // dark (with uniforms.uIso > 0 the water shows only its Earth)
 //
 // Draw calls added: larvae (1 mesh), pendant drop + falling drop + crown (3 meshes, at most 2 visible at once),
 // splash droplets (1 instanced mesh). The water mesh keeps its draw call but becomes transparent (premultiplied,
@@ -498,7 +500,7 @@ export function makePacificWater({
   /* ----- water material ----- */
   const WU = {
     uGlobe: { value: globe }, uHasGlobe: { value: globe ? 1 : 0 },
-    uTime: { value: 0 }, uReveal: { value: 1 }, uGlow: { value: glow },
+    uTime: { value: 0 }, uReveal: { value: 1 }, uGlow: { value: glow }, uIso: { value: 0 },
     uCenter: { value: new THREE.Vector2(center[0], center[1]) }, uRadius: { value: radius },
     uNorth: { value: nv }, uK: { value: 1 / globeExt },
     uImpact: { value: -1e4 }, uImpactPos: { value: impactXZ },
@@ -527,7 +529,7 @@ export function makePacificWater({
       .replace("#include <common>", `#include <common>
         varying vec3 vWPos;
         uniform sampler2D uGlobe;
-        uniform float uTime, uReveal, uGlow, uRadius, uK, uImpact, uHasGlobe;
+        uniform float uTime, uReveal, uGlow, uRadius, uK, uImpact, uHasGlobe, uIso;
         uniform vec2 uCenter, uNorth, uImpactPos;
         uniform vec4 uStir[${SMAX}];
         uniform vec3 uMen[${LMAX}];
@@ -596,7 +598,7 @@ export function makePacificWater({
           for (int i = 0; i < ${SMAX}; i++) g += ripple(p, uStir[i].xy, uTime - uStir[i].z, uStir[i].w, ring);
           return g;
         }
-        vec2 gSlope; float gRing; vec3 gNW;`)
+        vec2 gSlope; float gRing; vec3 gNW; vec3 gEarth;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         gSlope = waterSlope(vWPos.xz, gRing);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
@@ -618,7 +620,8 @@ export function makePacificWater({
           vec3 earth = texture2D(uGlobe, clamp(uv, 0.0, 1.0)).rgb * inside;
           // ripples break the image up: crests catch it, troughs scatter it
           float brk = clamp(1.0 - smoothstep(0.03, 0.45, sl) * 0.75 + gRing * 0.25, 0.0, 1.6);
-          totalEmissiveRadiance += earth * uGlow * brk * uReveal;
+          gEarth = earth * uGlow * brk * uReveal;
+          totalEmissiveRadiance += gEarth;
           // the crescent of daylight between rim and lid, mirrored where the surface tilts towards it
           vec3 Vw = normalize(cameraPosition - vWPos);
           vec3 Rw = reflect(-Vw, gNW);
@@ -641,6 +644,8 @@ export function makePacificWater({
         // translucent water: the larvae just under the surface read through; Fresnel closes it at grazing
         float fres = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0);
         diffuseColor.a = clamp(mix(0.9, 0.97, uReveal) + fres * 0.6, 0.0, 1.0);
+        // the isolated pass in the dark (app.js): only the mirrored Earth, added onto the black
+        if (uIso > 0.0) { outgoingLight = gEarth * uIso; diffuseColor.a = 0.0; }
         #include <opaque_fragment>`)
       .replace("#include <premultiplied_alpha_fragment>", "// radiance is not scaled by alpha: the surface reflects at full strength");
   };
@@ -885,5 +890,7 @@ export function makePacificWater({
     larvaAnchors: larvae.map((l) => l.anchor.clone()),
     _larvae: larvae, _larvaState: larvaState,
     impactTime: (dropAt) => dropAt + IMPACT,       // when the drop reaches the water
+    // what app.js draws alone over the dark: the water (with uIso set, only its Earth) and the drop
+    isolate: [waterMesh, pendant, drop, crown, drops, tapBeads],
   };
 }

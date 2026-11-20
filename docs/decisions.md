@@ -353,5 +353,26 @@ beat.
   stronger ripple spreads. Larvae within reach of a ripple (when it arrives, at 0.15 m/s) lash and dive, as
   *Aedes* larvae do when the water is disturbed. Ripples use the impact formula from the drop (a GLSL
   `ripple()`), up to 8 at once.
-- **Not fixed.** On phones the Earth lands under the capitals card; the subject is lifted for the tall cards
-  until T 8.9. Untested on real phones.
+- **Superseded the same day** (next section): the dark now holds through the drop, and phones are fixed.
+
+## The drop falls in the dark (20 Nov 2026)
+
+Owner review: on phones the Earth landed hidden behind the capitals card, and the drop should fall while the
+screen is only black with the Earth on the water; the tank's blue rim must not show until after the drop.
+
+- **The dark holds through the drop.** The Earth lands on the water (T 8.0 to 8.3) and hands over to the
+  water's reflection (8.3 to 8.42) in the dark. The dark lifts only when both the scroll is past T 8.87 and the
+  drop has hit: 1.7 to 3.3 s after it starts (it hits at 1.3 s). Scrolling back brings the dark back. The
+  reflection fades exactly as the dark lifts, so the tank shows round a fading Earth.
+- **The water and the drop are drawn alone over the dark.** They sit on layer 1 (with the three lights), and a
+  second scene pass draws only that layer after the dark quad: no background, shadows not redrawn. In that pass
+  the water shader (`uIso`) outputs only its Earth term with alpha 0, so with premultiplied blending it adds
+  onto the black like the overlay did, and outside the Earth the water draws nothing. The pass is scaled by
+  the dark, so the main-scene reflection plus the isolated one stay one image while the dark lifts.
+- **The view is panned to put the Earth on the water at a set height** from its landing to just after the
+  drop: the centre's projected height with no pan sets the view offset. On phones the target is
+  (9.32 − T) screens from the top, clamped to 0.3 to 0.72: it scrolls up with the page in the free band
+  between the capitals card leaving and the slogan coming. On wide screens it sits at 0.62 and a little
+  further right, clear of the slogan. On phones the landing Earth still passes behind the card for about
+  0.15 screens (T 8.1 to 8.25); it cannot reach the free band without crossing it.
+- Untested on real phones.
