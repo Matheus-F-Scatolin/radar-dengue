@@ -328,3 +328,30 @@ Then the line fades and the camera dives back to the tank. The 500 m beat draws 
 starting where this stretch ended. Orbit dives now turn to look at where they land sooner, so the dive does
 not stare at a parapet on the way in. The red over the Pacific was also toned down after review (a lighter mix,
 a darker red), so the ocean still reads under it.
+
+## Flight, hand-off and touching the water (20 Nov 2026)
+
+Owner review of the rooftop flight and the El Niño hand-off, plus a request for something to do in the larvae
+beat.
+
+- **Take-off.** She left the rim too fast (an ease-out). The close flight is now a smoothstep over the same
+  scroll (T 1.12 to 2.6): a slow lift-off and a slow arrival.
+- **No body wobble.** The small positional jitter in flight made the line look detached from her; it is gone.
+  The wings still beat. The 0.6 m bob of the glowing dot over the city is gone too.
+- **Line and dot stay joined.** Both lines draw whole arc-length segments up to her and then one extra vertex
+  exactly on her (the close `Line`) or on the dot (the city `Line2`, whose last segment end is moved), so the
+  line never lags or leads. The dot no longer swells while it fades in.
+- **The city line starts on the rim.** The city path starts where the close flight ended, 1.2 m above the
+  tank, so from the 500 m beat's low camera the line seemed to start off the roof shed. It now begins with
+  60 segments of her close flight, from the rim.
+- **Globe onto the water.** The overlay was affine-mapped, the reflection is in perspective, so during the
+  cross-fade the near half showed a second rim. The overlay quad now takes clip-space corners (the water
+  corners projected with w, scaled to w = 1 at the centre) and lies exactly on the reflection. The Earth also
+  lands fully in the dark first (8.0 to 8.3) and the dark lifts after (8.3 to 8.6); the drop starts at 8.62.
+- **Touching the water** (`pacific.touch`, from T just after the drop to 10.15). A mouse over the water leaves
+  faint ripples; a click or tap drops a small bead that hits the water, a smaller bead hops back out, and a
+  stronger ripple spreads. Larvae within reach of a ripple (when it arrives, at 0.15 m/s) lash and dive, as
+  *Aedes* larvae do when the water is disturbed. Ripples use the impact formula from the drop (a GLSL
+  `ripple()`), up to 8 at once.
+- **Not fixed.** On phones the Earth lands under the capitals card; the subject is lifted for the tall cards
+  until T 8.9. Untested on real phones.

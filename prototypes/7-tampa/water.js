@@ -8,6 +8,8 @@
 //   const pw = makePacificWater({ waterMesh, globe: earth.texture, globeExt: earth.ext });
 //   scene.add(pw.group);
 //   pw.update(time, { reveal, dropAt });            // every frame; pure in its arguments, so scrubbing works
+//   pw.touch(x, z, time, tap);                      // the visitor's pointer: a faint ripple, or (tap) a drop
+//                                                   // falling there; larvae near it take fright and dive
 //
 // Draw calls added: larvae (1 mesh), pendant drop + falling drop + crown (3 meshes, at most 2 visible at once),
 // splash droplets (1 instanced mesh). The water mesh keeps its draw call but becomes transparent (premultiplied,
@@ -16,6 +18,7 @@ import * as THREE from "three";
 
 const DEG = Math.PI / 180;
 const LMAX = 16;                                   // larvae: uniform arrays are sized for this many
+const SMAX = 8;                                    // ripples from the visitor's pointer, at once
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const seg = (x, a, b) => clamp((x - a) / (b - a));
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -389,7 +392,7 @@ export function makePacificWater({
       sA[li * nV + v] = T.S[v]; idA[li * nV + v] = li;
     }
     for (const i of T.I) idx.push(i + li * nV);
-    larvae.push({ anchor, lat: lw2, axis: bw, period: 5.5 + rnd() * 7, off: rnd() * 20, idle: rnd() * 6.28 });
+    larvae.push({ anchor, lat: lw2, axis: bw, period: 5.5 + rnd() * 7, off: rnd() * 20, idle: rnd() * 6.28, fright: -1e4 });
   });
   const lgeo = new THREE.BufferGeometry();
   lgeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
@@ -479,6 +482,15 @@ export function makePacificWater({
       const up = smooth(seg(tau, 0.95, 3.2));
       dive = depth * down * (1 - up);
     }
+    // fright (the visitor's pointer or a ripple reached it): Aedes larvae lash and dive when the water stirs
+    const f = time - L.fright;
+    if (f >= 0 && f < 4) {
+      const env = f < 1.1 ? Math.pow(Math.sin((Math.PI * f) / 1.1), 0.6) : 0;
+      amp += larvaLength * 0.15 * env;
+      ph += f * 6.2832 * 4.2;
+      const depth = 0.018 + 0.01 * hash2(i + 57, Math.floor(L.fright * 10));
+      dive = Math.max(dive, depth * (1 - Math.pow(1 - seg(f, 0.05, 0.6), 2)) * (1 - smooth(seg(f, 1.4, 4))));
+    }
     LV.amp = amp; LV.ph = ph; LV.dive = dive;
     return LV;
   }
@@ -490,6 +502,7 @@ export function makePacificWater({
     uCenter: { value: new THREE.Vector2(center[0], center[1]) }, uRadius: { value: radius },
     uNorth: { value: nv }, uK: { value: 1 / globeExt },
     uImpact: { value: -1e4 }, uImpactPos: { value: impactXZ },
+    uStir: { value: Array.from({ length: SMAX }, () => new THREE.Vector4(0, 0, -1e4, 0)) },   // x, z, start, gain
     uMen: { value: Array.from({ length: LMAX }, () => new THREE.Vector3(0, 0, 0)) },
     uNMen: { value: NL },
     // the opening the water can mirror: inside the rim circle, outside the lid circle, at lid height
@@ -516,6 +529,7 @@ export function makePacificWater({
         uniform sampler2D uGlobe;
         uniform float uTime, uReveal, uGlow, uRadius, uK, uImpact, uHasGlobe;
         uniform vec2 uCenter, uNorth, uImpactPos;
+        uniform vec4 uStir[${SMAX}];
         uniform vec3 uMen[${LMAX}];
         uniform int uNMen;
         uniform float uRimR, uLidR, uLidY;
@@ -550,33 +564,36 @@ export function makePacificWater({
           }
           return g;
         }
+        // rings spreading from where something touched the water, tau s ago; A scales them
+        vec2 ripple(vec2 p, vec2 c, float tau, float A, inout float ring) {
+          if (!(tau > 0.0 && tau < 7.0) || A <= 0.0) return vec2(0.0);
+          vec2 dv = p - c;
+          float d = length(dv) + 1e-5;
+          float dh = 0.0;
+          for (int i = 0; i < 4; i++) {
+            float fi = float(i);
+            float r = 0.15 * (tau - fi * 0.24);
+            if (r <= 0.0) continue;
+            float x = d - r;
+            float sig = 0.006 + 0.010 * (tau - fi * 0.24);
+            float kw = 6.2832 / (0.011 + 0.004 * fi);
+            float amp = A * 0.00095 * exp(-tau / 1.25) * pow(0.72, fi) / sqrt(1.0 + r / 0.015);
+            float gg = exp(-x * x / (sig * sig));
+            dh += amp * (kw * cos(kw * x) - 2.0 * x / (sig * sig) * sin(kw * x)) * gg;
+            ring += amp * kw * gg;
+          }
+          // the first instants: a dimple where it landed
+          float c0 = A * exp(-tau / 0.25) * 0.0016;
+          dh += c0 * (2.0 * d / 0.000036) * exp(-d * d / 0.000036);
+          return dh * dv / d;
+        }
         vec2 waterSlope(vec2 p, out float ring) {
           vec2 g = vec2(0.0);
           ring = 0.0;
           g += 0.004 * vec2(sin(p.x * 23.0 + uTime * 0.35) * cos(p.y * 17.0 - uTime * 0.27),
                             cos(p.x * 19.0 - uTime * 0.31) * sin(p.y * 29.0 + uTime * 0.22));
-          float tau = uTime - uImpact;
-          if (tau > 0.0 && tau < 7.0) {
-            vec2 dv = p - uImpactPos;
-            float d = length(dv) + 1e-5;
-            float dh = 0.0;
-            for (int i = 0; i < 4; i++) {
-              float fi = float(i);
-              float r = 0.15 * (tau - fi * 0.24);
-              if (r <= 0.0) continue;
-              float x = d - r;
-              float sig = 0.006 + 0.010 * (tau - fi * 0.24);
-              float kw = 6.2832 / (0.011 + 0.004 * fi);
-              float amp = 0.00095 * exp(-tau / 1.25) * pow(0.72, fi) / sqrt(1.0 + r / 0.015);
-              float gg = exp(-x * x / (sig * sig));
-              dh += amp * (kw * cos(kw * x) - 2.0 * x / (sig * sig) * sin(kw * x)) * gg;
-              ring += amp * kw * gg;
-            }
-            // the first instants: a dimple where it landed
-            float c0 = exp(-tau / 0.25) * 0.0016;
-            dh += c0 * (2.0 * d / 0.000036) * exp(-d * d / 0.000036);
-            g += dh * dv / d;
-          }
+          g += ripple(p, uImpactPos, uTime - uImpact, 1.0, ring);
+          for (int i = 0; i < ${SMAX}; i++) g += ripple(p, uStir[i].xy, uTime - uStir[i].z, uStir[i].w, ring);
           return g;
         }
         vec2 gSlope; float gRing; vec3 gNW;`)
@@ -800,6 +817,48 @@ export function makePacificWater({
     drops.instanceMatrix.needsUpdate = true;
   }
 
+  /* ----- the visitor's touches: ripples, a bead falling where they tap, frightened larvae ----- */
+  const TAP_H = 0.035, TAP_FALL = 0.32, TAP_R = 0.0016, HOP_T = 0.5;
+  const taps = [];                                 // { x, z, t0 } of beads falling or hopping back
+  const tapBeads = new THREE.InstancedMesh(sphereGeo, dropMat, 8);
+  tapBeads.name = "TapBeads";
+  tapBeads.frustumCulled = false;
+  tapBeads.renderOrder = 3;
+  group.add(tapBeads);
+  let stirN = 0;
+  function stir(x, z, t, gain) {
+    WU.uStir.value[stirN++ % SMAX].set(x, z, t, gain);
+    // the rings frighten the larvae they reach (the first ring travels at 0.15 m/s)
+    const reach = 0.012 + gain * 0.04;
+    for (const L of larvae) {
+      const d = Math.hypot(L.anchor.x - x, L.anchor.z - z);
+      if (d < reach && !(L.fright > t - 3)) L.fright = t + d / 0.15;
+    }
+  }
+  function touch(x, z, time, tap = false) {
+    if (tap) {
+      taps.push({ x, z, t0: time });
+      if (taps.length > 4) taps.shift();
+      stir(x, z, time + TAP_FALL, 0.75);
+    } else stir(x, z, time, 0.18);
+  }
+  function updateTaps(time) {
+    for (let i = 0; i < 8; i++) tapBeads.setMatrixAt(i, zero);
+    taps.forEach((tp, j) => {
+      const u = time - tp.t0;
+      if (u < 0) return;
+      if (u < TAP_FALL) {                          // falling, a touch stretched
+        const k = u / TAP_FALL;
+        tapBeads.setMatrixAt(j * 2, mtx.compose(vP.set(tp.x, surfY + TAP_R + TAP_H * (1 - k * k), tp.z), q0,
+          vS.set(TAP_R * 0.92, TAP_R * 1.18, TAP_R * 0.92)));
+      } else if (u < TAP_FALL + HOP_T) {           // a small bead hops back out of the water and falls in again
+        const v = (u - TAP_FALL) / HOP_T, r = TAP_R * 0.55;
+        tapBeads.setMatrixAt(j * 2 + 1, mtx.compose(vP.set(tp.x, surfY + 0.007 * Math.sin(Math.PI * v), tp.z), q0, vS.set(r, r, r)));
+      }
+    });
+    tapBeads.instanceMatrix.needsUpdate = true;
+  }
+
   /* ----- per frame ----- */
   function update(time, { reveal = 1, dropAt = null } = {}) {
     WU.uTime.value = time;
@@ -813,11 +872,12 @@ export function makePacificWater({
       WU.uMen.value[i].set(L.anchor.x, L.anchor.z, 1 - smooth(seg(s.dive, 0.0005, 0.003)));
     }
     updateDrop(time, dropAt);
+    updateTaps(time);
   }
   update(0, { reveal: 1, dropAt: null });
 
   return {
-    group, update,
+    group, update, touch,
     uniforms: WU,                                  // tuning: uGlow, uCenter, uRadius, uNorth live
     globeAt: { center: new THREE.Vector3(center[0], surfY, center[1]), radius,
       north: new THREE.Vector3(nv.x, 0, nv.y), east: new THREE.Vector3(-nv.y, 0, nv.x) },

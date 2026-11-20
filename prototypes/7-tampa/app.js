@@ -134,7 +134,7 @@ let Ts = 0;           // set after the first layout()
 
 /* ---------- choreography ---------- */
 // Beats, in screens scrolled. index.html has one 100vh section per screen; a card is centred at its index.
-const DROP_T = 8.55;            // the drop starts to form (after the capitals card)
+const DROP_T = 8.62;            // the drop starts to form (after the capitals card)
 const OUT = [2.6, 3.8];         // over the rooftops she flies on along the city flight path, drawing its line...
 const OUT_M = 120;              // ...for about this many metres; the rest is drawn in the 500 m beat
 const B = {
@@ -156,8 +156,8 @@ const E = {
   warm: [5.6, 5.9],             // the sea-surface anomaly
   box: [5.72, 5.96],            // the Niño 3.4 box draws on
   drift: [6.0, 8.2],            // a slow turn while the cards pass
-  land: [8.12, 8.42],           // the Earth moves onto the water...
-  lift: [8.24, 8.46],           // ...as the dark lifts and the tank shows again
+  land: [8.0, 8.3],             // the Earth moves onto the water, still in the dark...
+  lift: [8.3, 8.6],             // ...then the dark lifts and the tank shows round its reflection
 };
 const LON = [-50, -60, -134, -140], LAT = [-14, -12, -3, -3];   // zoom start, zoom end, after the turn, after the drift
 
@@ -200,7 +200,7 @@ function buildKeys() {
     k(3.80, ROOF.p.clone().addScaledVector(dir, 22), ROOF.t.clone().addScaledVector(dir, 30), { f: 1.05, c: 1 }),
     k(4.30, V(-2.0, 1.55, 0.55), V(-0.6, 0.88, 0.0), { f: 1.1, c: 0, orb: true }),
     k(4.70, GAP_OUT.p, GAP_OUT.t, { f: 1.2, s: 0.4 }),
-    k(5.05, INSIDE.p, INSIDE.t, { f: 1.33, s: 0.2 }),                   // hidden by the dark from 4.8 to 8.24
+    k(5.05, INSIDE.p, INSIDE.t, { f: 1.33, s: 0.2 }),                   // hidden by the dark from 4.8 to 8.3
     k(8.10, INSIDE.p, INSIDE.t, { f: 1.33, s: 0.2 }),
     k(8.45, V(-0.565, 0.848, 0.0), INSIDE.t, { f: 1.33, s: 0.2 }),
     k(8.80, V(-0.6, 0.83, 0.04), DROP_VIEW, { f: 1.45, s: 0.15 }),       // the drop: lid underside to water
@@ -308,8 +308,11 @@ function patchMaterial(m) {
 
 /* ---------- small flight trail (scene 1): a thin warm line drawn behind her ---------- */
 const TRAIL_N = 400;
+const CITY_PRE = 60;                                     // segments of her tank flight at the head of the city line
+const trailSrc = flight.getSpacedPoints(TRAIL_N - 1);    // TRAIL_N points
+let trailTip = -1;                                     // the vertex currently moved onto her
 const trail = new THREE.Line(
-  new THREE.BufferGeometry().setFromPoints(flight.getSpacedPoints(TRAIL_N - 1)),
+  new THREE.BufferGeometry().setFromPoints([...trailSrc, trailSrc[TRAIL_N - 1]]),
   new THREE.LineBasicMaterial({ color: 0xff8a3d, transparent: true, opacity: 0.55, depthWrite: false, fog: false }),
 );
 trail.geometry.setDrawRange(0, 0);
@@ -324,16 +327,16 @@ function glowPoints(positions, color, size) {
   g.setAttribute("aOn", new THREE.Float32BufferAttribute(new Float32Array(n), 1));
   g.setAttribute("aPh", new THREE.Float32BufferAttribute(positions.map((_, i) => (i * 0.618) % 1), 1));
   const m = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uSize: { value: size }, uCol: { value: new THREE.Color(color) } },
+    uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uSize: { value: size }, uGrow: { value: 1.2 }, uCol: { value: new THREE.Color(color) } },
     vertexShader: /* glsl */ `
       attribute float aOn; attribute float aPh;
-      uniform float uTime, uPx, uSize;
+      uniform float uTime, uPx, uSize, uGrow;
       varying float vOn; varying float vPulse;
       void main() {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         vOn = aOn;
         vPulse = fract(uTime * 0.45 + aPh);
-        gl_PointSize = uSize * uPx * mix(2.2, 1.0, aOn) * step(0.001, aOn);
+        gl_PointSize = uSize * uPx * mix(1.0 + uGrow, 1.0, aOn) * step(0.001, aOn);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uCol;
@@ -407,8 +410,8 @@ function placeTagPx(e, x, y, alpha) {               // a label at a screen point
 }
 
 /* ---------- the dark and the Earth, drawn over the scene (El Niño) ---------- */
-// The Earth is a render target (water.js); this quad shows it anywhere on screen through an affine map, so it can
-// glide onto its reflection in the water. Both pass through the same tone mapping as the scene.
+// The Earth is a render target (water.js); this quad shows it anywhere on screen. Its corners are clip-space
+// points, so on the water it is drawn in true perspective and lies exactly on its reflection. Both pass through the same tone mapping as the scene.
 const overlay = new THREE.Scene(), overlayCam = new THREE.Camera();
 const darkQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   uniforms: { uA: { value: 0 }, uCol: { value: BG.clone() } },
@@ -417,10 +420,13 @@ const darkQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderM
   transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
 }));
 const earthQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-  uniforms: { uTex: { value: null }, uOp: { value: 0 }, uC: { value: new THREE.Vector2() },
-    uA: { value: new THREE.Vector2() }, uB: { value: new THREE.Vector2() } },
-  vertexShader: `uniform vec2 uC, uA, uB; varying vec2 vUv;
-    void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(uC + uA * position.x + uB * position.y, 0.0, 1.0); }`,
+  uniforms: { uTex: { value: null }, uOp: { value: 0 }, uQ: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } },
+  vertexShader: `uniform vec4 uQ[4]; varying vec2 vUv;
+    void main() {
+      vUv = position.xy * 0.5 + 0.5;
+      vec4 p = mix(mix(uQ[0], uQ[1], vUv.x), mix(uQ[2], uQ[3], vUv.x), vUv.y);
+      gl_Position = vec4(p.xy, 0.0, p.w);
+    }`,
   fragmentShader: `uniform sampler2D uTex; uniform float uOp; varying vec2 vUv;
     void main() {
       gl_FragColor = vec4(texture2D(uTex, vUv).rgb, uOp);
@@ -430,12 +436,12 @@ const earthQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.Shader
   transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
 }));
 for (const [i, m] of [darkQuad, earthQuad].entries()) { m.frustumCulled = false; m.renderOrder = i; overlay.add(m); }
-const _gc = V(0, 0, 0), _ge = V(0, 0, 0), _gn = V(0, 0, 0);
+const _q4 = new THREE.Vector4(), _m4 = new THREE.Matrix4(), CORNER = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 
 /* ---------- load ---------- */
 let mosq = null, pivot = null, wings = [], legs = [], waterMesh = null, slab = null;
 let city = null, pacific = null, earth = null, places = null, placeBeams = null, placeTags = [], cityTrail = null, cityTrailN = 0;
-let cityCurve = null, bugDot = null, cityOut = 0;
+let cityCurve = null, bugDot = null, cityOut = 0, cityPts = null, cityTip = -1;
 const loader = new GLTFLoader();
 const draco = new DRACOLoader();
 draco.setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/");
@@ -552,8 +558,11 @@ Promise.all([
       placeTags = picked.map((s) => ({ s, e: makeTag(s.label || PLACE_LABEL[s.kind] || s.kind, "place" + (s.pos.x < -60 ? " left" : "")) }));
       cityCurve = new THREE.CatmullRomCurve3(city.flightPath, false, "catmullrom", 0.5);
       const pts = cityCurve.getSpacedPoints(600);
+      // the line starts on the tank's rim: her short flight above the tank first, then the city path
+      const pre = flight.getSpacedPoints(CITY_PRE).slice(0, -1);
       const lg = new LineGeometry();
-      lg.setPositions(pts.flatMap((p) => [p.x, p.y, p.z]));
+      cityPts = [...pre, ...pts].flatMap((p) => [p.x, p.y, p.z]);
+      lg.setPositions(cityPts);
       const lm = new LineMaterial({ color: 0xff8a3d, linewidth: 2.2, transparent: true, opacity: 0.9, depthWrite: false, fog: false });
       lineMats.push(lm);
       lm.resolution.set(W, H);
@@ -566,6 +575,7 @@ Promise.all([
       cityTrail.renderOrder = 3;
       scene.add(cityTrail);
       bugDot = glowPoints([V(0, 0, 0)], 0xff8a3d, 26);
+      bugDot.material.uniforms.uGrow.value = 0;     // fades in where she is, without swelling
       scene.add(bugDot);
     } catch (e) {
       console.error("city failed:", e);
@@ -641,6 +651,32 @@ function placeRingButton(alpha) {
   if (!ringBtn._on) { ringBtn.classList.add("on"); ringBtn._on = true; }
 }
 
+/* ---------- touching the water (the drop and the larvae beats) ---------- */
+// The pointer over the water leaves faint ripples and frightens the larvae near it; a click or tap drops a bead.
+let nowT = 0, waterLive = false, stirAt = -1, lastStir = null, overWater = false;
+const _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(), _hit = V(0, 0, 0);
+function waterPoint(e) {
+  if (!pacific || !waterLive || (e.target.closest && e.target.closest("a, .card, button"))) return null;
+  _ndc.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+  _ray.setFromCamera(_ndc, camera);
+  const { origin: o, direction: d } = _ray.ray;
+  if (d.y > -1e-4) return null;
+  const k = (pacific.surfaceY - o.y) / d.y;
+  _hit.copy(o).addScaledVector(d, k);
+  return Math.hypot(_hit.x, _hit.z) < 0.64 ? _hit : null;   // inside the tank wall
+}
+addEventListener("pointermove", (e) => {
+  const p = e.pointerType === "mouse" ? waterPoint(e) : null;
+  if (!!p !== overWater) { overWater = !!p; document.documentElement.style.cursor = p ? "pointer" : ""; }
+  if (!p || nowT - stirAt < 0.09 || (lastStir && Math.hypot(p.x - lastStir.x, p.z - lastStir.z) < 0.004)) return;
+  pacific.touch(p.x, p.z, nowT, false);
+  stirAt = nowT; lastStir = { x: p.x, z: p.z };
+}, { passive: true });
+addEventListener("click", (e) => {
+  const p = waterPoint(e);
+  if (p) pacific.touch(p.x, p.z, nowT, true);
+});
+
 /* ---------- loop ---------- */
 const t0 = performance.now();
 const look = new THREE.Vector3(), tmp = new THREE.Vector3();
@@ -659,6 +695,7 @@ function fitShadow(center, d) {
 function frame(now) {
   const time = dev && dev.time != null ? dev.time : (now - t0) / 1000;
   const T = dev && dev.T != null ? dev.T : scrollT();
+  nowT = time;
   Ts = reduce || (dev && dev.T != null) ? T : Ts + (T - Ts) * 0.1;
   if (!(Math.abs(T - Ts) >= 0.0005)) Ts = T;          // also resets a NaN
 
@@ -674,14 +711,18 @@ function frame(now) {
     const dir = emerge.getTangent(Math.min(intro, 0.999)).lerp(PERCH_DIR, smooth(seg(intro, 0.6, 1))).normalize();
     heading = pos.clone().add(dir);
   } else {
-    const u = 1 - Math.pow(1 - fly, 1.8);           // quick lift-off, slow arrival
+    const u = smooth(fly);                          // a slow lift-off and a slow arrival
     pos = flight.getPointAt(u);
     const lift = smooth(seg(fly, 0, 0.06));         // turn from the rim into the climb instead of snapping
     heading = pos.clone().add(flight.getTangentAt(Math.min(u, 0.999)).lerp(PERCH_DIR, 1 - lift).normalize());
-    trail.geometry.setDrawRange(0, Math.floor(u * TRAIL_N));
-    if (!reduce) {
-      pos.add(V(Math.sin(time * 9) * 0.004, Math.sin(time * 13) * 0.006, Math.cos(time * 11) * 0.004));
-    }
+    // the spaced points up to her, then one vertex exactly on her, so the line never lags or leads
+    const k = Math.min(TRAIL_N - 1, Math.floor(u * (TRAIL_N - 1)));
+    const ta = trail.geometry.attributes.position;
+    if (trailTip >= 0 && trailTip < TRAIL_N) ta.setXYZ(trailTip, trailSrc[trailTip].x, trailSrc[trailTip].y, trailSrc[trailTip].z);
+    trailTip = k + 1;
+    ta.setXYZ(trailTip, pos.x, pos.y, pos.z);
+    ta.needsUpdate = true;
+    trail.geometry.setDrawRange(0, k + 2);
   }
   pivot.position.copy(pos);
   pivot.lookAt(heading);
@@ -759,19 +800,20 @@ function frame(now) {
       const cx = W * (mobile ? 0.5 : 0.655);
       const cy = H * (mobile ? lerp(lerp(0.42, 0.245, smooth(seg(Ts, 5.4, 5.95))), 0.165, k8) : 0.5);
       const U = earthQuad.material.uniforms, X = earth.ext;
-      U.uC.value.set((cx / W) * 2 - 1, 1 - (cy / H) * 2);
-      U.uA.value.set((R * X * 2) / W, 0);
-      U.uB.value.set(0, (R * X * 2) / H);
-      // then onto the water: the same image, where the water mirrors it
+      const ncx = (cx / W) * 2 - 1, ncy = 1 - (cy / H) * 2, ax = (R * X * 2) / W, by = (R * X * 2) / H;
+      for (let i = 0; i < 4; i++) U.uQ.value[i].set(ncx + ax * CORNER[i][0], ncy + by * CORNER[i][1], 0, 1);
+      // then onto the water: the same image, where the water mirrors it, in perspective
       const land = smooth(seg(Ts, E.land[0], E.land[1]));
       if (land > 0) {
         const g = pacific.globeAt;
-        _gc.copy(g.center).project(camera);
-        _ge.copy(g.center).addScaledVector(g.east, g.radius).project(camera);
-        _gn.copy(g.center).addScaledVector(g.north, g.radius).project(camera);
-        U.uC.value.lerp(tmp.set(_gc.x, _gc.y, 0), land);
-        U.uA.value.lerp(tmp.set((_ge.x - _gc.x) * X, (_ge.y - _gc.y) * X, 0), land);
-        U.uB.value.lerp(tmp.set((_gn.x - _gc.x) * X, (_gn.y - _gc.y) * X, 0), land);
+        camera.updateMatrixWorld();
+        _m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        const wc = _q4.set(g.center.x, g.center.y, g.center.z, 1).applyMatrix4(_m4).w;   // scale to w = 1 at the centre
+        for (let i = 0; i < 4; i++) {
+          tmp.copy(g.center).addScaledVector(g.east, g.radius * X * CORNER[i][0]).addScaledVector(g.north, g.radius * X * CORNER[i][1]);
+          _q4.set(tmp.x, tmp.y, tmp.z, 1).applyMatrix4(_m4).multiplyScalar(1 / wc);
+          U.uQ.value[i].lerp(_q4, land);
+        }
       }
       U.uOp.value = earthOp;
       // the Niño 3.4 label, at the box's north-west corner
@@ -786,6 +828,8 @@ function frame(now) {
     const settle = dropAt === null ? 1 : 1 - smooth(clamp((time - dropAt - 1.5) / 1.8));
     const reveal = waterIn * Math.min(settle, 1 - smooth(seg(Ts, DROP_T + 0.45, DROP_T + 0.95)));
     pacific.update(time, { reveal, dropAt: reduce ? null : dropAt });
+    waterLive = dark < 0.01 && Ts > DROP_T + 0.1 && Ts < 10.15;
+    if (!waterLive && overWater) { overWater = false; document.documentElement.style.cursor = ""; }
   }
 
   /* --- the city beats: the flight, the ring, the sweep, the places --- */
@@ -793,11 +837,17 @@ function frame(now) {
     // her flight: the first stretch over the rooftops (OUT), the rest in the 500 m beat, continuing from there
     const early = Ts < 6;
     const tr = early ? cityOut * smooth(seg(Ts, OUT[0], OUT[1])) : lerp(cityOut, 1, smooth(seg(Ts, B.trail[0], B.trail[1])));
-    cityTrail.geometry.instanceCount = Math.floor(tr * cityTrailN);
+    const head = Ts < OUT[0] ? pos.clone() : cityCurve.getPointAt(Math.max(0.0001, tr));
+    // whole segments up to the dot, then one more whose end is moved onto the dot
+    const c = Math.min(cityTrailN - 1, Math.floor(tr * cityTrailN));
+    const ib = cityTrail.geometry.attributes.instanceStart.data, ia = ib.array;
+    if (cityTip >= 0) for (let j = 0; j < 3; j++) ia[cityTip * 6 + 3 + j] = cityPts[cityTip * 3 + 3 + j];
+    cityTip = CITY_PRE + c;
+    ia[cityTip * 6 + 3] = head.x; ia[cityTip * 6 + 4] = head.y; ia[cityTip * 6 + 5] = head.z;
+    ib.needsUpdate = true;
+    cityTrail.geometry.instanceCount = CITY_PRE + (tr > 0 ? c + 1 : 0);
     cityTrail.material.opacity = 0.9 * (early ? away : 1) * (1 - 0.6 * smooth(seg(Ts, B.sweep[0], B.sweep[1]))) * (1 - smooth(seg(Ts, B.button[0], B.button[1])));
     cityTrail.visible = early ? Ts > OUT[0] && away > 0.005 : Ts > 10.3;
-    const head = Ts < OUT[0] ? pos.clone() : cityCurve.getPointAt(Math.max(0.0001, tr));
-    if (!reduce) head.y += Math.sin(time * 3.1) * 0.6 * (early ? smooth(seg(Ts, OUT[0], OUT[0] + 0.2)) : 1);
     bugDot.geometry.attributes.position.setXYZ(0, head.x, head.y, head.z);
     bugDot.geometry.attributes.position.needsUpdate = true;
     bugDot.geometry.attributes.aOn.setX(0, early ? smooth(seg(Ts, OUT[0] - 0.12, OUT[0] + 0.02)) * away : Ts > 10.3 && Ts < B.button[1] ? 1 : 0);
