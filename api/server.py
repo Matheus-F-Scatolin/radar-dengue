@@ -1,7 +1,8 @@
 """Local backend for the Radar Dengue demo: scan any point, walking route by street, place names.
 
 Run:  .venv/bin/python -I api/server.py [--port 8765]
-Then open http://localhost:8765/ (the demo is served from demo/).
+Then open http://localhost:8765/ (the demo is served from demo/), or the landing page at
+http://localhost:8765/prototypes/7-tampa/ (its buttons open the demo at /demo/, on this same server).
 
 Endpoints
   GET  /scan?lat=&lon=&radius=500   202 + progress while the scan runs, 200 + the demo JSON when done
@@ -652,6 +653,21 @@ class Handler(SimpleHTTPRequestHandler):
 
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(DEMO), **kw)
+
+    # The demo is the site root; /demo/ is the same folder (the landing page links there) and /prototypes/ serves
+    # the landing page prototypes, so one server runs both and the demo finds its API on the same origin.
+    MOUNTS = (("/demo/", DEMO), ("/prototypes/", ROOT / "prototypes"))
+
+    def translate_path(self, path):
+        for prefix, folder in self.MOUNTS:
+            if path.startswith(prefix):
+                saved = self.directory
+                self.directory = str(folder)
+                try:
+                    return super().translate_path("/" + path[len(prefix):])   # still drops any ".." parts
+                finally:
+                    self.directory = saved
+        return super().translate_path(path)
 
     def log_message(self, fmt, *args):  # path only: the query string can hold a location
         pass

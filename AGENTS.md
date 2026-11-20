@@ -45,6 +45,9 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 .venv/bin/python -I api/server.py                          # http://localhost:8765/, serves demo/ too
 ```
 
+- The landing page runs on the same server at <http://localhost:8765/prototypes/7-tampa/>; its buttons open the
+  demo at `/demo/`. A plain static server shows the page, but the demo then has no API.
+
 - Scans are cached in `api/cache/` (gitignored). Bump the data version when the scan output changes, so old
   cached scans run again.
 - The exact spot a person shares never leaves the browser; the server sees a rounded point and logs no
