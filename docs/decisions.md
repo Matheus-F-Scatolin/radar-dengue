@@ -317,3 +317,14 @@ it, and a large specular highlight over it. It is now a plain Earth in the dark,
   service from `world.topo.bathy.200412.3x5400x2700.jpg`. NASA imagery is public domain; credited in the footer.
 - **Copy.** "o retângulo no reflexo" became "o retângulo no globo".
 - **Untested.** Real phones, Safari and Firefox; the headless screenshots use software GL.
+
+## The flight over the rooftops (20 Nov 2026)
+
+The owner found the zoom after the 2024 card aimless: the camera rose to about 900 m (T 3.7) and dove straight
+back into the tank. Now it stops rising at the 2024 card (T 3), about 90 m off, standing behind the tank and
+looking the way she flies. She leaves the tank as a glowing dot (`bugDot`) and flies on along the first 120 m of
+the city flight path (T 2.6 to 3.8), drawing its line into the neighbourhood while the camera eases after her.
+Then the line fades and the camera dives back to the tank. The 500 m beat draws the rest of the same path,
+starting where this stretch ended. Orbit dives now turn to look at where they land sooner, so the dive does
+not stare at a parapet on the way in. The red over the Pacific was also toned down after review (a lighter mix,
+a darker red), so the ocean still reads under it.

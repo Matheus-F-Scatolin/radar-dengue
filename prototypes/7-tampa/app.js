@@ -1,10 +1,11 @@
 // Prototype 7, "A tampa": the whole landing page as one scroll-driven three.js scene.
 //  1. A water tank with its lid pushed aside; a mosquito climbs out of the gap and flies off. "Ela nasceu aqui."
-//  2. The camera rises over the rooftops (city.js); the 2024 record.
+//  2. The camera rises over the rooftops (city.js) and stops there: the 2024 record. She flies on across the
+//     neighbourhood, drawing a line, and the camera follows her for a while.
 //  3. It dives back through the gap into the dark: a small ball grows into the Earth, turns to the Pacific and
 //     its warm anomaly shows (water.js). NOAA, Health Ministry and capitals cards. The Earth settles onto the
 //     water as its reflection; a drop falls, the reflection breaks up and the larvae show.
-//  4. Back up high: the mosquito's flight runs short and a 500 m ring closes on the ground (CDC, Rio study).
+//  4. Back up high: the rest of her flight, and a 500 m ring closes on the ground (CDC, Rio study).
 //  5. A radar sweep lights up places to check inside the ring.
 //  6. The ring becomes the button: "Veja os seus 500 m".
 // Models: tampa.glb (build_scene.py) and mosquito.glb (build_mosquito.py), both Blender. Data: data.js (prep.py).
@@ -134,6 +135,8 @@ let Ts = 0;           // set after the first layout()
 /* ---------- choreography ---------- */
 // Beats, in screens scrolled. index.html has one 100vh section per screen; a card is centred at its index.
 const DROP_T = 8.55;            // the drop starts to form (after the capitals card)
+const OUT = [2.6, 3.8];         // over the rooftops she flies on along the city flight path, drawing its line...
+const OUT_M = 120;              // ...for about this many metres; the rest is drawn in the 500 m beat
 const B = {
   trail: [10.4, 11.0],          // the mosquito's flight over the city
   ring: [10.95, 11.55],         // the 500 m ring closes
@@ -166,7 +169,6 @@ const flight = new THREE.CatmullRomCurve3([
   PERCH, V(-0.80, 0.97, 0.07), V(-0.96, 1.07, 0.28), V(-1.02, 1.32, 0.55), V(-0.62, 1.66, 0.62),
   V(-0.02, 1.86, 0.22), V(0.30, 1.98, -0.38), V(-0.15, 2.08, -0.68),
 ], false, "catmullrom", 0.4);
-const HOVER = V(-0.15, 2.08, -0.68);
 let GROUND = -6.2;                                  // street level, from city.js
 
 // Camera keys: T in screens; p position, t target, f fov factor, c city fog (0 tank, 1 city), s shake.
@@ -183,6 +185,10 @@ function buildKeys() {
   const dTop = (500 * (H / 2)) / (rPx * Math.tan(fov / 2));
   const top = V(-0.16, 1, 0.1).normalize().multiplyScalar(dTop);
   const k = (T, p, t, o = {}) => ({ T, p, t, f: 1, c: 0, s: 1, orb: false, ...o });
+  // over the rooftops the camera stands behind the tank and looks the way she flies, so her line runs off into
+  // the neighbourhood; it eases a little after her, then dives back to the tank
+  const dir = (cityCurve ? cityCurve.getPointAt(cityOut).sub(cityCurve.getPointAt(0)) : V(0.8, 0, 0.6)).setY(0).normalize();
+  const ROOF = { p: dir.clone().multiplyScalar(-48).setY(46), t: dir.clone().multiplyScalar(32).setY(-5) };
   KEYS = [
     k(0.00, V(-2.55, 1.6, 1.75), V(-0.38, 0.7, 0.0)),
     k(0.22, V(-2.55, 1.6, 1.75), V(-0.38, 0.7, 0.0)),
@@ -190,8 +196,8 @@ function buildKeys() {
     k(1.12, V(-1.03, 0.965, 0.048), V(-0.748, 0.885, 0.0), { f: 0.9 }),
     k(1.50, V(-1.55, 1.25, 0.95), V(-0.85, 1.05, 0.25)),
     k(2.25, V(-3.8, 5.6, 5.2), V(0.0, 0.7, 0.0), { f: 1.05, c: 0.1, orb: true }),
-    k(3.00, V(-36, 22, 44), V(16, -5, -18), { f: 1.05, c: 1, orb: true }),
-    k(3.70, V(-430, 470, 600), V(0, GROUND, 0), { c: 1, orb: true }),
+    k(3.00, ROOF.p, ROOF.t, { f: 1.05, c: 1, orb: true }),
+    k(3.80, ROOF.p.clone().addScaledVector(dir, 22), ROOF.t.clone().addScaledVector(dir, 30), { f: 1.05, c: 1 }),
     k(4.30, V(-2.0, 1.55, 0.55), V(-0.6, 0.88, 0.0), { f: 1.1, c: 0, orb: true }),
     k(4.70, GAP_OUT.p, GAP_OUT.t, { f: 1.2, s: 0.4 }),
     k(5.05, INSIDE.p, INSIDE.t, { f: 1.33, s: 0.2 }),                   // hidden by the dark from 4.8 to 8.24
@@ -223,7 +229,8 @@ function cameraAt(T) {
     const el = lerp(Math.asin(oa.y / da), Math.asin(ob.y / db), s), az = aza + dAz * s, d = da * Math.pow(db / da, s);
     // the target follows the distance, not the scroll: rising out of the tank it stays on the tank until the camera
     // is far enough for the city target to make sense, and diving in it reaches the tank early
-    const w = Math.abs(db - da) > 1e-3 ? clamp((d - da) / (db - da)) : s;
+    let w = Math.abs(db - da) > 1e-3 ? clamp((d - da) / (db - da)) : s;
+    if (db < da) w = Math.pow(w, 0.25);              // diving in, look at where it lands sooner
     t = a.t.clone().lerp(b.t, w);
     p = t.clone().add(_o.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).multiplyScalar(d));
   } else {
@@ -428,7 +435,7 @@ const _gc = V(0, 0, 0), _ge = V(0, 0, 0), _gn = V(0, 0, 0);
 /* ---------- load ---------- */
 let mosq = null, pivot = null, wings = [], legs = [], waterMesh = null, slab = null;
 let city = null, pacific = null, earth = null, places = null, placeBeams = null, placeTags = [], cityTrail = null, cityTrailN = 0;
-let cityCurve = null, bugDot = null;
+let cityCurve = null, bugDot = null, cityOut = 0;
 const loader = new GLTFLoader();
 const draco = new DRACOLoader();
 draco.setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/");
@@ -552,6 +559,8 @@ Promise.all([
       lm.resolution.set(W, H);
       cityTrail = new Line2(lg, lm);
       cityTrailN = pts.length - 1;
+      cityOut = Math.min(0.6, OUT_M / cityCurve.getLength());
+      buildKeys();
       cityTrail.geometry.instanceCount = 0;
       cityTrail.frustumCulled = false;
       cityTrail.renderOrder = 3;
@@ -672,19 +681,14 @@ function frame(now) {
     trail.geometry.setDrawRange(0, Math.floor(u * TRAIL_N));
     if (!reduce) {
       pos.add(V(Math.sin(time * 9) * 0.004, Math.sin(time * 13) * 0.006, Math.cos(time * 11) * 0.004));
-      // ease into slow loops over the tank at the end of the path
-      const h = smooth(seg(fly, 0.75, 1));
-      if (h > 0) {
-        const loop = V(Math.sin(time * 0.9) * 0.35, Math.sin(time * 1.3) * 0.1, Math.cos(time * 0.9) * 0.35 - 0.35);
-        pos.lerp(HOVER.clone().add(loop), h);
-        heading.lerp(pos.clone().add(V(Math.cos(time * 0.9), 0, -Math.sin(time * 0.9))), h);
-      }
     }
   }
   pivot.position.copy(pos);
   pivot.lookAt(heading);
-  pivot.visible = Ts < 3.1;                          // gone once the camera is over the city
-  trail.material.opacity = 0.55 * (1 - smooth(seg(Ts, 2.4, 3.0)));
+  // too small to see once the camera is over the rooftops: a glowing dot (bugDot) carries on from here
+  pivot.visible = Ts < (city ? OUT[0] + 0.02 : 3.1);
+  const away = 1 - smooth(seg(Ts, OUT[1] - 0.05, OUT[1] + 0.25));   // her lines fade as the camera dives
+  trail.material.opacity = 0.55 * (city ? away : 1 - smooth(seg(Ts, 2.4, 3.0)));
   trail.visible = trail.material.opacity > 0.005;
 
   // wings: folded at rest, a blur of beats in flight
@@ -786,15 +790,17 @@ function frame(now) {
 
   /* --- the city beats: the flight, the ring, the sweep, the places --- */
   if (city) {
-    const tr = smooth(seg(Ts, B.trail[0], B.trail[1]));
+    // her flight: the first stretch over the rooftops (OUT), the rest in the 500 m beat, continuing from there
+    const early = Ts < 6;
+    const tr = early ? cityOut * smooth(seg(Ts, OUT[0], OUT[1])) : lerp(cityOut, 1, smooth(seg(Ts, B.trail[0], B.trail[1])));
     cityTrail.geometry.instanceCount = Math.floor(tr * cityTrailN);
-    cityTrail.material.opacity = 0.9 * (1 - 0.6 * smooth(seg(Ts, B.sweep[0], B.sweep[1]))) * (1 - smooth(seg(Ts, B.button[0], B.button[1])));
-    cityTrail.visible = tr > 0 && Ts > 10.3;
-    const head = cityCurve.getPointAt(Math.max(0.0001, tr));
-    if (!reduce) head.y += Math.sin(time * 3.1) * 0.6;
+    cityTrail.material.opacity = 0.9 * (early ? away : 1) * (1 - 0.6 * smooth(seg(Ts, B.sweep[0], B.sweep[1]))) * (1 - smooth(seg(Ts, B.button[0], B.button[1])));
+    cityTrail.visible = early ? Ts > OUT[0] && away > 0.005 : Ts > 10.3;
+    const head = Ts < OUT[0] ? pos.clone() : cityCurve.getPointAt(Math.max(0.0001, tr));
+    if (!reduce) head.y += Math.sin(time * 3.1) * 0.6 * (early ? smooth(seg(Ts, OUT[0], OUT[0] + 0.2)) : 1);
     bugDot.geometry.attributes.position.setXYZ(0, head.x, head.y, head.z);
     bugDot.geometry.attributes.position.needsUpdate = true;
-    bugDot.geometry.attributes.aOn.setX(0, Ts > 10.3 && Ts < B.button[1] ? 1 : 0);
+    bugDot.geometry.attributes.aOn.setX(0, early ? smooth(seg(Ts, OUT[0] - 0.12, OUT[0] + 0.02)) * away : Ts > 10.3 && Ts < B.button[1] ? 1 : 0);
     bugDot.geometry.attributes.aOn.needsUpdate = true;
     bugDot.material.uniforms.uTime.value = time;
     bugDot.material.uniforms.uPx.value = renderer.getPixelRatio();
