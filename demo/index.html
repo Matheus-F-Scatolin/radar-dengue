@@ -48,6 +48,7 @@
       <div class="layers" role="group" aria-label="Camadas do mapa">
         <button class="chip chip-heat" data-layer="heat" aria-pressed="false"><i></i>Calor</button>
         <button class="chip chip-low" data-layer="low" aria-pressed="false"><i></i>Terreno baixo</button>
+        <button class="chip chip-care" id="careChip" aria-pressed="true"><i></i>Saúde</button>
       </div>
       <div class="groups" id="groupChips" role="group" aria-label="Lugares no mapa"></div>
       <p class="map-hint" data-only="entry"><span class="hint-desktop">Clique no mapa para escolher um ponto</span><span class="hint-touch">Toque para escolher no mapa</span></p>
@@ -188,6 +189,10 @@
                 <span class="trait-show">Mostrar no mapa</span>
               </span>
             </button>
+          </div>
+          <div id="careSec" hidden>
+            <h3 class="sec">Onde procurar atendimento</h3>
+            <div class="care-box" id="careBox"></div>
           </div>
           <div class="spacer-cta"></div>
         </div>
