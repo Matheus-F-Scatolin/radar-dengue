@@ -250,6 +250,7 @@
         S.hide[g] = !on;
         b.setAttribute('aria-pressed', String(on));
         app.classList.toggle('hide-' + g, !on);
+        packPins();
         buzz(6);
         if (S.screen === 'deck') { renderDeck(); updateProgress(); paintPins(); }
       });
@@ -422,7 +423,9 @@
     if (S.pick) place(pickPin, S.pick.x, S.pick.y);
     sites.forEach(function (s) { if (pinEls[s.id]) place(pinEls[s.id], s.x, s.y); });
     Object.keys(livePins).forEach(function (k) { place(livePins[k].el, livePins[k].x, livePins[k].y); });
+    care.forEach(function (u) { if (u.el) place(u.el, u.x, u.y); });
     mapEl.style.setProperty('--k', p.k);
+    packPins();
     if (instant) { void mapEl.offsetWidth; mapEl.classList.remove('no-anim'); }
     scheduleTiles();
   }
@@ -544,6 +547,7 @@
     var done = [];
     for (var i = 0; i < routeOrder.length; i++) { if (S.P.agent.dec[routeOrder[i]]) done.push(routeOrder[i]); else break; }
     $('#routeDone').setAttribute('points', done.length ? routePts(done) : '');
+    packPins();   // the class names above were rewritten
   }
 
   /* ---------- Map picking: drag to pan, tap to drop the pin, wheel or pinch to zoom ---------- */
@@ -621,6 +625,192 @@
   function onPin(id) {
     buzz(6);
     openDetail(id);
+  }
+
+  /* ---------- Packing: pins that would sit on top of each other show as one badge with their count ----------
+     Worked out again on every camera move, in screen pixels, so zooming in unfolds a badge into its pins and
+     zooming out folds them back. A click on a badge lists its places as cards; the current card's pin and the
+     pins of a hidden group are left out. During a scan the live pins fold the same way, but cannot be opened. */
+  var packEls = {}, PACK_PX = 30, packOpen = null;
+  function packGroups(items, f) {
+    var out = [], left = items.slice(), r2 = PACK_PX * PACK_PX;
+    while (left.length) {
+      var seed = left.shift(), g = [seed], rest = [];
+      left.forEach(function (s) { var dx = (s.x - seed.x) * f, dy = (s.y - seed.y) * f; (dx * dx + dy * dy < r2 ? g : rest).push(s); });
+      left = rest;
+      if (g.length > 1) out.push(g);
+    }
+    return out;
+  }
+  function packPins() {
+    var p = F && S && camPlace(S.cam), live = Object.keys(livePins);
+    var shown = p && (S.screen === 'scan' || S.screen === 'result' || S.screen === 'deck' || S.screen === 'end');
+    var items = [];
+    if (shown && S.scanned) {
+      items = sites.filter(function (s) {
+        var el = pinEls[s.id];
+        return el && el.classList.contains('is-found') && !el.classList.contains('is-current') && !el.classList.contains('is-gone') &&
+          !app.classList.contains('hide-' + s.group);
+      });
+    } else if (shown && live.length) {
+      items = live.map(function (k) { return { id: k, x: livePins[k].x, y: livePins[k].y, group: (livePins[k].el.className.match(/g-(\w+)/) || [])[1], live: true }; });
+    }
+    var groups = shown ? packGroups(items, B * p.k) : [], packed = {}, keep = {};
+    groups.forEach(function (g) {
+      var ids = g.map(function (s) { return s.id; }), key = ids.slice().sort().join(','), x = 0, y = 0;
+      var same = g.every(function (s) { return s.group === g[0].group; }) ? g[0].group : 'mix';
+      g.forEach(function (s) { packed[s.id] = 1; x += s.x / g.length; y += s.y / g.length; });
+      var el = packEls[key];
+      if (!el) {
+        el = packEls[key] = document.createElement('button');
+        el.innerHTML = '<span class="pack-dot"></span>';
+        el.addEventListener('click', function (e) { e.stopPropagation(); if (el._ids) { buzz(6); openPack(el._ids); } });
+        pinsEl.appendChild(el);
+      }
+      el._ids = g[0].live ? null : ids;
+      el.className = 'pack g-' + same + (g[0].live ? ' is-live' : '') + (g.length > 9 ? ' big' : '');
+      el.tabIndex = g[0].live ? -1 : 0;
+      el.setAttribute('aria-label', g.length + ' lugares juntos neste ponto do mapa' + (g[0].live ? '' : ', abrir a lista'));
+      $('.pack-dot', el).textContent = g.length;
+      el.style.transform = 'translate(' + (p.tx + x * B * p.k) + 'px,' + (p.ty + y * B * p.k) + 'px)';
+      keep[key] = 1;
+    });
+    Object.keys(packEls).forEach(function (k) { if (!keep[k]) { packEls[k].remove(); delete packEls[k]; } });
+    sites.forEach(function (s) {
+      var el = pinEls[s.id];
+      if (!el) return;
+      el.classList.toggle('is-packed', !!packed[s.id]);
+      if (packed[s.id]) el.tabIndex = -1;
+    });
+    live.forEach(function (k) { livePins[k].el.classList.toggle('is-packed', !!packed[k]); });
+  }
+  // The cards of one badge: nearest first for a resident, in route order for a health agent.
+  function openPack(ids) {
+    var agent = S.persona === 'agent', p = P();
+    var list = ids.map(function (id) { return byId[id]; }).filter(Boolean);
+    list.sort(function (a, b) { return agent && legs[a.id] && legs[b.id] ? legs[a.id].n - legs[b.id].n : a.dist_m - b.dist_m; });
+    if (!list.length) return;
+    var c = {}, order = [];
+    list.forEach(function (s) { if (!c[s.kind]) order.push(s.kind); c[s.kind] = (c[s.kind] || 0) + 1; });
+    packOpen = ids;
+    openSheet(
+      '<h2 id="sheetTitle">' + list.length + ' lugares juntos</h2>' +
+      '<p class="muted small">' + order.map(function (k) { return nOf(k, c[k]); }).join(' · ') + '. Aproxime o mapa para ver cada um.</p>' +
+      '<ul class="pack-list">' + list.map(function (s) {
+        var d = p.dec[s.id], leg = legs[s.id];
+        return '<li><button class="pk' + (d ? ' is-done' : '') + '" data-id="' + s.id + '">' +
+          '<span class="pk-img" style="background-image:url(' + BASE + s.crop + ')"></span>' +
+          '<span class="pk-txt"><b>' + (agent && leg ? 'Parada ' + leg.n + ' · ' : '') + s.label + '</b>' +
+          '<small>' + s.dist_m + ' m ' + dirName(s.bearing) + (s.priority === 1 ? ' · checar primeiro' : '') + '</small>' +
+          ((s.addr || s.street || '') ? '<small>' + esc((s.addr || s.street || '')) + '</small>' : '') +
+          (d ? '<span class="pk-st">' + icon(def(d).icon) + def(d).done + '</span>' : '') + '</span>' +
+          icon('next', 'pk-go') + '</button></li>';
+      }).join('') + '</ul>',
+      'sheet-pack at-left'
+    );
+    $$('.pk', sheetBody).forEach(function (b) {
+      var id = b.getAttribute('data-id'), pin = pinEls[id];
+      var peek = function (on) { if (pin) pin.classList.toggle('is-peek', on); };
+      b.addEventListener('mouseenter', function () { peek(true); });
+      b.addEventListener('mouseleave', function () { peek(false); });
+      b.addEventListener('focus', function () { peek(true); });
+      b.addEventListener('blur', function () { peek(false); });
+      b.addEventListener('click', function () {
+        buzz(6); peek(false);
+        openDetail(id);
+        // the place opens in the same panel, with the way back to the list on top
+        $('#sheet').classList.add('at-left');
+        sheetBody.insertAdjacentHTML('afterbegin', '<button class="pack-back">' + icon('back') + list.length + ' lugares juntos</button>');
+        $('.pack-back', sheetBody).addEventListener('click', function () { buzz(6); openPack(ids); });
+      });
+    });
+  }
+
+
+  /* ---------- Where to seek care: health units near the scan, from the server's /care (OpenStreetMap) ----------
+     Asked for the scan's rounded centre, as the scan itself; distances are worked out here, from the exact spot,
+     which stays in the browser. The advice shown with a unit is the Health Ministry's text, verbatim (MOH). */
+  var CARE_KIND = { upa: 'UPA', ps: 'Pronto-socorro', ubs: 'Unidade básica de saúde', hospital: 'Hospital' };
+  var CARE_SHORT = { upa: 'UPA', ps: 'PS', ubs: 'UBS', hospital: 'H' };
+  var CARE_CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 3.5h5.6v5.7h5.7v5.6h-5.7v5.7H9.2v-5.7H3.5V9.2h5.7z"/></svg>';
+  var care = [], careEls = [], careReq = 0;
+  function kmTxt(m) { return m < 950 ? Math.round(m / 10) * 10 + ' m' : dec(m / 1000, 1) + ' km'; }
+  function clearCare() {
+    careReq++; care = [];
+    app.classList.remove('has-care');
+    careEls.forEach(function (el) { el.remove(); }); careEls = [];
+    $('#careSec').hidden = true; $('#careBox').innerHTML = '';
+  }
+  function loadCare() {
+    clearCare();
+    if (!D || !D.center || !window.fetch) return;
+    var my = careReq, c = D.center;
+    $('#careSec').hidden = false;
+    $('#careBox').innerHTML = '<p class="muted small">Procurando unidades de saúde por perto…</p>';
+    fetch(API + '/care?lat=' + c.lat.toFixed(3) + '&lon=' + c.lon.toFixed(3))
+      .then(function (r) { if (!r.ok) throw new Error('care'); return r.json(); })
+      .then(function (j) {
+        if (my !== careReq) return;
+        care = (j.units || []).map(function (u, i) {
+          var w = toWorld(u.lat, u.lon);
+          return { i: i, name: u.name, kind: u.kind, pub: !!u.public, lat: u.lat, lon: u.lon, x: w.x, y: w.y,
+                   d: Math.hypot(w.x - YOU.x, w.y - YOU.y) * SIDE };
+        }).sort(function (a, b) { return a.d - b.d; });
+        renderCare();
+      })
+      .catch(function () { if (my === careReq) { $('#careSec').hidden = true; } });   // offline or opened from disk: no list
+  }
+  function renderCare() {
+    careEls.forEach(function (el) { el.remove(); }); careEls = [];
+    if (!care.length) { $('#careBox').innerHTML = '<p class="muted small">O OpenStreetMap não lista hospital, UPA nem unidade básica a até 3 km daqui.</p>'; return; }
+    care.forEach(function (u) {
+      var b = document.createElement('button');
+      b.className = 'care k-' + u.kind;
+      b.setAttribute('aria-label', CARE_KIND[u.kind] + ': ' + u.name + ', a ' + kmTxt(u.d));
+      b.innerHTML = '<span class="care-dot">' + CARE_CROSS + '</span><span class="care-lbl">' + CARE_SHORT[u.kind] + '</span>';
+      b.addEventListener('click', function (e) { e.stopPropagation(); buzz(6); openCare(u); });
+      pinsEl.appendChild(b);
+      careEls.push(b); u.el = b;
+    });
+    $('#careBox').innerHTML = care.slice(0, 4).map(function (u) {
+      return '<button class="care-row" data-i="' + u.i + '"><span class="care-dot">' + CARE_CROSS + '</span>' +
+        '<span class="care-txt"><b>' + esc(u.name) + '</b><small>' + CARE_KIND[u.kind] + ' · ' + kmTxt(u.d) + ' do seu ponto</small></span>' +
+        icon('next', 'pk-go') + '</button>';
+    }).join('') + '<p class="care-src">Fonte: OpenStreetMap. Confirme se a unidade atende pelo SUS e o horário antes de ir.</p>';
+    $$('.care-row', $('#careBox')).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var u = care.filter(function (x) { return String(x.i) === b.getAttribute('data-i'); })[0];
+        buzz(6); showCare(u); openCare(u);
+      });
+    });
+    app.classList.add('has-care');
+    setCam(S.cam, true);
+  }
+  $('#careChip').addEventListener('click', function () {
+    var on = this.getAttribute('aria-pressed') !== 'true';
+    this.setAttribute('aria-pressed', String(on));
+    app.classList.toggle('hide-care', !on);
+    buzz(6);
+  });
+  // Frame your spot and the unit together
+  function showCare(u) {
+    var span = Math.max(Math.abs(u.x - YOU.x), Math.abs(u.y - YOU.y)) * 1.5 + 0.5;
+    setCam({ cx: (u.x + YOU.x) / 2, cy: (u.y + YOU.y) / 2, span: clamp(span, 1, 14) });
+  }
+  function openCare(u) {
+    var q = MOH.quotes[0];
+    openSheet(
+      '<div class="det-head"><span class="care-dot big">' + CARE_CROSS + '</span><div><h2 id="sheetTitle">' + esc(u.name) + '</h2>' +
+        '<p class="where"><span class="where-main">' + CARE_KIND[u.kind] + '</span> · ' + kmTxt(u.d) + ' do seu ponto, em linha reta</p></div></div>' +
+      '<div class="det-block"><h4>' + q.t + '</h4><blockquote class="care-q">“' + q.pt + '”</blockquote>' +
+        '<p class="care-src"><a href="' + MOH.url + '" target="_blank" rel="noopener">' + MOH.label + '</a></p></div>' +
+      '<div class="det-block"><h4>Fonte</h4><p>OpenStreetMap' + (u.pub ? ', que marca esta unidade como pública' : '') +
+        '. O mapa não informa se ela atende pelo SUS nem se está aberta agora: confirme antes de ir.</p></div>' +
+      '<div class="det-acts"><button class="act act-primary act-mine" id="careShow">' + icon('map') + 'Ver no mapa</button>' +
+        '<a class="act act-secondary" href="https://www.google.com/maps/dir/?api=1&destination=' + u.lat + ',' + u.lon + '" target="_blank" rel="noopener">' + icon('next') + 'Abrir rota</a></div>',
+      'sheet-care'
+    );
+    $('#careShow').addEventListener('click', function () { closeSheet(); if (S.screen === 'deck') setMapOpen(true); showCare(u); });
   }
 
   /* ---------- Screens ---------- */
@@ -1048,6 +1238,7 @@
   function startScan() {
     stopScan();
     S.scanned = false;
+    clearCare();
     setLayer('heat', false); setLayer('low', false);
     sites.forEach(function (s) { if (pinEls[s.id]) pinEls[s.id].classList.remove('is-found'); });
     app.classList.add('scanning');
@@ -1332,6 +1523,7 @@
     say(sites.length + (sites.length === 1 ? ' lugar para checar' : ' lugares para checar'));
     buzz([10, 40, 10]);
     paintPins();
+    loadCare();
     setTimeout(function () { if (S.screen === 'scan') go('result'); }, reduced() ? 500 : 1100);
   }
   $('#scanSkip').addEventListener('click', function () { if (scan) scan.skip = true; });

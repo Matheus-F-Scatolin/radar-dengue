@@ -467,3 +467,41 @@ for a pool, a dark rounded square with a lidded cylinder for a water tank.
 - Tarps, ponds and listed places keep their old marks.
 - **Checked** on the platform page only. The other five show their markers part way down a scroll-driven scene and
   were not looked at after the change.
+
+## Pins that overlap fold into one badge (23 Nov 2026)
+
+Asked for on 23 Nov 2026 with a screenshot of water tank pins piled on each other: impossible to click one.
+
+- **Rule.** On every camera move the app groups the pins that are less than 30 px apart on screen (`packPins` in
+  `demo/app.js`). A group of two or more shows as one badge with its count; its pins are hidden. Zooming in moves
+  them apart, so the badge unfolds into its pins; zooming out folds them back. Nothing is stored.
+- **Badge.** Teal disc if all are pools, dark rounded square if all are tanks, black disc if mixed.
+- **Click.** A list of cards for those places: close-up, label, distance, street, decision if any. Nearest first
+  for a resident, route order for a health agent. A card opens the usual place sheet with a way back to the
+  list. Hovering a card shows its pin on the map. On a wide screen the list opens on the left, as asked, so the
+  cards panel on the right stays as it is; on a phone it is the usual bottom sheet.
+- **Everywhere.** All groups (pools, tanks, ponds, tarps, listed places), both personas, the result, cards and
+  end screens. During a scan the live pins fold too, but those badges cannot be opened. The current card's pin
+  and the pins of a group switched off are never folded.
+- **Checked** at 1440 px on the bundled example (26 badges for 104 places at the starting zoom). **Untested:**
+  phones, the health agent's view, a live scan.
+
+## Health units on the map (23 Nov 2026)
+
+Asked for on 23 Nov 2026: show SUS units, emergency rooms and UPAs nearby, for someone with dengue symptoms.
+
+- **Data.** New endpoint `GET /care` (`api/server.py`): OpenStreetMap through Overpass, within 3 km of the scan's
+  rounded centre, cached in `api/cache/care/`. Kept: hospitals, and places whose name says UPA, pronto
+  atendimento, pronto-socorro, UBS, centro or posto de saúde. Other clinics are dropped, so nobody is sent to a
+  dentist. The first request for a point took 47 s on 23 Nov 2026; after that it is instant.
+- **In the app.** After a scan: a "Onde procurar atendimento" list on the result screen (four nearest), green
+  cross pins on the map with a short label (UPA, UBS, PS, H), a "Saúde" chip to hide them. A unit's sheet has the
+  distance in a straight line from the person's spot (worked out in the browser), "Ver no mapa" and "Abrir rota".
+- **Advice.** Only the Health Ministry's "when to seek care" text, verbatim, with its link, as everywhere else.
+- **What it cannot say.** OSM does not tell reliably whether a unit takes SUS patients or is open now; the list
+  and the sheet say so in one line. For the example, OSM returned four units, one of them a private day hospital.
+  A national SUS register (CNES) would answer the SUS question; not done.
+- **"Abrir rota"** opens Google Maps directions with the unit as the destination only. The person's spot is not
+  in the link.
+- **Not done.** The bundled example opened from disk has no list (it needs the server). The pins of health units
+  do not fold with the place pins.

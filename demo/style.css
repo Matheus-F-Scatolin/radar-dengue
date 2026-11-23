@@ -922,3 +922,72 @@ a.brand:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 /* Pages cross-fade into each other (landing pages <-> app) where the browser supports it */
 @view-transition { navigation: auto; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+/* Pins that would overlap fold into one badge with their count; zooming in unfolds them (packPins in app.js) */
+.pack { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center;
+  pointer-events: auto; z-index: 2; transition: transform .7s var(--ease); animation: pinPop .3s var(--spring); }
+.map.no-anim .pack { transition: none !important; }
+.pack-dot { min-width: 30px; height: 30px; padding: 0 7px; display: grid; place-items: center; border-radius: 15px;
+  background: var(--ink); color: #fff; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .6);
+  font: 700 13px/1 var(--body); font-variant-numeric: tabular-nums; transition: transform .2s var(--ease); }
+.pack.big .pack-dot { min-width: 36px; height: 36px; border-radius: 18px; font-size: 14px; }
+.pack.g-pool .pack-dot { background: var(--water); }
+.pack.g-tank .pack-dot { background: #2b3a55; border-radius: 28%; }
+.pack:hover .pack-dot, .pack:focus-visible .pack-dot { transform: scale(1.12); }
+.pack.is-live { pointer-events: none; }
+.pin.is-packed { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; animation: none !important; }
+.pin.is-packed.is-peek { opacity: 1 !important; visibility: visible !important; z-index: 4; }
+.pin.is-peek .pin-dot { transform: scale(1.5); box-shadow: 0 0 0 4px rgba(255, 255, 255, .55), 0 1px 5px rgba(0, 0, 0, .6); }
+.app:is([data-screen="entry"], [data-screen="picker"], [data-screen="confirm"]) .pack { display: none; }
+
+/* The cards of one badge */
+.pack-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.pk { width: 100%; display: grid; grid-template-columns: 76px 1fr 20px; gap: 12px; align-items: center; padding: 8px; text-align: left;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--white); transition: border-color .15s, transform .15s var(--ease); }
+.pk:hover, .pk:focus-visible { border-color: var(--ink); }
+.pk:active { transform: scale(.985); }
+.pk-img { width: 76px; height: 76px; border-radius: 11px; background-size: cover; background-position: center; background-color: var(--paper-3); }
+.pk-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+.pk-txt b { font-weight: 600; font-size: 15.5px; }
+.pk-txt small { color: var(--ink-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-st { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.pk-st .ic { width: 15px; height: 15px; }
+.pk-go { width: 18px; height: 18px; color: var(--ink-3); }
+.pk.is-done .pk-img { opacity: .55; }
+.pack-back { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: 0 0 8px -6px; padding: 0 12px 0 6px; border-radius: 999px;
+  font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.pack-back:hover { background: var(--paper-2); }
+.pack-back .ic { width: 18px; height: 18px; }
+/* On a wide screen the list opens on the left, over the map's edge, and leaves the cards panel on the right alone */
+@media (min-width: 960px) {
+  .sheet.at-left { left: 0; right: auto; width: min(400px, 40vw); border-left: 0; border-right: 1px solid var(--line); transform: translateX(-100%); }
+}
+
+/* Health units near the scan (hospitals, UPAs, basic units): white badge, green cross, a short label */
+.care { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center;
+  pointer-events: auto; z-index: 3; transition: transform .7s var(--ease); }
+.map.no-anim .care { transition: none !important; }
+.care-dot { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 7px; background: #fff;
+  border: 1.5px solid #1E7F4F; box-shadow: 0 1px 6px rgba(0, 0, 0, .55); transition: transform .2s var(--ease); }
+.care-dot svg { width: 62%; height: 62%; fill: #1E7F4F; }
+.care-dot.big { width: 40px; height: 40px; border-radius: 11px; box-shadow: none; }
+.care:hover .care-dot { transform: scale(1.15); }
+.care-lbl { position: absolute; top: 36px; left: 50%; transform: translateX(-50%); padding: 2px 5px; border-radius: 5px; white-space: nowrap;
+  background: #fff; color: #145c38; font: 700 10.5px/1 var(--body); box-shadow: 0 1px 4px rgba(0, 0, 0, .45); pointer-events: none; }
+.app:is([data-screen="entry"], [data-screen="picker"], [data-screen="confirm"], [data-screen="scan"]) .care, .app.hide-care .care { display: none; }
+.chip-care i { background: #1E7F4F; border-radius: 2px; }
+.chip-care { display: none; }
+.app.has-care:is([data-screen="result"], [data-screen="deck"], [data-screen="end"]) .chip-care { display: inline-flex; }
+.care-box { display: grid; gap: 8px; }
+.care-row { width: 100%; display: grid; grid-template-columns: 24px 1fr 20px; gap: 12px; align-items: center; padding: 12px; text-align: left;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--white); transition: border-color .15s; }
+.care-row:hover, .care-row:focus-visible { border-color: var(--ink); }
+.care-row .care-dot { box-shadow: none; }
+.care-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+.care-txt b { font-weight: 600; font-size: 15px; }
+.care-txt small { color: var(--ink-3); font-size: 13px; }
+.care-src { margin: 6px 0 0; font-size: 12px; color: var(--ink-3); }
+.care-src a { color: inherit; }
+.care-q { margin: 0; padding-left: 12px; border-left: 3px solid #1E7F4F; font-size: 15px; line-height: 1.45; }
+.sheet-care .det-head { align-items: center; }
+.sheet-care a.act { text-decoration: none; }

@@ -153,6 +153,79 @@ def http_json(url, throttle, timeout=30):
         return json.loads(r.read())
 
 
+# ---------- health units nearby (OpenStreetMap) ----------
+# Where to seek care: hospitals, UPAs, emergency rooms and basic health units mapped in OpenStreetMap within
+# CARE_R of the rounded point. Other clinics (dentists, private practices) are left out: only a place whose tags
+# or name say what it is gets listed. OSM does not say reliably whether a unit takes SUS patients or is open
+# now, so the app says so next to the list.
+
+CARE_R = 3000
+CARE_OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
+CARE_T = Throttle(2.0)
+_care_cache = {}
+_CARE_KINDS = [   # first match wins
+    ("upa", re.compile(r"\bUPA\b|pronto[ -]atendimento", re.I)),
+    ("ps", re.compile(r"pronto[ -]socorro|\bPS\b|emerg[êe]ncia", re.I)),
+    ("ubs", re.compile(r"\bUBS\b|\bUSF\b|\bESF\b|\bUAPS\b|unidade b[áa]sica|centro de sa[úu]de|posto de sa[úu]de|sa[úu]de da fam[íi]lia", re.I)),
+]
+
+
+def _care_kind(tags):
+    name = " ".join(tags.get(k, "") for k in ("name", "short_name", "official_name", "alt_name"))
+    for kind, rx in _CARE_KINDS:
+        if rx.search(name):
+            return kind
+    if tags.get("amenity") == "hospital" or tags.get("healthcare") == "hospital":
+        return "hospital"
+    return None
+
+
+def care_units(lat, lon):
+    """Up to 20 health units near a rounded point, nearest first. Cached in memory and in api/cache/care/."""
+    key = f"{lat:.{ROUND}f}_{lon:.{ROUND}f}"
+    if key in _care_cache:
+        return _care_cache[key]
+    f = CACHE / "care" / f"{key}.json"
+    if f.exists():
+        _care_cache[key] = json.loads(f.read_text())
+        return _care_cache[key]
+    a = f"(around:{CARE_R},{lat},{lon})"
+    # exact tags, not a regex: the public Overpass servers answer this in under a minute, a regex often times out
+    tags = ("amenity=hospital", "amenity=clinic", "amenity=doctors", "healthcare=hospital", "healthcare=clinic", "healthcare=centre")
+    q = "[out:json][timeout:60];(" + "".join(f"nwr{a}[{t}];" for t in tags) + ");out center tags 400;"
+    data, err = None, None
+    for url in CARE_OVERPASS:
+        try:
+            CARE_T.wait()
+            req = urllib.request.Request(url, data=urllib.parse.urlencode(dict(data=q)).encode(), headers=UA)
+            with urllib.request.urlopen(req, timeout=90) as r:
+                data = json.loads(r.read())
+            break
+        except Exception as e:   # the main instance often answers 502/504 under load
+            err = e
+    if data is None:
+        raise RuntimeError(f"overpass: {type(err).__name__}")
+    units, seen = [], set()
+    for el in data.get("elements", []):
+        tags = el.get("tags") or {}
+        kind, name = _care_kind(tags), (tags.get("name") or "").strip()
+        c = el.get("center") or el
+        if not kind or not name or "lat" not in c or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        dx = (c["lon"] - lon) * 111320 * math.cos(math.radians(lat))
+        dy = (c["lat"] - lat) * 110574
+        units.append(dict(name=name, kind=kind, lat=round(c["lat"], 6), lon=round(c["lon"], 6), _d=math.hypot(dx, dy),
+                          public=tags.get("operator:type") in ("public", "government"),
+                          emergency=tags.get("emergency") == "yes"))
+    units.sort(key=lambda u: u.pop("_d"))
+    out = dict(units=units[:20], radius_m=CARE_R, source="OpenStreetMap")
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(out, ensure_ascii=False))
+    _care_cache[key] = out
+    return out
+
+
 # ---------- place names ----------
 
 _place_cache = {}
@@ -725,6 +798,9 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/geocode":
                 q = (qs.get("q") or [""])[0].strip()
                 return self.send_json(200, dict(results=geocode(q) if len(q) >= 3 else []))
+            if u.path == "/care":
+                lat, lon = round_point(_num(qs, "lat", -35, 6), _num(qs, "lon", -75, -34))
+                return self.send_json(200, care_units(lat, lon))
             if u.path == "/health":
                 return self.send_json(200, dict(ok=True))
             if u.path.startswith("/scans/"):
