@@ -17,6 +17,7 @@ low ground near streams). A health agent gets the same places as a walking route
 | API, local backend for the demo | `api/` | Python standard library HTTP server; OSRM, Nominatim and Photon |
 | App (the demo) | `demo/` | Plain HTML, CSS and one classic script, no build step |
 | Landing page | `prototypes/7-tampa/` (chosen; the other folders are older openings) | Plain HTML and JS; three.js 0.170 from a CDN, no build step; needs an http server |
+| Platform page | `prototypes/8-el-nino/` | Plain HTML, CSS and one classic script; reads data from `7-tampa/` and `demo/shared/`; needs an http server |
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
 

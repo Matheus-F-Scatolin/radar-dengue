@@ -624,6 +624,9 @@
   }
 
   /* ---------- Screens ---------- */
+  // Where "home" is: the platform page, or the story page when the person arrived from it (set at boot).
+  var HOME = { href: '../prototypes/8-el-nino/index.html', label: 'Voltar à página inicial' };
+  function homeLine() { return '<p class="home-line"><a href="' + HOME.href + '">' + HOME.label + '</a></p>'; }
   var BACK = { picker: 'entry', confirm: 'entry', scan: 'confirm', result: 'entry', deck: 'result', end: 'deck' };
   var backBtn = $('#backBtn');
   backBtn.innerHTML = icon('back');
@@ -1910,7 +1913,7 @@
       html += '<p class="muted small">Nada para avisar ainda. Arraste para a esquerda um lugar que não é seu.</p>';
     }
     html += mohHTML();
-    $('#endPad').innerHTML = html;
+    $('#endPad').innerHTML = html + homeLine();
     $('#endCta').innerHTML = '<button class="btn btn-outline" id="restart">Recomeçar</button>' +
       '<button class="btn btn-primary grow" id="shareBtn">' + icon('share') + 'Compartilhar com vizinhos</button>';
     bindEnd();
@@ -1936,7 +1939,7 @@
       html += '<h3 class="sec">Tratados hoje</h3><ul class="plist">' + treated.map(function (id) { return rowAgent(id); }).join('') + '</ul>';
     }
     html += mohHTML();
-    $('#endPad').innerHTML = html;
+    $('#endPad').innerHTML = html + homeLine();
     $('#endCta').innerHTML = '<button class="btn btn-outline" id="restart">Recomeçar</button>' +
       '<button class="btn btn-primary grow" id="supBtn">' + icon('send') + 'Enviar ao supervisor' + '</button>';
     bindEnd();
@@ -2161,8 +2164,15 @@
   go('entry');
   setCam(CAM.entry, true);
 
-  /* Arriving from a landing page: ?start=locate|example, optional &as=agent */
+  /* Arriving from a landing page: ?start=locate|example, optional &as=agent, optional &from=historia */
   var q = new URLSearchParams(location.search);
+  // The way back: the brand in the top bar and the link on the last screen return to the page the person came
+  // from. Kept for the tab, because the query is dropped just below and a reload must not forget it.
+  var from = q.get('from');
+  try { if (from) sessionStorage.setItem('rd-from', from); else from = sessionStorage.getItem('rd-from'); } catch (e) { /* private mode */ }
+  if (from === 'historia') { HOME.href = '../prototypes/7-tampa/index.html#cta'; HOME.label = 'Voltar à história'; }
+  $('#homeLink').href = HOME.href;
+  $('#homeLink').setAttribute('aria-label', 'Radar Dengue, ' + HOME.label.toLowerCase());
   // The base entry: no query (a reload does not start again) and no hash (a scan is not resumed from it)
   try { history.replaceState({ screen: 'entry', d: 0 }, '', location.pathname); } catch (e) { /* file:// */ }
   if (q.get('as') === 'agent') setPersona('agent');

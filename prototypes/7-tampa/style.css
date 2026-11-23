@@ -118,3 +118,12 @@ blockquote { margin: 4px 0 6px; font: italic 400 21px/1.35 var(--serif); color: 
 }
 @media (prefers-reduced-motion: reduce) { .hint i { animation: none; } }
 .tag.nino { color: var(--heat2); font-size: 12px; }
+
+/* Pages cross-fade into each other (story <-> platform <-> app) where the browser supports it */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+/* Pools and water tanks use the app's badges (prototypes/shared/icon-*.svg), the same on every landing page */
+.tag.k-pool::after, .tag.k-tank::after { content: ""; width: 18px; height: 18px; flex: none; order: -1; background: center / contain no-repeat; }
+.tag.k-pool::after { background-image: url(../shared/icon-pool.svg); }
+.tag.k-tank::after { background-image: url(../shared/icon-tank.svg); }
