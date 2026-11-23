@@ -16,10 +16,6 @@ research/*/*/raw/
 # Esri imagery for local prototypes only
 prototypes/shared/aerial.jpg
 
-# Esri imagery for the demo prototypes: local only
-demo/shared/aerial.jpg
-demo/shared/crops/
-
 # Detector eval set: imagery and crops stay local (Esri terms; municipal photos show private homes)
 scanner/eval/*/images/
 scanner/places/landuse_test/*/images/

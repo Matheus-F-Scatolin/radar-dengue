@@ -47,7 +47,8 @@ Each detection is a place to check, never a focus.
 6. **Area context** (`context.py`): surface heat and houses on low ground by a stream.
 
 **Requirements.** `detector/requirements.txt` (rfdetr 1.12.1, torch) in the same `.venv`; weights in
-`detector/runs/pools028` and `tanks028` (gitignored, never committed).
+`detector/runs/pools028` and `tanks028` (gitignored; `detector/get_weights.sh` downloads them from the
+GitHub release, about 255 MB, and needs `gh auth login`).
 
 **Fallbacks.** At zoom 18 (`meta.detector.skipped`; the models were trained at 0.28 m/px), with
 `--no-detector`, or when torch, rfdetr or the weights are missing (`meta.detector.error`), pools and open

@@ -376,3 +376,19 @@ screen is only black with the Earth on the water; the tank's blue rim must not s
   further right, clear of the slogan. On phones the landing Earth still passes behind the card for about
   0.15 screens (T 8.1 to 8.25); it cannot reach the free band without crossing it.
 - Untested on real phones.
+
+## A fresh clone runs the full demo (23 Nov 2026)
+
+Owner, 23 Nov 2026: a colleague should be able to clone the repo and run the landing page and the demo as they
+run here. A fresh clone had the example's map black (no `aerial.jpg`) and no crop thumbnails, and live scans
+fell back to the colour pipeline (no detector weights).
+
+- **The bundled example's Esri pixels are committed**: `demo/shared/aerial.jpg` and `demo/shared/crops/`
+  (about 4 MB). The owner checked with the team and decided they may be committed. This reverses "stay out of
+  git" for these files only; tile caches and every other Esri pixel stay out.
+- **The detector weights are a GitHub release, not git**: release `detector-weights-v1` holds
+  `checkpoint_best_total.pth` and `detector_meta.json` of `pools028` and `tanks028` (two 127 MB files; git on
+  GitHub refuses files over 100 MB), plus `SHA256SUMS`. `scanner/detector/get_weights.sh` downloads and checks
+  them. The training checkpoints (`*.ckpt`, EMA copies) stay local. This relaxes the UFMG condition that
+  weights stay out of the repo (`scanner/detector/README.md`): release files of a private repo are visible to
+  collaborators only, but they become public with the repo. Whether to keep them then is the owner's call.

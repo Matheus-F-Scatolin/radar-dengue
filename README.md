@@ -49,7 +49,10 @@ full analysis code. See `docs/decisions.md`.
 uv venv --python 3.13 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 uv pip install --python .venv/bin/python -r scanner/detector/requirements.txt
+bash scanner/detector/get_weights.sh   # detector weights, about 255 MB; needs `gh auth login`
 ```
+
+Without the weights the demo still runs, but live scans use the older colour pipeline.
 
 The demo and its backend:
 

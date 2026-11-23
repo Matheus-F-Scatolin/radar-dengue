@@ -2,7 +2,8 @@
 
 Status, 17 Nov 2026: two single-class RF-DETR Small models trained on UFMG only (`scanner/eval/bh_ufmg/`,
 Google Earth, measured 0.10 m/px, resampled to 0.28 m/px, 512 px tiles), on MPS with batch 1, accum 16,
-no workers, multi-scale off. Weights in `runs/` (gitignored). Credit "Imagery © Google Earth" and UFMG.
+no workers, multi-scale off. Weights in `runs/` (gitignored); `get_weights.sh` downloads the two the scanner
+uses from the GitHub release `detector-weights-v1`. Credit "Imagery © Google Earth" and UFMG.
 
 **UFMG test images** (our seeded split, not UFMG's):
 
@@ -195,7 +196,8 @@ without a model (checked: tile positions match the eval set's saved crops within
 Labelled totals on usable tiles, for scale: water tanks BH 10, DF 35, Recife 41, Rio 306, SP 98 (490 over
 596 tiles); pools 64.
 
-`data/`, `runs/`, `out/` and weights are gitignored here.
+`data/`, `runs/`, `out/` and weights are gitignored here. Only `checkpoint_best_total.pth` and
+`detector_meta.json` of `pools028` and `tanks028` are published, as release files (`get_weights.sh`).
 
 ## 5. What the owner must decide
 

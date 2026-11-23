@@ -26,7 +26,7 @@ The same point again is instant: results are cached in `api/cache/` (gitignored)
 
 ## The bundled example
 
-`demo/shared/` (data.js, aerial.jpg, heat.png, low.png, crops/) is built by
+`demo/shared/` (data.js, aerial.jpg, heat.png, low.png, crops/; all committed) is built by
 
 ```bash
 .venv/bin/python -I api/build_example.py

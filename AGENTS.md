@@ -53,11 +53,15 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 - The exact spot a person shares never leaves the browser; the server sees a rounded point and logs no
   coordinates. Rules and endpoints: `api/README.md`.
 - `demo/shared/` holds the bundled example, rebuilt by `api/build_example.py`. Its aerial image and crops are
-  Esri pixels and stay out of git.
+  Esri pixels; they are committed so a fresh clone shows the example (owner, 23 Nov 2026). No other Esri
+  pixels go in git.
+- The detector weights are not in git. `scanner/detector/get_weights.sh` downloads them from the GitHub release
+  `detector-weights-v1`; without them a scan falls back to the colour pipeline.
 
 **Esri World Imagery.**
 - Do not bulk-download it; the terms forbid it. A single small scan that fetches a few tiles is fine.
-- Tiles are cached in `scanner/cache/` (gitignored, never committed or published).
+- Tiles are cached in `scanner/cache/` (gitignored, never committed or published). The one exception is the
+  bundled example's aerial image and crops in `demo/shared/`.
 - Never use Google tiles. The one exception is the UFMG BH-Pools/BH-WaterTanks dataset (Google Earth exports),
   allowed for training and the demo with credit; its images stay out of git (`docs/decisions.md`).
 - A product needs a licensed imagery source; Esri is for the prototype.
