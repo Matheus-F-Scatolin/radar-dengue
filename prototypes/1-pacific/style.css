@@ -43,8 +43,10 @@ body {
   box-shadow: 0 1px 5px rgba(0,0,0,.65), 0 0 0 1px rgba(0,0,0,.25);
   opacity: 0; transform: rotate(var(--rot)) scale(0);
 }
-.m.pool { border-radius: 50%; }
-.m.tank { width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; border-radius: 2px; }
+/* Pools and water tanks use the app's badges (prototypes/shared/icon-*.svg), the same on every landing page */
+.m.pool, .m.tank { width: 20px; height: 20px; margin: -10px 0 0 -10px; border: 0; box-shadow: none; filter: drop-shadow(0 1px 3px rgba(0,0,0,.65)); }
+.m.pool { border-radius: 50%; background: url(../shared/icon-pool.svg) center / contain no-repeat; }
+.m.tank { border-radius: 28%; background: url(../shared/icon-tank.svg) center / contain no-repeat; }
 .m.tarp { --rot: 45deg; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 1px; }
 .m::after {
   content: ""; position: absolute; inset: -2px; border: 2px solid rgba(255,255,255,.9);
@@ -131,8 +133,9 @@ blockquote cite { display: block; font-size: 12px; font-style: normal; color: va
 .counts b { color: var(--ink); font-size: 22px; font-variant-numeric: tabular-nums; }
 .g { display: inline-block; flex: none; width: 15px; height: 15px; background: var(--water); border: 2px solid #fff;
      box-shadow: 0 1px 3px rgba(0,0,0,.5); }
-.g.pool { border-radius: 50%; }
-.g.tank { width: 14px; height: 14px; border-radius: 2px; }
+.g.pool, .g.tank { width: 20px; height: 20px; border: 0; box-shadow: none; }
+.g.pool { background: url(../shared/icon-pool.svg) center / contain no-repeat; }
+.g.tank { background: url(../shared/icon-tank.svg) center / contain no-repeat; }
 .g.tarp { width: 12px; height: 12px; border-radius: 1px; transform: rotate(45deg); margin: 0 2px; }
 .context { list-style: none; padding: 0; margin: 10px 0 0; font-size: 14px; color: var(--grey); }
 .context li { margin-bottom: 6px; }

@@ -561,7 +561,7 @@ Promise.all([
           sites.find((x) => x.kind === kind);
         if (s) picked.push(s);
       }
-      placeTags = picked.map((s) => ({ s, e: makeTag(s.label || PLACE_LABEL[s.kind] || s.kind, "place" + (s.pos.x < -60 ? " left" : "")) }));
+      placeTags = picked.map((s) => ({ s, e: makeTag(s.label || PLACE_LABEL[s.kind] || s.kind, "place" + (s.kind === "pool" || s.kind === "tank" ? " k-" + s.kind : "") + (s.pos.x < -60 ? " left" : "")) }));
       cityCurve = new THREE.CatmullRomCurve3(city.flightPath, false, "catmullrom", 0.5);
       const pts = cityCurve.getSpacedPoints(600);
       // the line starts on the tank's rim: her short flight above the tank first, then the city path

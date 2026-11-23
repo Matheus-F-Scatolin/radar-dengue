@@ -392,3 +392,78 @@ fell back to the colour pipeline (no detector weights).
   them. The training checkpoints (`*.ckpt`, EMA copies) stay local. This relaxes the UFMG condition that
   weights stay out of the repo (`scanner/detector/README.md`): release files of a private repo are visible to
   collaborators only, but they become public with the repo. Whether to keep them then is the owner's call.
+
+## Platform page, "Radar: infrastructure for El Niño" (23 Nov 2026)
+
+A second landing page, `prototypes/8-el-nino/`, asked for on 23 Nov 2026: the project told as infrastructure on
+which several products can be built, with Radar Dengue as the first. It does not replace "A tampa", which stays
+the landing page of the dengue product; the footer links to it as "A história".
+
+- **Design.** Follows <https://www.astrolab.space/> as asked: Chakra Petch 700 for titles and JetBrains Mono for
+  everything else (both from Google Fonts, OFL), all capitals, white and graphite with one orange (`#ff6914`),
+  hairlines, no radii. Same page order: fixed white header, black hero with three slides and an outlined word
+  drifting behind, label-and-headline block, a 2x2 grid of product tiles, a row of four links, dark footer.
+  Nothing of theirs is copied: no logo, image or text.
+- **Name.** The platform is called "Radar" on the page, so "Radar Dengue" reads as one of its products. This is a
+  working name chosen while building, not an owner decision.
+- **Products shown.** Dengue and Agente are marked "No ar" and open the demo (`?start=locate`, and
+  `?start=example&as=agent`). Calor and Água are marked "Em estudo": the layers exist in the scanner (surface
+  heat, low ground near streams) but no product does. Nothing is claimed about floods.
+- **No new data and no new pixels.** The page loads `../7-tampa/data.js` (sea anomaly, 17 seasons) and
+  `../../demo/shared/data.js`, `aerial.jpg`, `heat.png` and `low.png` (the bundled example). The four tiles and
+  the hero disc show that one place, Venda Nova, read four ways. Pins and the route are the example scan's own.
+- **Hero map.** The NOAA OISST weekly anomaly drawn as a dot matrix on a canvas: land grey, water at least about
+  0.6 °C warmer in orange, growing to full size near 3.5 °C. The slow wave only changes dot size.
+- **Glow, grain and arcs (owner, 23 Nov 2026, from a reference screenshot).** Behind the dots the same warm
+  water is drawn on a canvas a sixth of the size and blurred in CSS, so the glow is still the data: no light where
+  the sea is not warm. The dots sit over it at half strength. A film grain covers the hero, three thin circles
+  (two dashed) cross the map, and the 500 m disc has a soft glow and a dashed outer ring; these are decoration.
+- **Claims.** Same numbers and sources as "A tampa" (NOAA > 79%, Niño 3.4 week, 23 of 27), each with its source
+  and the three-events caveat beside the chart. The seven-layer table lists only what the scanner and API do.
+- **Colour.** Orange is El Niño and heat; hatched orange is a weak or moderate El Niño; teal appears only on the
+  low-ground tile, for water.
+- `?slide=1|2|3` opens the hero on that slide and stops the rotation, for review.
+- **Checked** in headless Chrome at 1440 px and at 390 px (in an iframe). **Untested:** real phones, Safari,
+  Firefox. The tiles use container query units.
+
+## Navigation between the pages and the app (23 Nov 2026)
+
+Asked for on 23 Nov 2026: the app must lead back to the landing page, and every move between screens should be
+thought through. There are three pages: the platform page (`prototypes/8-el-nino/`), the story
+(`prototypes/7-tampa/`) and the app (`demo/`).
+
+| From | To | How |
+|---|---|---|
+| Platform | App, asking for a location | Header button, hero slide 02, the Dengue tile, footer (`?start=locate`) |
+| Platform | App, example as a health agent | The Agente tile, footer (`?start=example&as=agent`) |
+| Platform | Story | Footer, "A história" |
+| Story | App | The ring button and "Ver um exemplo", now with `&from=historia` |
+| Story | Platform | New line in the footer |
+| App | The page the person came from | The brand in the top bar is a link on every screen; the last screen has a text link too |
+
+- **Which page is "home" for the app.** The platform page, unless the person arrived with `from=historia`; then it
+  is the story at `#cta`, so they land on the button they pressed and not at the top of a long scroll. The value
+  is kept in `sessionStorage` (`rd-from`), because the app drops its query string at boot.
+- **Inside the app nothing changed.** The back arrow and the phone's Back button still walk entry, confirm, scan,
+  result, cards, end. The first screen has no back arrow; there the browser's Back already returns to the page
+  the person came from, and the brand link does the same.
+- **Transitions.** The three stylesheets opt in to cross-document view transitions (`@view-transition`), so the
+  pages cross-fade in Chrome and Safari 18.2 or later; other browsers load as before. Off with reduced motion.
+- **Not done.** Leaving the app half way through the cards loses the decisions made (nothing is stored), and
+  there is no warning. **Untested:** the cross-fade itself (headless screenshots cannot show it), real phones.
+
+## One pool badge and one water tank badge on every landing page (23 Nov 2026)
+
+Asked for on 23 Nov 2026. The landing prototypes drew pools and tanks each in its own way (teal circles and
+squares, orange squares on the platform page). They now all use the app's map badges: a teal disc with two waves
+for a pool, a dark rounded square with a lidded cylinder for a water tank.
+
+- The badges are two files, `prototypes/shared/icon-pool.svg` and `icon-tank.svg`, drawn from the glyphs and
+  colours of the app's pins (`GLYPH` in `demo/app.js`, `.pin.g-pool` and `.pin.g-tank` in `demo/style.css`). The
+  app still draws its own; if the pins change there, change these two files too.
+- Used in: 1 (markers, legend), 3 (start tank, markers, legend), 5 (markers, legend), 6 (start tank, scan pins),
+  7 (beside the "piscina" and "caixa-d'água aberta" labels; the glowing points stay), 8 (hero disc and Dengue
+  tile; places from registers stay as outlined squares).
+- Tarps, ponds and listed places keep their old marks.
+- **Checked** on the platform page only. The other five show their markers part way down a scroll-driven scene and
+  were not looked at after the change.
