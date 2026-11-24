@@ -10,9 +10,10 @@ optional callbacks, `on_mosaic` and `on_sites`, that feed the live progress belo
 .venv/bin/python -I api/server.py            # --port 8765 by default
 ```
 
-Open <http://localhost:8765/>. The server also serves `demo/`, so nothing else needs to run. The same folder is
-at `/demo/`, and `/prototypes/` serves the landing page prototypes: the landing page is
-<http://localhost:8765/prototypes/7-tampa/>, and its buttons open the demo on this server.
+Open <http://localhost:8765/>: it redirects to the landing page, <http://localhost:8765/prototypes/7-tampa/>,
+whose buttons open the demo on this server. The server also serves `demo/` at `/demo/`, so nothing else needs to
+run, and `/prototypes/` serves the landing page prototypes. The platform page, an unofficial alternative to the
+landing page, is <http://localhost:8765/prototypes/8-el-nino/>.
 It loads the pool and water-tank detectors at start-up (about 5 s, log line "detector models loaded"),
 so the first scan does not pay for it.
 Opening `demo/index.html` from disk still works: the example plays from `demo/shared/`, and any other

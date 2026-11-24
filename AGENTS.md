@@ -17,7 +17,7 @@ low ground near streams). A health agent gets the same places as a walking route
 | API, local backend for the demo | `api/` | Python standard library HTTP server; OSRM, Nominatim and Photon |
 | App (the demo) | `demo/` | Plain HTML, CSS and one classic script, no build step |
 | Landing page | `prototypes/7-tampa/` (chosen; the other folders are older openings) | Plain HTML and JS; three.js 0.170 from a CDN, no build step; needs an http server |
-| Platform page | `prototypes/8-el-nino/` | Plain HTML, CSS and one classic script; reads data from `7-tampa/` and `demo/shared/`; needs an http server |
+| Platform page (unofficial alternative to the landing page) | `prototypes/8-el-nino/` | Plain HTML, CSS and one classic script; reads data from `7-tampa/` and `demo/shared/`; needs an http server |
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
 
@@ -43,11 +43,11 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 ## API and demo
 
 ```bash
-.venv/bin/python -I api/server.py                          # http://localhost:8765/, serves demo/ too
+.venv/bin/python -I api/server.py                          # http://localhost:8765/ = landing page; app at /demo/
 ```
 
-- The landing page runs on the same server at <http://localhost:8765/prototypes/7-tampa/>; its buttons open the
-  demo at `/demo/`. A plain static server shows the page, but the demo then has no API.
+- `/` redirects to the landing page, <http://localhost:8765/prototypes/7-tampa/>; its buttons open the demo at
+  `/demo/`. The platform page (`/prototypes/8-el-nino/`) is an unofficial second option. A plain static server shows the page, but the demo then has no API.
 
 - Scans are cached in `api/cache/` (gitignored). Bump the data version when the scan output changes, so old
   cached scans run again.

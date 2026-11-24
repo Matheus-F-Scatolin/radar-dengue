@@ -60,7 +60,8 @@ The demo and its backend:
 .venv/bin/python -I api/server.py
 ```
 
-Open <http://localhost:8765/>. "Try an example" plays the bundled scan; any other point is scanned live.
+Open <http://localhost:8765/>: it goes to the landing page, "A tampa". The app is at <http://localhost:8765/demo/>;
+"Ver um exemplo" plays the bundled scan, and any other point is scanned live.
 
 The scanner alone, from the command line:
 

@@ -505,3 +505,17 @@ Asked for on 23 Nov 2026: show SUS units, emergency rooms and UPAs nearby, for s
   in the link.
 - **Not done.** The bundled example opened from disk has no list (it needs the server). The pins of health units
   do not fold with the place pins.
+
+## "A tampa" is the default landing page; the platform page is an unofficial second option (24 Nov 2026)
+
+Owner, 24 Nov 2026: the story, `prototypes/7-tampa/`, is the default landing page, and the platform page,
+`prototypes/8-el-nino/`, stays as a second, unofficial option. This changes the navigation section above.
+
+- **`/` redirects to the landing page** (302 to `/prototypes/7-tampa/`, in `api/server.py`). Until now `/` served
+  the app; the app is at `/demo/`, where every landing page already linked. A query string on `/` is dropped.
+- **The app's "home" is the landing page.** The brand in the top bar and the link on the last screen go to
+  `7-tampa/`, labelled "Voltar à página inicial"; with `from=historia` they go to its `#cta`, as before. Only a
+  person who arrived from the platform page (`from=plataforma`, now on every link from it into the app) is sent
+  back there, labelled "Voltar à plataforma".
+- **The platform page stays reachable** from the landing page's footer line and from `prototypes/index.html`,
+  where it is marked as an unofficial alternative. Its own content is unchanged.
