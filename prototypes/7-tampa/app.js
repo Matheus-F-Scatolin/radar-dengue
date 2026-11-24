@@ -137,6 +137,21 @@ let Ts = 0;           // set after the first layout()
 /* ---------- choreography ---------- */
 // Beats, in screens scrolled. index.html has one 100vh section per screen; a card is centred at its index.
 const DROP_T = 8.62;            // the drop starts to form (after the capitals card)
+// The scroll plays the drop (water.js's timeline: it forms for 0.6 s, falls for 0.7 s, then splashes), so it scrubs
+// back and forth with the page instead of running on its own clock. It forms and starts to fall above the frame, so
+// that takes little scroll; the last 0.35 s of the fall, in frame, takes the most; after the hit, DROP_K seconds of
+// splash and ripples per screen.
+const DROP_KEYS = [[DROP_T, 0], [DROP_T + 0.06, 0.6], [DROP_T + 0.14, 0.95], [DROP_T + 0.34, 1.3]];   // [T, s into the drop]
+const DROP_K = 4;
+function dropAge(T) {
+  if (T < DROP_T) return null;
+  const K = DROP_KEYS, n = K.length - 1;
+  if (T >= K[n][0]) return K[n][1] + (T - K[n][0]) * DROP_K;
+  let i = 0;
+  while (T > K[i + 1][0]) i++;
+  return lerp(K[i][1], K[i + 1][1], seg(T, K[i][0], K[i + 1][0]));
+}
+const ageT = (age) => DROP_KEYS[DROP_KEYS.length - 1][0] + (age - DROP_KEYS[DROP_KEYS.length - 1][1]) / DROP_K;   // the T where the drop is age s old (past the hit)
 const OUT = [2.6, 3.8];         // over the rooftops she flies on along the city flight path, drawing its line...
 const OUT_M = 120;              // ...for about this many metres; the rest is drawn in the 500 m beat
 const B = {
@@ -150,7 +165,7 @@ const B = {
 // The El Niño sequence. Through the gap the screen goes dark; a small ball grows into the Earth, which turns from
 // the Americas to the equatorial Pacific; the warm anomaly and the Niño 3.4 box come in before the NOAA card is
 // centred (T 6). After the capitals card (T 8) the Earth settles onto the water: it was the water's reflection.
-// The drop falls onto it while the screen is still black; the tank shows only once the drop has hit.
+// The drop falls onto it while the screen is still black, played by the scroll; the tank shows once it has hit.
 const E = {
   dark: [4.6, 4.8],             // the inside of the tank goes black
   ball: [4.8, 4.9],             // a small ball shows in the dark
@@ -161,10 +176,9 @@ const E = {
   drift: [6.0, 8.2],            // a slow turn while the cards pass
   land: [8.0, 8.3],             // the Earth moves onto the water, still in the dark...
   swap: [8.3, 8.42],            // ...and hands over to the water's reflection, drawn alone over the dark
-  lift: [DROP_T + 0.25, DROP_T + 0.6],   // the dark lifts with the scroll, but not before LIFT_AFTER
+  lift: [ageT(1.7), ageT(3.3)],  // the dark lifts 1.7 to 3.3 s into the drop (it hits at 1.3 s)
 };
 const MOB_BAND = 9.32;          // phones: the landed Earth sits at (MOB_BAND - T) screens from the top, between the cards
-const LIFT_AFTER = [1.7, 3.3];  // seconds after the drop starts (it hits at 1.3 s): the dark lifts over these
 const LON = [-50, -60, -134, -140], LAT = [-14, -12, -3, -3];   // zoom start, zoom end, after the turn, after the drift
 
 const MOSQ_SCALE = 0.05;                            // the model is 1 unit from head to abdomen tip
@@ -627,7 +641,7 @@ addEventListener("resize", layout);
 layout();
 Ts = scrollT();          // a reload mid-page starts where the page is
 // browsers restore the scroll position as late as the load event: jump there instead of flying in from the top
-addEventListener("load", () => { if (!(dev && dev.T != null)) { Ts = scrollT(); prevTs = Ts; } });
+addEventListener("load", () => { if (!(dev && dev.T != null)) Ts = scrollT(); });
 
 /* ---------- the ring that becomes the button ---------- */
 const ringBtn = $("ringbtn");
@@ -687,7 +701,6 @@ addEventListener("click", (e) => {
 /* ---------- loop ---------- */
 const t0 = performance.now();
 const look = new THREE.Vector3(), tmp = new THREE.Vector3();
-let prevTs = Ts, dropAt = null;
 function fitShadow(center, d) {
   // keep the shadow map on what the camera sees: a few metres at the tank, the whole ring from high up
   const half = clamp(d * 0.95, 2.5, 1400);
@@ -800,16 +813,15 @@ function frame(now) {
   fitShadow(look, d);
 
   /* --- El Niño: the dark, the Earth, and the Earth settling onto the water as its reflection --- */
-  let dark = 0, earthOp = 0, waterIn = 1, liftT = 1;
-  if (pacific) {
-    if (Ts >= DROP_T && dropAt === null) dropAt = prevTs < DROP_T && prevTs > DROP_T - 0.6 && !reduce ? time : time - 30;
-    if (Ts < DROP_T - 0.05) dropAt = null;
-    if (dev && dev.drop != null) dropAt = Ts >= DROP_T ? time - dev.drop : null;
-  }
+  let dark = 0, earthOp = 0, waterIn = 1;
+  // the drop's age comes from the scroll, not the clock; water.js takes a start time, so hand it time - age
+  const age = dropAge(Ts);
+  let dropAt = age === null ? null : time - age;
+  if (dev && dev.drop != null) dropAt = Ts >= DROP_T ? time - dev.drop : null;
+  const liftT = smooth(seg(Ts, E.lift[0], E.lift[1]));
   if (earth && pacific) {
-    // the dark lifts once the scroll is past the drop and the drop has hit: scrubbing back brings it back
-    liftT = dropAt === null ? 0 : smooth(clamp((time - dropAt - LIFT_AFTER[0]) / (LIFT_AFTER[1] - LIFT_AFTER[0])));
-    dark = smooth(seg(Ts, E.dark[0], E.dark[1])) * (1 - Math.min(smooth(seg(Ts, E.lift[0], E.lift[1])), liftT));
+    // the dark lifts once the drop has hit; scrubbing back brings it back
+    dark = smooth(seg(Ts, E.dark[0], E.dark[1])) * (1 - liftT);
     waterIn = smooth(seg(Ts, E.swap[0], E.swap[1]));
     const ball = smooth(seg(Ts, E.ball[0], E.ball[1]));
     earthOp = ball * (1 - waterIn);
@@ -938,7 +950,6 @@ function frame(now) {
     }
     renderer.autoClear = true;
   }
-  prevTs = Ts;
   requestAnimationFrame(frame);
 }
 

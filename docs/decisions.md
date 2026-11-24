@@ -519,3 +519,19 @@ Owner, 24 Nov 2026: the story, `prototypes/7-tampa/`, is the default landing pag
   back there, labelled "Voltar à plataforma".
 - **The platform page stays reachable** from the landing page's footer line and from `prototypes/index.html`,
   where it is marked as an unofficial alternative. Its own content is unchanged.
+
+## The scroll plays the drop (24 Nov 2026)
+
+Owner: the drop in the Earth-to-tank scene felt like a separate clip, and it glitched at times. It ran on its own
+clock: crossing T 8.62 started it, and it then played for 3.3 s whatever the scroll did. Scrolling fast skipped it,
+pausing let it run on, and the dark's lift waited on both the scroll and that clock.
+
+- **The drop's age is a function of the scroll.** `dropAge(T)` in `app.js` maps T to seconds into water.js's
+  timeline (forms 0.6 s, falls 0.7 s, hits at 1.3 s); app.js passes `dropAt = time - age`, so water.js is
+  unchanged and the ripples follow the scroll too. Scrubbing back puts the drop back in the air.
+- **The in-frame part of the fall gets the most scroll.** On wide screens the drop forms above the frame, so
+  forming takes 0.06 screens and the first half of the fall 0.08; the last 0.35 s of the fall, in frame, takes
+  0.2 screens (T 8.76 to 8.96). After the hit, 4 s of splash and ripples per screen.
+- **The dark lifts from the scroll alone**, over the T where the drop is 1.7 to 3.3 s old (T 9.06 to 9.46).
+- If the visitor stops scrolling mid-fall, the drop stops in the air, like every other beat. Reduced motion
+  still shows no drop.
