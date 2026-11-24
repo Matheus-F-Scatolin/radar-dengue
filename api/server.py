@@ -1,8 +1,8 @@
 """Local backend for the Radar Dengue demo: scan any point, walking route by street, place names.
 
 Run:  .venv/bin/python -I api/server.py [--port 8765]
-Then open http://localhost:8765/ (the demo is served from demo/), or the landing page at
-http://localhost:8765/prototypes/7-tampa/ (its buttons open the demo at /demo/, on this same server).
+Then open http://localhost:8765/: it redirects to the landing page, prototypes/7-tampa/, whose buttons open the
+demo at /demo/ on this same server. The platform page, an unofficial alternative, is at /prototypes/8-el-nino/.
 
 Endpoints
   GET  /scan?lat=&lon=&radius=500   202 + progress while the scan runs, 200 + the demo JSON when done
@@ -727,8 +727,10 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(DEMO), **kw)
 
-    # The demo is the site root; /demo/ is the same folder (the landing page links there) and /prototypes/ serves
-    # the landing page prototypes, so one server runs both and the demo finds its API on the same origin.
+    # "/" redirects to the landing page (LANDING). The demo is at /demo/ and /prototypes/ serves the landing page
+    # prototypes, so one server runs both and the demo finds its API on the same origin. Other root paths still
+    # map to demo/, as before.
+    LANDING = "/prototypes/7-tampa/"
     MOUNTS = (("/demo/", DEMO), ("/prototypes/", ROOT / "prototypes"))
 
     def translate_path(self, path):
@@ -781,6 +783,12 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path)
         qs = urllib.parse.parse_qs(u.query)
+        if u.path in ("/", "/index.html"):
+            self.send_response(302)
+            self.send_header("Location", self.LANDING)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         try:
             if u.path == "/scan":
                 lat, lon = round_point(_num(qs, "lat", -60, 60), _num(qs, "lon", -180, 180))
