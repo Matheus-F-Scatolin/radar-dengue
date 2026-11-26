@@ -373,7 +373,7 @@
       b.setAttribute('data-id', s.id);
       b.setAttribute('aria-label', s.label + ', ' + s.dist_m + ' m ' + dirName(s.bearing));
       b.tabIndex = -1;
-      b.innerHTML = '<span class="pin-dot"></span><span class="pin-n"></span>';
+      b.innerHTML = '<span class="pin-ping"></span><span class="pin-dot"></span><span class="pin-n"></span>';
       b.addEventListener('click', function (e) { e.stopPropagation(); onPin(s.id); });
       pinsEl.appendChild(b);
       pinEls[s.id] = b;
@@ -629,8 +629,9 @@
 
   /* ---------- Packing: pins that would sit on top of each other show as one badge with their count ----------
      Worked out again on every camera move, in screen pixels, so zooming in unfolds a badge into its pins and
-     zooming out folds them back. A click on a badge lists its places as cards; the current card's pin and the
-     pins of a hidden group are left out. During a scan the live pins fold the same way, but cannot be opened. */
+     zooming out folds them back. A click on a badge lists its places as cards; the pins of a hidden group are left
+     out. The current card's pin stays in its group, so the badges hold still while the cards go by; it is drawn on
+     top of its badge instead of folding into it. During a scan the live pins fold the same way, but cannot be opened. */
   var packEls = {}, PACK_PX = 30, packOpen = null;
   function packGroups(items, f) {
     var out = [], left = items.slice(), r2 = PACK_PX * PACK_PX;
@@ -649,7 +650,7 @@
     if (shown && S.scanned) {
       items = sites.filter(function (s) {
         var el = pinEls[s.id];
-        return el && el.classList.contains('is-found') && !el.classList.contains('is-current') && !el.classList.contains('is-gone') &&
+        return el && el.classList.contains('is-found') && !el.classList.contains('is-gone') &&
           !app.classList.contains('hide-' + s.group);
       });
     } else if (shown && live.length) {
@@ -659,7 +660,7 @@
     groups.forEach(function (g) {
       var ids = g.map(function (s) { return s.id; }), key = ids.slice().sort().join(','), x = 0, y = 0;
       var same = g.every(function (s) { return s.group === g[0].group; }) ? g[0].group : 'mix';
-      g.forEach(function (s) { packed[s.id] = 1; x += s.x / g.length; y += s.y / g.length; });
+      g.forEach(function (s) { if (!pinEls[s.id] || !pinEls[s.id].classList.contains('is-current')) packed[s.id] = 1; x += s.x / g.length; y += s.y / g.length; });
       var el = packEls[key];
       if (!el) {
         el = packEls[key] = document.createElement('button');
@@ -1422,7 +1423,7 @@
       el.className = 'pin p' + Math.min(s.priority || 2, 2) + ' k-' + s.kind + ' g-' + s.group;
       el.tabIndex = -1;
       el.setAttribute('aria-hidden', 'true');
-      el.innerHTML = '<span class="pin-dot"></span><span class="pin-n"></span>';
+      el.innerHTML = '<span class="pin-ping"></span><span class="pin-dot"></span><span class="pin-n"></span>';
       pinsEl.appendChild(el);
       livePins[k] = { el: el, x: s.x, y: s.y, kind: s.kind, src: bt && bt.source };
       added++;
@@ -1458,7 +1459,7 @@
       var k = siteKey(s);
       if (!shown[k]) return;
       keep[k] = true;
-      pinEls[s.id].style.animation = 'none';
+      $('.pin-dot', pinEls[s.id]).style.animation = $('.pin-ping', pinEls[s.id]).style.animation = 'none';
       pinEls[s.id].classList.add('is-found');
       addFound(s);
       kept++;
