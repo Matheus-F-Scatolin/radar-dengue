@@ -53,37 +53,63 @@ def load_run(path):
     return ck, json.loads(meta_p.read_text())
 
 
+def rect_dist(x0, y0, side, cx, cy):
+    """Distance from (cx, cy) to the square [x0, x0 + side] x [y0, y0 + side] (0 inside)."""
+    dx = max(x0 - cx, 0.0, cx - (x0 + side))
+    dy = max(y0 - cy, 0.0, cy - (y0 + side))
+    return math.hypot(dx, dy)
+
+
 class Detector:
-    def __init__(self, runs, threshold=0.4, overlap=128, iou=0.5, batch=8):
+    """fp16 on Apple's GPU (MPS): rfdetr's inference snapshot, `inference(compile=False, dtype=float16)`, about 3x
+    faster than the fp32 source model with the same pools and 2 more water tanks of 87 just over the threshold
+    (scanner/speed/RESULTS.md). fp32 elsewhere (bf16 loses tanks; fp16 on the CPU is slow). fp16=False keeps the
+    fp32 source model everywhere. Keep batch 8: 16 and 32 move a pool and a tank in fp16."""
+
+    def __init__(self, runs, threshold=0.4, overlap=128, iou=0.5, batch=8, fp16="auto"):
         os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
         import rfdetr
+        import torch
 
+        if fp16 == "auto":
+            fp16 = torch.backends.mps.is_available()
+        self.dtype = "float16" if fp16 else "float32"
         self.runs = []
         for r in runs:
             ck, meta = load_run(r)
-            self.runs.append((rfdetr.from_checkpoint(str(ck)), meta, ck.parent.name))
+            model = rfdetr.from_checkpoint(str(ck))
+            if fp16:
+                model = model.inference(compile=False, dtype=torch.float16)  # owns its weight copy
+            self.runs.append((model, meta, ck.parent.name))
         self.threshold, self.overlap, self.iou, self.batch = threshold, overlap, iou, batch
+        self.windows = {}  # last detect(): windows in the grid, skipped outside the circle, run (per run)
 
-    def _run_one(self, model, meta, rgb):
-        """Boxes (x0, y0, x1, y1) in rgb's pixels, scores, class names, after cross-tile NMS per class."""
+    def _run_one(self, model, meta, rgb, circle=None):
+        """Boxes (x0, y0, x1, y1) in rgb's pixels, scores, class names, after cross-tile NMS per class.
+        circle (cx, cy, r) in rgb's pixels: windows that lie wholly farther than r from (cx, cy) are not run."""
         T = meta["tile"]
         ov = min(self.overlap, T // 2)
         H, W = rgb.shape[:2]
-        coords = [(x0, y0) for y0 in starts(H, T, T - ov) for x0 in starts(W, T, T - ov)]
-        boxes, scores, names = [], [], []
-        for i in range(0, len(coords), self.batch):
-            chunk, crops = [], []
-            for x0, y0 in coords[i:i + self.batch]:
+        coords, crops = [], []
+        n = outside = 0
+        for y0 in starts(H, T, T - ov):
+            for x0 in starts(W, T, T - ov):
+                n += 1
+                if circle is not None and rect_dist(x0, y0, T, circle[0], circle[1]) > circle[2]:
+                    outside += 1
+                    continue
                 c = rgb[y0:y0 + T, x0:x0 + T]
                 if c.max() == 0:  # missing tiles in the mosaic are black
                     continue
                 if c.shape[:2] != (T, T):
                     c = cv2.copyMakeBorder(c, 0, T - c.shape[0], 0, T - c.shape[1], cv2.BORDER_CONSTANT, value=0)
-                chunk.append((x0, y0))
+                coords.append((x0, y0))
                 crops.append(np.ascontiguousarray(c))
-            if not crops:
-                continue
-            dets = model.predict(crops, threshold=self.threshold)
+        self._last_windows = dict(grid=n, outside_circle=outside, run=len(coords))
+        boxes, scores, names = [], [], []
+        for i in range(0, len(coords), self.batch):
+            chunk, batch = coords[i:i + self.batch], crops[i:i + self.batch]
+            dets = model.predict(batch, threshold=self.threshold)
             dets = dets if isinstance(dets, list) else [dets]
             for (x0, y0), d in zip(chunk, dets):
                 cn = d.data.get("class_name") if getattr(d, "data", None) else None
@@ -110,9 +136,13 @@ class Detector:
             keep += [idx[int(i)] for i in np.array(k).reshape(-1)]
         return [boxes[i] for i in keep], [scores[i] for i in keep], [names[i] for i in keep]
 
-    def detect(self, im, ox, oy, z, mpp):
-        """im: BGR mosaic from scan.mosaic(); (ox, oy): its global pixel origin at zoom z; mpp: its m/px."""
+    def detect(self, im, ox, oy, z, mpp, center=None, radius=None, margin_m=5):
+        """im: BGR mosaic from scan.mosaic(); (ox, oy): its global pixel origin at zoom z; mpp: its m/px.
+        center (lat, lon) and radius (m), when given: skip the windows that lie wholly outside the scan circle
+        plus margin_m. Hits inside the radius are the same as without it (the scan keeps only those); the
+        mosaic's corners, outside the circle, are about 13% of the windows."""
         out = []
+        self.windows = {}
         for model, meta, run in self.runs:
             s = mpp / meta["target_mpp"]  # >1 when the model was trained on finer pixels than the mosaic
             if abs(s - 1) <= 0.02:
@@ -120,8 +150,13 @@ class Detector:
             else:
                 img = cv2.resize(im, None, fx=s, fy=s, interpolation=cv2.INTER_CUBIC if s > 1 else cv2.INTER_AREA)
             rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)  # RF-DETR expects RGB arrays
-            boxes, scores, names = self._run_one(model, meta, rgb)
             m_tile = mpp / s  # metres per pixel of img
+            circle = None
+            if center is not None and radius is not None:
+                gx, gy = scan.global_px(center[0], center[1], z)
+                circle = ((gx - ox) * s, (gy - oy) * s, (radius + margin_m) / m_tile)
+            boxes, scores, names = self._run_one(model, meta, rgb, circle)
+            self.windows[run] = self._last_windows
             for (x0, y0, x1, y1), sc, name in zip(boxes, scores, names):
                 cx, cy = (x0 + x1) / 2 / s, (y0 + y1) / 2 / s  # back to mosaic pixels
                 lat, lon = scan.global_ll(ox + cx, oy + cy, z)
@@ -157,7 +192,7 @@ def main():
     im, ox, oy, nt = scan.mosaic(a.lat, a.lon, a.radius, z)
     print(f"mosaic {im.shape[1]}x{im.shape[0]} from {nt} tiles, zoom {z} ({mpp:.3f} m/px), "
           f"captured {esri.get('date')}")
-    hits = Detector(a.weights, threshold=a.threshold).detect(im, ox, oy, z, mpp)
+    hits = Detector(a.weights, threshold=a.threshold).detect(im, ox, oy, z, mpp, center=(a.lat, a.lon), radius=a.radius)
     hits = [h for h in hits if scan.dist_m(a.lat, a.lon, h["lat"], h["lon"]) <= a.radius]
     out = Path(a.out) if a.out else HERE / "out" / f"{a.lat:.5f}_{a.lon:.5f}_{int(a.radius)}m"
     out.mkdir(parents=True, exist_ok=True)

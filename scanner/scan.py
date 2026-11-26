@@ -33,7 +33,9 @@ import csv
 import datetime as dt
 import json
 import math
+import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -46,7 +48,9 @@ CACHE = HERE / "cache"
 UA = {"User-Agent": "radar-dengue-prototype/0.1"}
 ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer"
 STAC = "https://planetarycomputer.microsoft.com/api/stac/v1"
-OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
+# One instance. The fallback overpass.private.coffee never answered in the speed tests (26 Nov 2026), and the old
+# policy (3 tries x 90 s on each instance) made a failed OSM lookup cost 274 s (scanner/speed/RESULTS.md).
+OVERPASS = ["https://overpass-api.de/api/interpreter"]
 # Pool colour check: mean blue minus red on the blob core, after a gray-world white balance of the whole
 # mosaic (images from different sensors and seasons have different casts). Set on 94 hand-labelled hits
 # in two images; see findings.md.
@@ -100,16 +104,32 @@ def bbox(lat, lon, r):
 
 # ---------- http ----------
 
-def get(url, data=None, timeout=60, headers=None):
+def get(url, data=None, timeout=60, headers=None, tries=3):
     h = dict(UA, **(headers or {}))
     req = urllib.request.Request(url, data=data, headers=h)
-    for attempt in range(3):
+    for attempt in range(tries):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception:
-            if attempt == 2:
+            if attempt == tries - 1:
                 raise
+
+
+def overpass(body, timeout=90, fast_fail_s=10, backoff_s=3):
+    """POST an Overpass query. overpass-api.de answers 502/504 in under a second when busy and takes 31 to 57 s
+    when it answers: a fast error is tried once more after backoff_s; a timeout is not retried (another 90 s)."""
+    for i, url in enumerate(OVERPASS):
+        for attempt in range(2):
+            t0 = time.monotonic()
+            try:
+                return get(url, body, timeout=timeout, tries=1)
+            except Exception:
+                if attempt == 1 or time.monotonic() - t0 > fast_fail_s:
+                    if i == len(OVERPASS) - 1:
+                        raise
+                    break
+                time.sleep(backoff_s)
 
 
 def get_json(url, body=None):
@@ -305,8 +325,9 @@ def detector_model():
     return _DETECTOR
 
 
-def run_detector(im, ox, oy, z, mpp, log=print):
-    """(hits, meta). hits is None when the detector cannot run; the caller then keeps the colour pipeline."""
+def run_detector(im, ox, oy, z, mpp, log=print, center=None, radius=None):
+    """(hits, meta). hits is None when the detector cannot run; the caller then keeps the colour pipeline.
+    center (lat, lon) and radius (m): windows wholly outside the scan circle are not run (same hits inside it)."""
     import time
     if z < 19:
         return None, dict(used=False, skipped=f"zoom {z}: detectors trained at 0.28 m/px; colour pipeline used")
@@ -316,16 +337,22 @@ def run_detector(im, ox, oy, z, mpp, log=print):
     except (Exception, SystemExit) as ex:  # infer.load_run exits on a missing file
         return None, dict(used=False, error=repr(ex)[:300] + "; colour pipeline used")
     t_load = time.monotonic() - t0
-    hits = det.detect(im, ox, oy, z, mpp)
+    hits = det.detect(im, ox, oy, z, mpp, center=center, radius=radius)
     for h in hits:
         h["source"] = "detector"
         h["detector"] = h.pop("src")
+    # Counted within the radius: windows outside the circle are not run, so a count over the mosaic would depend on
+    # which corner windows happened to be skipped.
+    inside = hits if center is None else [h for h in hits if dist_m(center[0], center[1], h["lat"], h["lon"]) <= radius]
+    where = "in the mosaic" if center is None else f"within {radius} m"
     by = {}
-    for h in hits:
+    for h in inside:
         by[h["kind"]] = by.get(h["kind"], 0) + 1
-    info = dict(used=True, runs=[r.name for r in DETECTOR_RUNS], threshold=DETECTOR_THRESHOLD, hits_in_mosaic=by,
+    info = dict(used=True, runs=[r.name for r in DETECTOR_RUNS], threshold=DETECTOR_THRESHOLD,
+                **{"hits_in_mosaic" if center is None else "hits_in_radius": by},
+                dtype=getattr(det, "dtype", "float32"), windows=getattr(det, "windows", None),
                 seconds=round(time.monotonic() - t0, 1), seconds_model_load=round(t_load, 1), credit=DETECTOR_CREDIT)
-    log(f"detector: {by} in the mosaic, {info['seconds']} s")
+    log(f"detector: {by} {where}, {info['seconds']} s")
     return hits, info
 
 
@@ -363,17 +390,23 @@ def _s2_index_water(b3, b8, b11, off):
     return (ndwi > 0.05) & (mndwi > 0.1)
 
 
-def _s2_water_history(lat, lon, skip_date, crs, tr, shape, tok, end, days=365, per_month_tries=3):
-    """Water masks (index rule or SCL 6) of up to one clear scene per month in the last year, on the grid of the
-    scene being read (crs, tr, shape), leaving out skip_date. Clear = the production rule (<= 5 % cloud or nodata)."""
-    import rasterio
-    from rasterio.enums import Resampling
-    from rasterio.vrt import WarpedVRT
+def _s2_history_search(lat, lon, end, days=365):
     body = {"collections": ["sentinel-2-l2a"], "intersects": {"type": "Point", "coordinates": [lon, lat]},
             "datetime": f"{end - dt.timedelta(days=days)}T00:00:00Z/{end}T23:59:59Z",
             "query": {"eo:cloud_cover": {"lt": 40}}, "sortby": [{"field": "datetime", "direction": "desc"}], "limit": 200}
+    return get_json(f"{STAC}/search", body)
+
+
+def _s2_water_history(lat, lon, skip_date, crs, tr, shape, tok, end, days=365, per_month_tries=3, search=None,
+                      workers=12):
+    """Water masks (index rule or SCL 6) of up to one clear scene per month in the last year, on the grid of the
+    scene being read (crs, tr, shape), leaving out skip_date. Clear = the production rule (<= 5 % cloud or nodata).
+    search: the STAC search's answer when the caller sent it already. All months are read at once."""
+    import rasterio
+    from rasterio.enums import Resampling
+    from rasterio.vrt import WarpedVRT
     months = {}
-    for it in get_json(f"{STAC}/search", body).get("features", []):
+    for it in (search or _s2_history_search(lat, lon, end, days)).get("features", []):
         d = it["properties"]["datetime"][:10]
         if d != skip_date:
             months.setdefault(d[:7], []).append(it)
@@ -397,41 +430,62 @@ def _s2_water_history(lat, lon, skip_date, crs, tr, shape, tok, end, days=365, p
             return _s2_index_water(b3, b8, b11, _s2_offset(it)) | (scl == 6)
         return None
 
-    with cf.ThreadPoolExecutor(6) as ex:
+    with cf.ThreadPoolExecutor(max(1, min(workers, len(months)))) as ex:
         return [m for m in ex.map(month, months.values()) if m is not None]
 
 
-def sentinel_water(lat, lon, r, days=120, end=None):
-    import rasterio
-    from pyproj import Transformer
-    from rasterio.warp import transform_bounds
-    from rasterio.windows import from_bounds
-
+def sentinel_water(lat, lon, r, days=120, end=None, lookahead=4):
+    """Open water in the most recent clear Sentinel-2 scene of the last `days`. The scene search, the token and the
+    one-year history search (needed only when a pond turns up) are sent together; B03 and SCL of up to `lookahead`
+    scenes are read at once, still taking the first clear scene in date order."""
     s, w, n, e = bbox(lat, lon, r)
     end = end or dt.date.today()
     body = {"collections": ["sentinel-2-l2a"], "intersects": {"type": "Point", "coordinates": [lon, lat]},
             "datetime": f"{end - dt.timedelta(days=days)}T00:00:00Z/{end}T23:59:59Z",
             "query": {"eo:cloud_cover": {"lt": 40}}, "sortby": [{"field": "datetime", "direction": "desc"}], "limit": 15}
-    items = get_json(f"{STAC}/search", body).get("features", [])
-    tok = get_json("https://planetarycomputer.microsoft.com/api/sas/v1/token/sentinel-2-l2a")["token"]
+    pool = cf.ThreadPoolExecutor(3, thread_name_prefix="s2")
+    try:
+        f_items = pool.submit(get_json, f"{STAC}/search", body)
+        f_tok = pool.submit(get_json, "https://planetarycomputer.microsoft.com/api/sas/v1/token/sentinel-2-l2a")
+        f_hist = pool.submit(_s2_history_search, lat, lon, end)
+        items = f_items.result().get("features", [])
+        tok = f_tok.result()["token"]
+        return _sentinel_water(lat, lon, (s, w, n, e), end, items, tok, f_hist, lookahead)
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)  # nothing left running once the scan has its answer
+
+
+def _sentinel_water(lat, lon, box, end, items, tok, f_hist, lookahead):
+    import rasterio
+    from pyproj import Transformer
+    from rasterio.warp import transform_bounds
+    from rasterio.windows import from_bounds
+    sys.path.insert(0, str(HERE))
+    from context import ENV, read_ahead
+    s, w, n, e = box
 
     def read(item, band, shape=None):
-        with rasterio.open(item["assets"][band]["href"] + "?" + tok) as ds:
+        # no directory listing on open, one request for the window's blocks (context.ENV)
+        with rasterio.Env(**ENV), rasterio.open(item["assets"][band]["href"] + "?" + tok) as ds:
             bb = transform_bounds("EPSG:4326", ds.crs, w, s, e, n)
             win = from_bounds(*bb, ds.transform)
             a = ds.read(1, window=win, out_shape=shape, boundless=True, fill_value=0).astype(float)
             return a, ds.window_transform(win), ds.crs
 
-    for it in items:
-        b3, tr, crs = read(it, "B03")
+    def first(item):
+        b3, tr, crs = read(item, "B03")
+        return b3, tr, crs, read(item, "SCL", b3.shape)[0]
+
+    def clear(item, res):
+        scl = res[3]
+        return not (float(np.isin(scl, [3, 8, 9, 10]).mean()) > 0.05 or float((scl == 0).mean()) > 0.05)
+
+    for it, (b3, tr, crs, scl) in read_ahead(first, items, lookahead, want=1, accept=clear):
         shape = b3.shape
-        scl = read(it, "SCL", shape)[0]
         cloud = float(np.isin(scl, [3, 8, 9, 10]).mean())
-        nodata = float((scl == 0).mean())
-        if cloud > 0.05 or nodata > 0.05:
-            continue
-        b8 = read(it, "B08", shape)[0]
-        b11 = read(it, "B11", shape)[0]
+        with cf.ThreadPoolExecutor(2) as ex:
+            f8, f11 = ex.submit(read, it, "B08", shape), ex.submit(read, it, "B11", shape)
+            b8, b11 = f8.result()[0], f11.result()[0]
         # index rule only: SCL 6 marks building shadows as water (ponds_test); it still counts in the history check
         water = _s2_index_water(b3, b8, b11, _s2_offset(it)).astype(np.uint8)
         # transform of the resampled grid (window transform is in the native grid of B03, 10 m)
@@ -462,7 +516,7 @@ def sentinel_water(lat, lon, r, days=120, end=None):
             off = _s2_offset(it)
             for k in ponds:
                 res[k]["b08"] = round(float((b8[masks[k]] - off).mean()) / 1e4, 3)
-            hist = _s2_water_history(lat, lon, meta["date"], crs, tr, shape, tok, end)
+            hist = _s2_water_history(lat, lon, meta["date"], crs, tr, shape, tok, end, search=f_hist.result())
             meta["history_scenes"] = len(hist)
             for k in ponds:
                 if hist:
@@ -560,13 +614,7 @@ def osm_points(lat, lon, r, today=None):
 );
 out bb meta;"""
     body = urllib.parse.urlencode({"data": q}).encode()
-    for i, url in enumerate(OVERPASS):  # the main instance often answers 502/504 under load
-        try:
-            js = json.loads(get(url, body, timeout=90))
-            break
-        except Exception:
-            if i == len(OVERPASS) - 1:
-                raise
+    js = json.loads(overpass(body))
     out = []
     for el in js.get("elements", []):
         t = el.get("tags", {})
@@ -689,12 +737,51 @@ def write_kml(sites, path, title):
 
 # ---------- main ----------
 
+def _places_points(lat, lon, radius):
+    sys.path.insert(0, str(HERE))
+    import places
+    return places.strategic_points(lat, lon, radius)
+
+
+def _context(lat, lon, radius, out, log):
+    sys.path.insert(0, str(HERE))
+    from context import context
+    return context(lat, lon, radius, out, log=log)
+
+
 def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True, use_context=True, log=print,
          use_classifier=True, use_detector=True, use_places=True, use_tarps=False, on_mosaic=None, on_sites=None):
     """on_mosaic(im, ox, oy, z, mpp): called once the aerial mosaic exists. on_sites(source, sites): called when a
     source is final ("image": pools, water tanks and tarps; "sentinel-2": ponds; "osm"; "places": register points
     OSM does not already have), with only kind, lat and lon of the sites within `radius`. Both are optional and
-    for live progress; a callback error is logged and the scan goes on."""
+    for live progress; a callback error is logged and the scan goes on.
+
+    Sentinel-2, Overpass, the business registers and the area context depend neither on the image nor on each
+    other: they start in threads at once while the image is read, and their results are taken in the old order
+    (image, sentinel-2, osm, places, context), so log lines and on_sites batches come in the order they always
+    did. The context's own log lines wait until then. Returns dict(meta, sites, strategic, out, context_arrays)."""
+    out = Path(out) if out else HERE / "out" / f"{lat:.5f}_{lon:.5f}_{radius}m"
+    out.mkdir(parents=True, exist_ok=True)
+    ctx_log = []
+    pool = cf.ThreadPoolExecutor(4, thread_name_prefix="scan")
+    try:
+        jobs = dict(s2=pool.submit(sentinel_water, lat, lon, radius) if use_s2 else None,
+                    osm=pool.submit(osm_points, lat, lon, radius) if use_osm else None,
+                    places=pool.submit(_places_points, lat, lon, radius) if use_places else None,
+                    context=pool.submit(_context, lat, lon, radius, out, ctx_log.append) if use_context else None)
+        return _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_detector, use_tarps,
+                     on_mosaic, on_sites)
+    except KeyboardInterrupt:
+        pool.shutdown(wait=False, cancel_futures=True)
+        raise
+    finally:
+        # On an error in the image track, wait for the sources already running, so the caller (the API's scan lock)
+        # still covers them when it sees the error. On success they are all done by now.
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
+def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_detector, use_tarps, on_mosaic,
+          on_sites):
     meta = dict(center=dict(lat=lat, lon=lon), radius_m=radius, run_at=dt.datetime.now().isoformat(timespec="seconds"))
 
     def emit(source, pts):
@@ -729,7 +816,7 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
     meta["credits"] = []
     det_hits = None
     if use_detector:
-        det_hits, meta["detector"] = run_detector(im, ox, oy, z, mpp, log)
+        det_hits, meta["detector"] = run_detector(im, ox, oy, z, mpp, log, center=(lat, lon), radius=radius)
         if det_hits is None:
             log(f"detector not used: {meta['detector'].get('error') or meta['detector'].get('skipped')}")
     else:
@@ -753,7 +840,7 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
         # Pools and water tanks from the detectors; the colour pipeline keeps only tarps. A colour hit on the
         # same spot as a detector hit is the detector's object (no duplicates).
         meta["credits"].append(DETECTOR_CREDIT)
-        colour_pools = pools
+        colour_pools = [o for o in pools if dist_m(lat, lon, o["lat"], o["lon"]) <= radius]  # detector covers the circle
         tarps = [o for o in tarps if not near_any(o, det_hits, DETECTOR_SAME_M)]
         if not use_tarps:
             # Colour + classifier tarps were mostly noise in the v2 test scans (6-7 plausible of 28; README).
@@ -772,9 +859,9 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
             meta["tarps"] = f"off: {len(tarps)} colour tarp hits not listed (use_tarps / --tarps)"
     emit("image", sites)
 
-    if use_s2:
+    if jobs["s2"] is not None:
         try:
-            water, s2meta = sentinel_water(lat, lon, radius)
+            water, s2meta = jobs["s2"].result()
             meta["sentinel2"] = dict(s2meta, rivers=sum(1 for w in water if w["kind"] == "river"))
             ponds = [w for w in water if w["kind"] == "pond"]
             # a big pool can also show up as a few water pixels: keep the imagery detection
@@ -786,9 +873,9 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
             meta["sentinel2"] = dict(error=repr(ex)[:300])
             log(f"sentinel-2 failed: {ex!r}")
     osm_pts = []
-    if use_osm:
+    if jobs["osm"] is not None:
         try:
-            osm_pts = osm_points(lat, lon, radius)
+            osm_pts = jobs["osm"].result()
             meta["osm"] = dict(count=len(osm_pts))
             sites += osm_pts
             emit("osm", osm_pts)
@@ -797,13 +884,12 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
             meta["osm"] = dict(error=repr(ex)[:300])
             log(f"osm failed: {ex!r}")
     strategic = [dict(o, source="osm") for o in osm_pts]
-    if use_places:
+    if jobs["places"] is not None:
         # Business registers (places.py, README in places/): PBH alvarás in BH, Overture Maps elsewhere. Kept
         # under their own key; OSM points stay in `sites` as before and are repeated here.
         try:
-            sys.path.insert(0, str(HERE))
-            import places
-            pts = places.strategic_points(lat, lon, radius)
+            pts = jobs["places"].result()
+            import places  # imported by the thread that read them
             n_osm = len(strategic)
             strategic = places.dedup(strategic, pts)
             emit("places", strategic[n_osm:])   # dedup keeps the OSM points first and appends the new ones
@@ -851,18 +937,15 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
         counts[o["kind"]] = counts.get(o["kind"], 0) + 1
     meta["counts"] = counts
 
-    out = Path(out) if out else HERE / "out" / f"{lat:.5f}_{lon:.5f}_{radius}m"
-    out.mkdir(parents=True, exist_ok=True)
-    if use_context:
+    context_arrays = None
+    if jobs["context"] is not None:
         try:
-            sys.path.insert(0, str(HERE))
-            from context import context
-            meta["contexto"], _ = context(lat, lon, radius, out, log=log)
-            for line in meta["contexto"]["texto"]:
-                log(line)
+            meta["contexto"], context_arrays = jobs["context"].result()
+            texto = meta["contexto"]["texto"]
         except Exception as ex:
-            meta["contexto"] = dict(error=repr(ex)[:300])
-            log(f"context failed: {ex!r}")
+            meta["contexto"], texto = dict(error=repr(ex)[:300]), [f"context failed: {ex!r}"]
+        for line in ctx_log + texto:
+            log(line)
     (out / "sites.json").write_text(json.dumps(dict(meta=meta, sites=sites, strategic=strategic), ensure_ascii=False,
                                                indent=1), encoding="utf-8")
     cols = ["id", "priority", "kind", "rotulo", "dist_m", "lat", "lon", "area_m2", "name", "checar", "source", "score",
@@ -885,7 +968,7 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
             o["id"] = f"x{i:02d}"
         draw_gallery(im, ox, oy, z, mpp, dd, out / "gallery_dropped.jpg")
     log(f"{len(sites)} sites within {radius} m: {counts} -> {out}")
-    return dict(meta=meta, sites=sites, out=str(out), strategic=strategic)
+    return dict(meta=meta, sites=sites, out=str(out), strategic=strategic, context_arrays=context_arrays)
 
 
 def main():
@@ -908,9 +991,12 @@ def main():
     a = ap.parse_args()
     if not 100 <= a.radius <= 1000:
         sys.exit("radius must be between 100 and 1000 m")
-    scan(a.lat, a.lon, a.radius, a.zoom, a.out, not a.no_s2, not a.no_osm, not a.no_context,
-         use_classifier=not a.no_classifier, use_detector=not a.no_detector, use_places=not a.no_places,
-         use_tarps=a.tarps)
+    try:
+        scan(a.lat, a.lon, a.radius, a.zoom, a.out, not a.no_s2, not a.no_osm, not a.no_context,
+             use_classifier=not a.no_classifier, use_detector=not a.no_detector, use_places=not a.no_places,
+             use_tarps=a.tarps)
+    except KeyboardInterrupt:
+        os._exit(130)  # do not wait at exit for the source threads (Overpass can take 90 s)
 
 
 if __name__ == "__main__":

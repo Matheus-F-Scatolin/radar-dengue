@@ -38,7 +38,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scanner"))
 import scan as scanner  # noqa: E402  (scanner/scan.py; its on_mosaic and on_sites callbacks feed live progress)
-from context import RES, _grid, context  # noqa: E402
+from context import RES, _grid  # noqa: E402
 
 DEMO = ROOT / "demo"
 # RADAR_CACHE moves the scan cache, e.g. to a Cloud Storage mount on Cloud Run (deploy/README.md).
@@ -95,9 +95,9 @@ STRATEGIC_SRC = {
     "pbh-atividade-economica": ("Prefeitura de Belo Horizonte", "Consta no cadastro de atividades econômicas da prefeitura"),
     "overture": ("Overture Maps", "Consta no Overture Maps Places"),
 }
-DATA_V = 5           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
+DATA_V = 6           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
                      # reflectance; 4: no colour tarps without the detector, sentinel2_note, detector reason;
-                     # 5: copy in Portuguese)
+                     # 5: copy in Portuguese; 6: fp16 detector, which moves a few water-tank hits)
 STAGES = ["image", "pool", "tarp", "pond", "osm", "heat", "low", "build"]
 
 
@@ -162,7 +162,6 @@ def http_json(url, throttle, timeout=30):
 # now, so the app says so next to the list.
 
 CARE_R = 3000
-CARE_OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 CARE_T = Throttle(2.0)
 _care_cache = {}
 _CARE_KINDS = [   # first match wins
@@ -195,18 +194,11 @@ def care_units(lat, lon):
     # exact tags, not a regex: the public Overpass servers answer this in under a minute, a regex often times out
     tags = ("amenity=hospital", "amenity=clinic", "amenity=doctors", "healthcare=hospital", "healthcare=clinic", "healthcare=centre")
     q = "[out:json][timeout:60];(" + "".join(f"nwr{a}[{t}];" for t in tags) + ");out center tags 400;"
-    data, err = None, None
-    for url in CARE_OVERPASS:
-        try:
-            CARE_T.wait()
-            req = urllib.request.Request(url, data=urllib.parse.urlencode(dict(data=q)).encode(), headers=UA)
-            with urllib.request.urlopen(req, timeout=90) as r:
-                data = json.loads(r.read())
-            break
-        except Exception as e:   # the main instance often answers 502/504 under load
-            err = e
-    if data is None:
-        raise RuntimeError(f"overpass: {type(err).__name__}")
+    CARE_T.wait()
+    try:   # scanner's policy: a fast 502/504 is tried once more, a timeout is not
+        data = json.loads(scanner.overpass(urllib.parse.urlencode(dict(data=q)).encode()))
+    except Exception as e:
+        raise RuntimeError(f"overpass: {type(e).__name__}") from None
     units, seen = [], set()
     for el in data.get("elements", []):
         tags = el.get("tags") or {}
@@ -397,7 +389,7 @@ def route_cached(start, stops):
 
 # ---------- scan jobs ----------
 
-JOBS, JOBS_LOCK = {}, threading.Lock()
+JOBS, JOBS_LOCK = {}, threading.RLock()   # re-entrant: scan_status calls job.progress() while holding it
 SCAN_LOCK = threading.Lock()   # one scan at a time: Esri, Planetary Computer and Overpass stay unhurried
 
 
@@ -520,17 +512,15 @@ def build_scan(job, out=None):
     (out / "crops").mkdir(parents=True, exist_ok=True)
     job.out = out
     # scan.py v2 defaults: detectors on, business registers on, tarps off. The detector models stay loaded in
-    # this process between scans (scan.detector_model() keeps them).
-    res = scanner.scan(lat, lon, r, out=out, use_context=False, log=job.on_log,
+    # this process between scans (scan.detector_model() keeps them). scan() runs the area context beside the
+    # other sources and records a failure in meta["contexto"]["error"].
+    res = scanner.scan(lat, lon, r, out=out, use_context=True, log=job.on_log,
                        on_mosaic=job.on_mosaic, on_sites=job.on_sites)
     meta = res["meta"]
+    arrays = res.get("context_arrays")
     # Places to check: what the image shows (pools, water tanks, ponds; OSM points are skipped here) and the
     # strategic points (OSM plus business registers), which scan() lists apart under `strategic`.
     raw = [s for s in res["sites"] if s.get("source") != "osm"] + list(res.get("strategic") or [])
-    try:
-        meta["contexto"], arrays = context(lat, lon, r, out, log=job.on_log)
-    except Exception as ex:
-        meta["contexto"], arrays = dict(error=repr(ex)[:300]), None
     job.set_stage("build")
 
     img = meta["imagery"]

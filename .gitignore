@@ -25,3 +25,6 @@ prototypes/7-tampa/source/
 
 # Blender backups
 *.blend1
+
+# Scan speed experiments: saved mosaics (Esri pixels), exported models and timings stay local
+scanner/speed/out/

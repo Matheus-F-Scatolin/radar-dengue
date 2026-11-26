@@ -27,8 +27,9 @@ Each detection is a place to check, never a focus.
    `pools028` and `tanks028`, trained on UFMG's BH-Pools / BH-WaterTanks (Google Earth imagery resampled to
    0.28 m/px), run on the mosaic in 512 px tiles, score ≥ 0.4 (as in `detector/eval_tiles.py`, not tuned).
    Sites get `kind` `pool` or `water_tank`, `source: "detector"`, `score`, `detector` (`rfdetr:<run>`), and
-   box size `w_m`, `h_m`. `meta.detector` has the runs, threshold, hits in the mosaic, seconds, how many
-   colour pool hits it replaced and how many of those it matched within 3 m, and the credit **"Imagery ©
+   box size `w_m`, `h_m`. `meta.detector` has the runs, threshold, hits within the radius
+   (`hits_in_radius`), dtype, tiles run, seconds, how many colour pool hits inside the radius it replaced and
+   how many of those it matched within 3 m, and the credit **"Imagery ©
    Google Earth (training data) · UFMG BH-Pools/BH-WaterTanks"**, which is also in `meta.credits`.
 3. **Tarps: off by default.** The detectors have no tarp class. With `--tarps` (`use_tarps=True`) the colour
    detector + crop classifier (section below) supply tarps; the classifier's pool and tank calls are
@@ -65,7 +66,8 @@ it, `tank` (the colour detector's "open tank or small pool") and `tarp` no longe
 are `water_tank`; `meta.classifier` says `skipped`. A site's `source` is now kept when it arrives set
 (detector), instead of always being computed. New keyword arguments, at the end: `use_detector=True`,
 `use_places=True`, `use_tarps=False`. Cost: about 5 s per process to load both models (the API keeps them),
-then 9–13 s per 500 m scan on Apple MPS; peak memory 1.5–2.3 GB per scan process.
+then 9–13 s per 500 m scan on Apple MPS; peak memory 1.5–2.3 GB per scan process. (Since 26 Nov 2026 the
+models run in float16 on MPS: about 2 s per 500 m scan; `docs/decisions.md`.)
 
 ## Sources
 
@@ -74,7 +76,7 @@ then 9–13 s per 500 m scan on Apple MPS; peak memory 1.5–2.3 GB per scan pro
 | Esri World Imagery tiles + RF-DETR detectors (`detector/`) | pools, rooftop water tanks | Zoom 19 only. Trained on UFMG BH-Pools / BH-WaterTanks; credit "Imagery © Google Earth (training data) · UFMG BH-Pools/BH-WaterTanks". |
 | Esri World Imagery tiles, colour + classifier | blue tarps (`--tarps`); pools and open tanks when the detectors do not run | Zoom 19 (0.28 m/px) where Esri has it, else 18. Capture date read from Esri's metadata layer per point: BH centre 25 Dec 2025, Brumadinho 2 Jun 2023. |
 | Sentinel-2 L2A (Planetary Computer) | ponds and reservoirs ≥ 300 m² | Latest scene in 120 days with < 5 % cloud in the circle. Rivers dropped by shape (long, thin or leaving the frame). |
-| OpenStreetMap (Overpass) | tyre shops, car repair, scrap yards, recycling centres, cemeteries, building sites, landfills, brownfields | The "pontos estratégicos" the health service visits every 15 days. Falls back to a second Overpass instance. |
+| OpenStreetMap (Overpass) | tyre shops, car repair, scrap yards, recycling centres, cemeteries, building sites, landfills, brownfields | The "pontos estratégicos" the health service visits every 15 days. One instance (overpass-api.de); a fast error is retried once after 3 s, a 90 s timeout is not. |
 | Business registers (`places.py`) | tyre shops, car repair, scrap yards, recycling and similar | PBH Atividade Econômica (BH, CC-BY) and Overture Maps Places (CDLA-Permissive-2.0); local extracts in `cache/places/`. Codes and points only, no names. Under `strategic`. |
 
 ## Changes from the Brumadinho code
@@ -165,7 +167,7 @@ one run each. "v2 default" has tarps off; the tarp column there is what `--tarps
 | Irajá, Rio (−22.8368, −43.3242) | 16 Jun 2025, low sun | 19 / 0 / 30 | 16 / 23 (+26) | 22 (15 / 0 / 7) | 61 s | 2.3 GB |
 | Itaquera, SP (−23.5400, −46.4560) | 4 Jun 2025 | 11 / 1 / 2 | 16 / 12 (+1) | 11 (0 / 0 / 11) | 72 s | 2.3 GB |
 
-Time is the whole scan, mostly Sentinel-2 and Overpass; mosaic tiles were cached for Venda Nova and Irajá and
+Time is the whole scan as of 17 Nov 2026, when the stages ran one after another, mostly Sentinel-2 and Overpass; mosaic tiles were cached for Venda Nova and Irajá and
 fetched for Itaquera (272 tiles). The detectors take 9–13 s of it including the model load. Without the
 detector the same scans took 49–70 s.
 
