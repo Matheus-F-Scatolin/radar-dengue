@@ -21,7 +21,7 @@ low ground near streams). A health agent gets the same places as a walking route
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
 
-Not started: a deploy.
+Deploy: Cloud Run, one service for pages and API (`Dockerfile`, `deploy/README.md`).
 
 This repo was split on 16 Nov 2026 from `dengue-alert` (github.com/Matheus-F-Scatolin/dengue-alert, private,
 locally at `../dengue-alert`). That repo has the old BH data-story site and every analysis script and dataset.

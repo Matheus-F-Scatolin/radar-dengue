@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Build the image on Cloud Build and deploy Radar Dengue to Cloud Run. Safe to run again: each step skips what
+# already exists. Read deploy/README.md first.
+# Run from the repo root: bash deploy/deploy.sh
+set -euo pipefail
+
+PROJECT=${PROJECT:-radar-dengue-515913}
+REGION=${REGION:-southamerica-east1}          # São Paulo: closest to the people who use it
+SERVICE=${SERVICE:-radar-dengue}
+REPO=radar
+BUCKET="$PROJECT-scan-cache"
+SA="$SERVICE-run@$PROJECT.iam.gserviceaccount.com"
+IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/$SERVICE:$(git rev-parse --short HEAD)$(git diff --quiet || echo -dirty)"
+G="gcloud --project $PROJECT --quiet"
+
+for f in checkpoint_best_total.pth detector_meta.json; do
+  for r in pools028 tanks028; do
+    [[ -f scanner/detector/runs/$r/$f ]] || { echo "missing scanner/detector/runs/$r/$f: run scanner/detector/get_weights.sh"; exit 1; }
+  done
+done
+ls scanner/cache/places/*.csv.gz >/dev/null 2>&1 || { echo "missing scanner/cache/places/*.csv.gz (Overture and PBH extracts, see scanner/places.py)"; exit 1; }
+
+$G services enable run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com storage.googleapis.com iam.googleapis.com
+
+$G artifacts repositories describe $REPO --location $REGION >/dev/null 2>&1 ||
+  $G artifacts repositories create $REPO --repository-format docker --location $REGION
+
+# Scan cache: demo.json, aerial.jpg, crops and overlays of each finished scan. Private; served only through the API.
+$G storage buckets describe gs://$BUCKET >/dev/null 2>&1 ||
+  $G storage buckets create gs://$BUCKET --location $REGION --uniform-bucket-level-access --public-access-prevention
+
+$G iam service-accounts describe $SA >/dev/null 2>&1 ||
+  $G iam service-accounts create $SERVICE-run --display-name "Radar Dengue on Cloud Run"
+$G storage buckets add-iam-policy-binding gs://$BUCKET --member serviceAccount:$SA --role roles/storage.objectUser >/dev/null
+
+$G builds submit --tag "$IMAGE" --machine-type e2-highcpu-8 --timeout 40m .
+
+# CPU stays on between requests (--no-cpu-throttling): a scan runs in a background thread while the page polls.
+# One instance at most: scan jobs live in memory and one scan runs at a time.
+$G run deploy $SERVICE --image "$IMAGE" --region $REGION --service-account $SA \
+  --execution-environment gen2 --cpu 8 --memory 8Gi --no-cpu-throttling \
+  --min-instances ${MIN_INSTANCES:-0} --max-instances 1 --concurrency 80 --timeout 300 \
+  --add-volume name=cache,type=cloud-storage,bucket=$BUCKET --add-volume-mount volume=cache,mount-path=/mnt/cache \
+  --set-env-vars RADAR_CACHE=/mnt/cache,OMP_NUM_THREADS=8 \
+  --allow-unauthenticated
+
+$G run services describe $SERVICE --region $REGION --format 'value(status.url)'
