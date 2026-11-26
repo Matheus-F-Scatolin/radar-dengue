@@ -535,3 +535,20 @@ pausing let it run on, and the dark's lift waited on both the scroll and that cl
 - **The dark lifts from the scroll alone**, over the T where the drop is 1.7 to 3.3 s old (T 9.06 to 9.46).
 - If the visitor stops scrolling mid-fall, the drop stops in the air, like every other beat. Reduced motion
   still shows no drop.
+
+## Deploy on Cloud Run (26 Nov 2026)
+
+Owner: deploy the landing pages and the scan engine on the new Google Cloud project `radar-dengue-515913`.
+Details and commands in `deploy/README.md`.
+
+- **One Cloud Run service** (`radar-dengue`, São Paulo) runs `api/server.py` as it runs locally: pages, app and
+  API on one origin, so no front-end change. The server now reads `PORT` and `RADAR_CACHE` from the environment.
+- **One instance at most, CPU always on.** Scan jobs and their progress live in memory, one scan runs at a time,
+  and a scan runs in a background thread between the page's polls.
+- **Scan cache in a private Cloud Storage bucket** mounted at `RADAR_CACHE`, so finished scans survive restarts.
+  Esri tiles stay on the instance's own disk and never reach the bucket, the image or git.
+- **Detector weights and place-register extracts are baked into the image** (not into git): `.dockerignore` and
+  `.gcloudignore` let exactly those through.
+- **CPU only, 8 vCPU.** Measured live: the Venda Nova example took 381 s, 120 s in the detectors; the rest is
+  imagery and open-data downloads. Cloud Run has no GPU in São Paulo.
+- **Min instances 0** by default (cold start on the first visit after idle); one warm instance around judging.

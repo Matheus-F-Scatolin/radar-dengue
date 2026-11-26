@@ -24,7 +24,7 @@ decide a season. The full story and its sources are in [docs/narrative.md](docs/
 | API (`api/`) | Works locally. Scans any point in Brazil in about 2 minutes (instant when cached), streams places as each source finishes, plans a walking route along streets. Refuses points outside Brazil or at sea. |
 | App (`demo/`) | One demo with a resident mode and a health-agent mode, running on the local API. A bundled example (Venda Nova, BH) also opens from disk. Fixes from a six-city usability test and from iOS Safari are in (19 Nov). |
 | Landing page (`prototypes/`) | "A tampa" (`prototypes/7-tampa/`) picked; first full version in three.js, 20 Nov 2026. Older openings stay for reference. |
-| Deploy | Not started. Esri imagery and the public OSRM, Nominatim and Photon servers are for the prototype only. |
+| Deploy | Cloud Run, one service for the pages and the API (`deploy/`, 26 Nov). Esri imagery and the public OSRM, Nominatim and Photon servers are for the prototype only. |
 
 ## Repository
 

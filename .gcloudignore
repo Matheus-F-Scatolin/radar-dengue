@@ -1,0 +1,4 @@
+# What `gcloud builds submit` uploads. Without this file gcloud would use .gitignore and leave out the
+# detector weights. Same list as .dockerignore, but the Dockerfile has to go up.
+#!include:.dockerignore
+!Dockerfile

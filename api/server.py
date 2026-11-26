@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 import threading
@@ -40,8 +41,9 @@ import scan as scanner  # noqa: E402  (scanner/scan.py; its on_mosaic and on_sit
 from context import RES, _grid, context  # noqa: E402
 
 DEMO = ROOT / "demo"
-CACHE = Path(__file__).resolve().parent / "cache"
-UA = {"User-Agent": "radar-dengue-prototype/0.1 (hackathon demo; local)"}
+# RADAR_CACHE moves the scan cache, e.g. to a Cloud Storage mount on Cloud Run (deploy/README.md).
+CACHE = Path(os.environ.get("RADAR_CACHE") or Path(__file__).resolve().parent / "cache")
+UA = {"User-Agent": "radar-dengue-prototype/0.1 (hackathon demo)"}
 ROUND = 3            # decimals kept from a shared point (~110 m)
 AERIAL_PX = 2048
 CROP_M = 20          # half side of a site close-up, metres
@@ -867,10 +869,10 @@ def warm_models():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT") or 8765))   # Cloud Run sets PORT
     ap.add_argument("--host", default="127.0.0.1")
     a = ap.parse_args()
-    CACHE.mkdir(exist_ok=True)
+    CACHE.mkdir(parents=True, exist_ok=True)
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     threading.Thread(target=warm_models, daemon=True).start()
     log(f"Radar Dengue demo on http://localhost:{a.port}/")
