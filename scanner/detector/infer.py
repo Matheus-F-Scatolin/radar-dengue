@@ -136,11 +136,12 @@ class Detector:
             keep += [idx[int(i)] for i in np.array(k).reshape(-1)]
         return [boxes[i] for i in keep], [scores[i] for i in keep], [names[i] for i in keep]
 
-    def detect(self, im, ox, oy, z, mpp, center=None, radius=None, margin_m=5):
+    def detect(self, im, ox, oy, z, mpp, center=None, radius=None, margin_m=5, on_run=None):
         """im: BGR mosaic from scan.mosaic(); (ox, oy): its global pixel origin at zoom z; mpp: its m/px.
         center (lat, lon) and radius (m), when given: skip the windows that lie wholly outside the scan circle
         plus margin_m. Hits inside the radius are the same as without it (the scan keeps only those); the
-        mosaic's corners, outside the circle, are about 13% of the windows."""
+        mosaic's corners, outside the circle, are about 13% of the windows. on_run(run, hits): called after each
+        run (the runs go one after the other), with that run's hits, for live progress."""
         out = []
         self.windows = {}
         for model, meta, run in self.runs:
@@ -157,6 +158,7 @@ class Detector:
                 circle = ((gx - ox) * s, (gy - oy) * s, (radius + margin_m) / m_tile)
             boxes, scores, names = self._run_one(model, meta, rgb, circle)
             self.windows[run] = self._last_windows
+            n0 = len(out)
             for (x0, y0, x1, y1), sc, name in zip(boxes, scores, names):
                 cx, cy = (x0 + x1) / 2 / s, (y0 + y1) / 2 / s  # back to mosaic pixels
                 lat, lon = scan.global_ll(ox + cx, oy + cy, z)
@@ -164,6 +166,8 @@ class Detector:
                 out.append(dict(kind=name, lat=round(lat, 6), lon=round(lon, 6), area_m2=round(w_m * h_m, 1),
                                 w_m=round(w_m, 1), h_m=round(h_m, 1), px=int(cx), py=int(cy),
                                 score=round(sc, 3), src=f"rfdetr:{run}"))
+            if on_run is not None:
+                on_run(run, out[n0:])
         return out
 
 

@@ -592,3 +592,24 @@ another although none needs another's result.
   moment at the end, since the context has run beside Overpass all along.
 - Not adopted: a smaller tank overlap (loses a third of the tanks), Core ML and ONNX (no gain over fp16 on
   MPS, or slow to load), larger windows (lose tanks).
+
+## Live pins arrive as each source ends (26 Nov 2026)
+
+Owner, on the deployed service: a fresh scan showed no pin for about 2 minutes, then all of them at once. On
+Cloud Run's CPU the two detectors take about 2 minutes, and `scan()` still handed out its `on_sites` batches in
+the old order (image first), so the registers, OSM and Sentinel-2, done long before, waited behind the
+detectors and then came out together.
+
+- **Each batch goes when its source ends.** OSM and the registers send from their own threads (a done-callback),
+  each detector run sends its hits as source `detector` (pools, then water tanks: about half the detector time
+  sooner on CPU), and the `image` batch carries only what those did not (tarps if on, the colour pipeline's
+  pools). Sentinel-2 still waits for the image: its ponds drop any within 25 m of a pool. Log lines and the
+  API's live stages keep the old order.
+- **The registers do not wait for Overpass.** They are local and end in a moment; Overpass can take a minute.
+  When OSM is back first, register points it has are left out as before; when it is not, they all go, and the
+  final list may drop one that OSM has within 40 m. The app already fades out live pins the final list lacks.
+- **The API keeps batches that end before the mosaic** and adds them when the mosaic arrives (a pin's x, y need
+  its square). Before, a batch that came early would have been dropped.
+- Locally (Mac, Esri tiles cached), a fresh BH point: register pins with the aerial image at 4 s, pools at 6 s,
+  water tanks at 7 s; Overpass answered at 53 s, and before this the register pins would have waited for it.
+  Not checked on Cloud Run yet.

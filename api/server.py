@@ -401,6 +401,8 @@ class Job:
         # Live progress: the aerial square once the mosaic exists, and the places each source found so far.
         # Lists are replaced, never changed in place, so a progress reply never sees half an update.
         self.out, self.square, self.image, self.partial, self.batches = None, None, None, [], []
+        # Batches that end before the mosaic (OSM and the registers often do) wait here: x, y need its square.
+        self.early, self.sites_lock = [], threading.Lock()
 
     def set_stage(self, s):
         self.stage, self.stage_t = s, time.monotonic()
@@ -423,16 +425,26 @@ class Job:
         # meta["imagery"]["m_per_px"] is rounded to 3 decimals and build_scan uses that: same here, same square
         sq = aerial_square(im, ox, oy, z, round(mpp, 3), self.lat, self.lon, self.r)
         write_aerial(self.out, im, sq)
-        self.square = sq
-        self.image = dict(src="aerial.jpg", side_m=round(sq["side_m"], 1), px=AERIAL_PX)
+        with self.sites_lock:
+            self.square = sq
+            for source, pts in self.early:
+                self._add_sites(source, pts)
+            self.early = []
+            self.image = dict(src="aerial.jpg", side_m=round(sq["side_m"], 1), px=AERIAL_PX)
 
     def on_sites(self, source, pts):
-        """A source is final: keep its places (kind, group, lat, lon, x, y as in the demo JSON). Never logged."""
+        """A source is final: keep its places (kind, group, lat, lon, x, y as in the demo JSON). Never logged.
+        Called from the scan's source threads, one at a time; before the mosaic exists the batch waits."""
         if source == "image":
             self.set_stage("pond")
+        with self.sites_lock:
+            if self.square is None:
+                self.early.append((source, pts))
+            else:
+                self._add_sites(source, pts)
+
+    def _add_sites(self, source, pts):
         sq = self.square
-        if sq is None:
-            return
         new = []
         for s in pts:
             x, y = site_xy(s["lat"], s["lon"], sq)

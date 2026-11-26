@@ -35,6 +35,7 @@ import json
 import math
 import os
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -325,9 +326,10 @@ def detector_model():
     return _DETECTOR
 
 
-def run_detector(im, ox, oy, z, mpp, log=print, center=None, radius=None):
+def run_detector(im, ox, oy, z, mpp, log=print, center=None, radius=None, on_run=None):
     """(hits, meta). hits is None when the detector cannot run; the caller then keeps the colour pipeline.
-    center (lat, lon) and radius (m): windows wholly outside the scan circle are not run (same hits inside it)."""
+    center (lat, lon) and radius (m): windows wholly outside the scan circle are not run (same hits inside it).
+    on_run(run, hits): called after each detector run (pools, then water tanks) with that run's hits."""
     import time
     if z < 19:
         return None, dict(used=False, skipped=f"zoom {z}: detectors trained at 0.28 m/px; colour pipeline used")
@@ -337,7 +339,7 @@ def run_detector(im, ox, oy, z, mpp, log=print, center=None, radius=None):
     except (Exception, SystemExit) as ex:  # infer.load_run exits on a missing file
         return None, dict(used=False, error=repr(ex)[:300] + "; colour pipeline used")
     t_load = time.monotonic() - t0
-    hits = det.detect(im, ox, oy, z, mpp, center=center, radius=radius)
+    hits = det.detect(im, ox, oy, z, mpp, center=center, radius=radius, **({"on_run": on_run} if on_run else {}))
     for h in hits:
         h["source"] = "detector"
         h["detector"] = h.pop("src")
@@ -758,19 +760,28 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
 
     Sentinel-2, Overpass, the business registers and the area context depend neither on the image nor on each
     other: they start in threads at once while the image is read, and their results are taken in the old order
-    (image, sentinel-2, osm, places, context), so log lines and on_sites batches come in the order they always
-    did. The context's own log lines wait until then. Returns dict(meta, sites, strategic, out, context_arrays)."""
+    (image, sentinel-2, osm, places, context), so log lines come in the order they always did; the context's own
+    log lines wait until then. on_sites does not wait: OSM and the registers are sent as soon as they are back
+    (often before the mosaic), each detector run's hits as soon as it ends (source "detector"), and the "image"
+    batch then carries only what the detector batches did not (tarps, or the colour pipeline's pools). on_sites
+    may be called from a source's thread, never two calls at once. Returns dict(meta, sites, strategic, out,
+    context_arrays)."""
     out = Path(out) if out else HERE / "out" / f"{lat:.5f}_{lon:.5f}_{radius}m"
     out.mkdir(parents=True, exist_ok=True)
     ctx_log = []
+    emit = _Emitter(lat, lon, radius, on_sites, log)
     pool = cf.ThreadPoolExecutor(4, thread_name_prefix="scan")
     try:
         jobs = dict(s2=pool.submit(sentinel_water, lat, lon, radius) if use_s2 else None,
                     osm=pool.submit(osm_points, lat, lon, radius) if use_osm else None,
                     places=pool.submit(_places_points, lat, lon, radius) if use_places else None,
                     context=pool.submit(_context, lat, lon, radius, out, ctx_log.append) if use_context else None)
+        if on_sites is not None:
+            for k in ("osm", "places"):
+                if jobs[k] is not None:
+                    jobs[k].add_done_callback(lambda _f: _emit_strategic(jobs, emit, log))
         return _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_detector, use_tarps,
-                     on_mosaic, on_sites)
+                     on_mosaic, emit)
     except KeyboardInterrupt:
         pool.shutdown(wait=False, cancel_futures=True)
         raise
@@ -780,19 +791,61 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
         pool.shutdown(wait=True, cancel_futures=True)
 
 
-def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_detector, use_tarps, on_mosaic,
-          on_sites):
-    meta = dict(center=dict(lat=lat, lon=lon), radius_m=radius, run_at=dt.datetime.now().isoformat(timespec="seconds"))
+class _Emitter:
+    """emit(source, pts): on_sites(source, [kind, lat, lon]) with the points within the radius that no earlier
+    batch sent (the "image" batch after the detector batches). Two register points can share a spot; both go. emit.once(source, pts) sends a source only the first time. Sources end in their own threads: a
+    lock keeps the calls one at a time."""
 
-    def emit(source, pts):
-        if on_sites is None:
+    def __init__(self, lat, lon, radius, on_sites, log):
+        self.lat, self.lon, self.radius, self.on_sites, self.log = lat, lon, radius, on_sites, log
+        self.lock, self.sent, self.sources = threading.Lock(), set(), set()
+
+    def __call__(self, source, pts, once=False):
+        if self.on_sites is None:
             return
-        near = [dict(kind=o["kind"], lat=o["lat"], lon=o["lon"]) for o in pts
-                if int(round(dist_m(lat, lon, o["lat"], o["lon"]))) <= radius]   # the final list's radius filter
-        try:
-            on_sites(source, near)
-        except Exception as ex:
-            log(f"on_sites failed: {ex!r}")
+        with self.lock:
+            if once and source in self.sources:
+                return
+            self.sources.add(source)
+            near = [dict(kind=o["kind"], lat=o["lat"], lon=o["lon"]) for o in pts
+                    if (o["kind"], o["lat"], o["lon"]) not in self.sent   # sent by an earlier batch
+                    and int(round(dist_m(self.lat, self.lon, o["lat"], o["lon"]))) <= self.radius]  # the final filter
+            self.sent.update((o["kind"], o["lat"], o["lon"]) for o in near)
+            try:
+                self.on_sites(source, near)
+            except Exception as ex:
+                self.log(f"on_sites failed: {ex!r}")
+
+    def once(self, source, pts):
+        self(source, pts, once=True)
+
+
+def _strategic_new(osm_pts, places_pts):
+    """The register points OSM does not already have, as the final list adds them."""
+    import places
+    first = [dict(o, source="osm") for o in osm_pts]
+    return places.dedup(first, places_pts)[len(first):]
+
+
+def _emit_strategic(jobs, emit, log):
+    """Done-callback of the OSM and register threads: send each as soon as it is back; a failed source sends
+    nothing, as in _scan. The registers are deduplicated against OSM when OSM is already back. When Overpass is
+    slower (it can take a minute) they go without it: the final list may then drop a register point that OSM also
+    has within 40 m, and the app fades out that pin when the scan lands."""
+    try:
+        o, p = jobs["osm"], jobs["places"]
+        osm_ok = o is not None and o.done() and o.exception() is None
+        if osm_ok:
+            emit.once("osm", o.result())
+        if p is not None and p.done() and p.exception() is None:
+            emit.once("places", _strategic_new(o.result() if osm_ok else [], p.result()))
+    except Exception as ex:
+        log(f"on_sites failed: {ex!r}")
+
+
+def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_detector, use_tarps, on_mosaic,
+          emit):
+    meta = dict(center=dict(lat=lat, lon=lon), radius_m=radius, run_at=dt.datetime.now().isoformat(timespec="seconds"))
     esri = esri_metadata(lat, lon)
     z = int(zoom) if zoom != "auto" else (19 if (esri.get("max_level") or 18) >= 19 else 18)
     mpp = 156543.03392 * math.cos(math.radians(lat)) / 2 ** z
@@ -816,7 +869,9 @@ def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_d
     meta["credits"] = []
     det_hits = None
     if use_detector:
-        det_hits, meta["detector"] = run_detector(im, ox, oy, z, mpp, log, center=(lat, lon), radius=radius)
+        det_hits, meta["detector"] = run_detector(
+            im, ox, oy, z, mpp, log, center=(lat, lon), radius=radius,
+            on_run=lambda run, hits: emit("detector", [h for h in hits if h["kind"] in ("pool", "water_tank")]))
         if det_hits is None:
             log(f"detector not used: {meta['detector'].get('error') or meta['detector'].get('skipped')}")
     else:
@@ -878,7 +933,7 @@ def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_d
             osm_pts = jobs["osm"].result()
             meta["osm"] = dict(count=len(osm_pts))
             sites += osm_pts
-            emit("osm", osm_pts)
+            emit.once("osm", osm_pts)
             log(f"osm: {len(osm_pts)} strategic points")
         except Exception as ex:
             meta["osm"] = dict(error=repr(ex)[:300])
@@ -889,10 +944,9 @@ def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_d
         # under their own key; OSM points stay in `sites` as before and are repeated here.
         try:
             pts = jobs["places"].result()
-            import places  # imported by the thread that read them
-            n_osm = len(strategic)
-            strategic = places.dedup(strategic, pts)
-            emit("places", strategic[n_osm:])   # dedup keeps the OSM points first and appends the new ones
+            new = _strategic_new(osm_pts, pts)
+            strategic = strategic + new
+            emit.once("places", new)
             by = {}
             for o in pts:
                 by[o["source"]] = by.get(o["source"], 0) + 1

@@ -83,9 +83,10 @@ While a scan runs, `GET /scan` answers `202` with:
 | `ahead` | Only while `queued`: how many scans started or queued before this one. |
 | `image` | `null` until the mosaic exists, then `{src: "aerial.jpg", side_m, px}`. `aerial.jpg` is already written and can be fetched from `/scans/<key>/aerial.jpg`; it is the same square the final JSON uses. |
 | `sites` | Places found so far, each `{kind, group, priority, lat, lon, x, y, batch}`. `x`, `y` and `group` are computed as in the final JSON, so a pin sits at the same spot before and after. `batch` is the 1-based index into `batches`. Only places within the scan radius (the final list's filter). |
-| `batches` | One `{source, n}` per finished source, in order: `image` (pools, water tanks; tarps if on), `sentinel-2` (ponds), `osm`, `places` (register points OSM does not already have). A source that fails sends no batch. |
+| `batches` | One `{source, n}` per finished piece, in the order they ended: `places` (register points; without the ones OSM has when OSM was back first), `osm`, `detector` (one per detector run: pools, then water tanks), `image` (what the detector batches did not carry: tarps if on, or the colour pipeline's pools without the detector), `sentinel-2` (ponds). Each is sent as soon as it ends, so the order varies: the registers are local and end first, Overpass can take a minute, the detectors take about two minutes on Cloud Run's CPU. Batches that end before the aerial mosaic are added when it arrives. A source that fails sends no batch. |
 
-The final list can still differ a little: it is the same places, sorted and given ids. The demo matches
+The final list can still differ a little: it is the same places, sorted and given ids, less any register point
+that OSM also has within 40 m when Overpass answered after the registers. The demo matches
 partial and final pins by kind, lat and lon (6 decimals), keeps the pins it already showed, and fades out
 any the final list does not have. Partial sites are never logged.
 
