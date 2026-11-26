@@ -552,3 +552,43 @@ Details and commands in `deploy/README.md`.
 - **CPU only, 8 vCPU.** Measured live: the Venda Nova example took 381 s, 120 s in the detectors; the rest is
   imagery and open-data downloads. Cloud Run has no GPU in São Paulo.
 - **Min instances 0** by default (cold start on the first visit after idle); one warm instance around judging.
+
+## Scans run their sources at the same time; the detector runs in float16 (26 Nov 2026)
+
+Owner: scans take too long; measure them and make them faster (`scanner/speed/RESULTS.md` has the study). A
+500 m scan took about 105 s in the API, and almost none of it was the image: Overpass about 41 s, the heat and
+low-ground context about 33 s, Sentinel-2 about 18 s, the two detectors about 7 s. The stages ran one after
+another although none needs another's result.
+
+- **The sources run concurrently.** `scan()` starts Sentinel-2, OSM, the business registers and the context
+  in threads as soon as it is called; the mosaic and the detectors run on the calling thread meanwhile.
+  Results are joined in the old order, so log lines and `on_sites` batches arrive in the same order as before
+  and the API's live stages are unchanged. The context's log lines are held and logged after the scan's own.
+  The API now asks `scan()` for the context (`use_context=True`) instead of calling `context()` after it.
+- **Inside the context and Sentinel-2, reads overlap.** Low ground (DEM) runs beside heat; Landsat scenes and
+  Sentinel-2 bands are read a few at a time (`context.read_ahead`), stopping at the same scene a one-by-one
+  loop would. The Sentinel-2 year of water history reads its months together.
+- **The detectors run in float16 on MPS** and skip tiles wholly outside the circle plus 5 m. On saved mosaics
+  of six places at two sizes (12 runs): pools identical (448 of 448), water tanks 247 of 248 kept plus 4 new,
+  3.5x faster (detectors 7.4 s to 2.1 s at 500 m). bfloat16 lost tanks and is not used. `DATA_V` is 6, so
+  scans cached by the float32 detector run again. On CPU (the Cloud Run service) the models stay in float32:
+  there only the circle skip (about 15% fewer tiles) and the concurrent sources apply.
+- **Overpass: one instance, and no long retries.** `overpass.private.coffee` never answered in the tests, and
+  three 60 s tries per instance could cost minutes. Now overpass-api.de gets one try of up to 90 s, retried once
+  after 3 s only if it failed fast. A failure still lands in `meta.osm.error` and the scan completes.
+- **Planetary Computer tokens are renewed before they expire.** The cached SAS token was kept for the process's
+  life; it now goes 5 minutes before its `msft:expiry`. A long-running API server would otherwise fail reads
+  once the first token ran out.
+- **Measured end to end** (scanner alone, Esri tiles cached, four points at 500 m, old and new run alternately):
+  36–55 s against 87–351 s. Sites, strategic points, Sentinel-2 and the context came out the same; the
+  detectors' water tanks differed by one at two points. The slowest old run waited on an Overpass timeout
+  and its fallback, so the new run there also found OSM, which the old one lost. Overpass is now the stage
+  that sets the time.
+- **Found while testing: the API could hang on a new scan.** `scan_status` called `job.progress()` while
+  holding `JOBS_LOCK`, and `progress()` takes it again while the job is still queued; with a plain `Lock` the
+  request and every later new scan waited forever. `JOBS_LOCK` is now an `RLock`. It dated from the
+  usability-test fixes and showed only when the job thread had not started yet.
+- Through the API, a fresh point took 43 s (it was about 110 s). The live stages `heat` and `low` now pass in a
+  moment at the end, since the context has run beside Overpass all along.
+- Not adopted: a smaller tank overlap (loses a third of the tanks), Core ML and ONNX (no gain over fp16 on
+  MPS, or slow to load), larger windows (lose tanks).

@@ -19,9 +19,11 @@ so the first scan does not pay for it.
 Opening `demo/index.html` from disk still works: the example plays from `demo/shared/`, and any other
 point is sent to `http://127.0.0.1:8765` (CORS is open for that case).
 
-A new point takes about 2 minutes the first time (Esri tiles, detectors, Sentinel-2, OSM and business
-registers, about 10 Landsat scenes). Measured on 17 Nov 2026: a fresh point in São Paulo took 108 s; the
-Venda Nova example, 109 s. The aerial image shows as soon as the mosaic exists, and the places pop in as
+A new point takes under a minute the first time (Esri tiles, detectors, Sentinel-2, OSM and business
+registers, about 10 Landsat scenes). These sources run at the same time, so the scan lasts about as long as
+the slowest one, usually Overpass. Measured on 26 Nov 2026 with the scanner alone, Esri tiles already cached,
+four points at 500 m: 36–55 s (the same points scanned one stage after another: 87–351 s, the slowest
+waiting on an Overpass timeout). The aerial image shows as soon as the mosaic exists, and the places pop in as
 each source finishes (see "Live progress").
 The same point again is instant: results are cached in `api/cache/` (gitignored).
 
