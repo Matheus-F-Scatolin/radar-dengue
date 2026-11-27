@@ -410,11 +410,43 @@
     var k = (c.cover ? Math.max(m.w, m.h) : Math.min(m.w, m.h)) / (c.span * B);
     return { k: k, tx: m.w / 2 - c.cx * B * k, ty: m.h / 2 - c.cy * B * k };
   }
+  // A camera move is animated here, frame by frame, not by CSS transitions: the pins and the number badges are
+  // placed for each frame's camera, so they stay on their ground points while the map moves. (With transitions,
+  // a badge made for the new zoom appeared at once at its end point and the map slid under it.)
+  // packK: while the camera moves, the badges are grouped at one fixed zoom (the wider end of the move), so they
+  // do not merge and split on every frame; they regroup once, when the move ends
+  var camAnim = 0, packK = 0;
   function setCam(c, instant) {
+    if (camAnim) {
+      if (instant && c === S.cam) { applyCam(S.cam, 'frame'); return; }   // a re-layout mid-move: keep moving
+      cancelAnimationFrame(camAnim); camAnim = 0; packK = 0;
+    }
+    var from = S.cam && camPlace(S.cam), to = camPlace(c);
+    if (instant || reduced() || !from || !to) { applyCam(c, true); return; }
+    // Prefetch the end view's tiles, so a zoom out does not show black edges on the way
+    var cur = S.cam;
+    S.cam = c; renderTiles(); S.cam = cur;
+    var m = mapSize(), t0 = performance.now(), DUR = 700;
+    mapEl.classList.add('no-anim');
+    packK = Math.min(from.k, to.k);
+    function frame(now) {
+      var t = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - t, 3);
+      if (t >= 1) { camAnim = 0; packK = 0; applyCam(c, true); return; }
+      // the same path the old CSS transition took: translate and scale move linearly (eased) on screen
+      var k = from.k + (to.k - from.k) * e, tx = from.tx + (to.tx - from.tx) * e, ty = from.ty + (to.ty - from.ty) * e;
+      applyCam({ cx: (m.w / 2 - tx) / (B * k), cy: (m.h / 2 - ty) / (B * k), span: Math.min(m.w, m.h) / (B * k) }, 'frame');
+      camAnim = requestAnimationFrame(frame);
+    }
+    camAnim = requestAnimationFrame(frame);
+  }
+  // mode: true = jump (no transitions), 'frame' = one frame of setCam's animation (no tile requests)
+  function applyCam(c, mode) {
     S.cam = { cx: c.cx, cy: c.cy, span: c.span, cover: c.cover };
+    // Framed wider than the circle (a health unit 2 km off): show the city around it, dimmed, not black
+    app.classList.toggle('map-wide', c.span > 1.05);
     var p = camPlace(S.cam);
     if (!p) return;
-    mapEl.classList.toggle('no-anim', !!instant || reduced());
+    if (mode !== 'frame') mapEl.classList.add('no-anim');
     world.style.transform = 'translate(' + p.tx + 'px,' + p.ty + 'px) scale(' + p.k + ')';
     var place = function (el, x, y) {
       el.style.transform = 'translate(' + (p.tx + x * B * p.k) + 'px,' + (p.ty + y * B * p.k) + 'px)';
@@ -426,7 +458,8 @@
     care.forEach(function (u) { if (u.el) place(u.el, u.x, u.y); });
     mapEl.style.setProperty('--k', p.k);
     packPins();
-    if (instant) { void mapEl.offsetWidth; mapEl.classList.remove('no-anim'); }
+    if (mode === 'frame') return;
+    void mapEl.offsetWidth; mapEl.classList.remove('no-anim');
     scheduleTiles();
   }
   var CAM = {
@@ -656,7 +689,7 @@
     } else if (shown && live.length) {
       items = live.map(function (k) { return { id: k, x: livePins[k].x, y: livePins[k].y, group: (livePins[k].el.className.match(/g-(\w+)/) || [])[1], live: true }; });
     }
-    var groups = shown ? packGroups(items, B * p.k) : [], packed = {}, keep = {};
+    var groups = shown ? packGroups(items, B * (packK || p.k)) : [], packed = {}, keep = {};
     groups.forEach(function (g) {
       var ids = g.map(function (s) { return s.id; }), key = ids.slice().sort().join(','), x = 0, y = 0;
       var same = g.every(function (s) { return s.group === g[0].group; }) ? g[0].group : 'mix';
@@ -1216,6 +1249,7 @@
     scanReq++;
     if (scan) { cancelAnimationFrame(scan.raf); clearTimeout(scan.poll); }
     scan = null;
+    closeLowRes();
     clearLive();
     $('#sweep').classList.remove('spin', 'on');
   }
@@ -1385,6 +1419,7 @@
       scan.batches = b.batches || [];
       showLive(b);
       setStage(b.stage, b.stage_s);
+      if (lowResImage(b.image)) askLowRes();
     }
     function poll() {
       fetch(API + '/scan?lat=' + c.lat.toFixed(ROUND) + '&lon=' + c.lon.toFixed(ROUND) + '&radius=' + SCAN_R)
@@ -1396,7 +1431,12 @@
           if (S.screen !== 'scan') { stopScan(); return; }
           var b = res.b;
           if (res.st === 202 && b) { progress(b); scan.poll = setTimeout(poll, 1500); return; }
-          if (res.st === 200 && b && b.sites) { landScan(b, stageEls); return; }
+          if (res.st === 200 && b && b.sites) {
+            if (lowResImage(b.image)) askLowRes();
+            // the notice is still open: the result waits until the person chooses to go on
+            if (!lowRes.hidden) { scan.lowLand = function () { if (my === scanReq) landScan(b, stageEls); }; return; }
+            landScan(b, stageEls); return;
+          }
           if (b && (b.status === 'error' || b.status === 'refused')) { failScan(b.message || 'A varredura falhou. Tente de novo em um minuto.'); return; }
           retry();   // a 5xx or a reply that is not ours: the server may be restarting
         })
@@ -1404,6 +1444,35 @@
     }
     poll();
   }
+  // No zoom-19 imagery at this spot (Esri has only zoom 18 in many places): the detectors, trained at 0.28 m/px,
+  // do not run. Say so over the whole screen as soon as the scanner knows the zoom, once per scan; the scan
+  // keeps going underneath. The person goes on with this spot or switches to the bundled example.
+  var lowRes = $('#lowRes');
+  function lowResImage(im) { return !!(im && im.zoom && im.zoom < 19); }
+  function askLowRes() {
+    if (!scan || scan.lowAsked) return;
+    scan.lowAsked = true;
+    lowRes.hidden = false;
+    void lowRes.offsetWidth;
+    lowRes.classList.add('open');
+    setTimeout(function () { $('#lowResDemo').focus({ preventScroll: true }); }, 60);
+    say($('#lowResTitle').textContent + '. ' + $('#lowResMsg').textContent);
+  }
+  function closeLowRes() { lowRes.classList.remove('open'); lowRes.hidden = true; }
+  $('#lowResGo').addEventListener('click', function () {
+    buzz(8);
+    closeLowRes();
+    if (scan && scan.lowLand) { var land = scan.lowLand; scan.lowLand = null; land(); }
+  });
+  $('#lowResDemo').addEventListener('click', function () { buzz(8); closeLowRes(); showExample(); });
+  // keep Tab between the notice's two buttons
+  lowRes.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    var a = $('#lowResGo'), b = $('#lowResDemo');
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); b.focus(); }
+    else if (!e.shiftKey && document.activeElement === b) { e.preventDefault(); a.focus(); }
+  });
+
   // While the scanner works: show its aerial square as soon as it exists, and pop each place as its source ends.
   // Places sit at the scanner's x, y in that square, as the final list will; only those within VIEW_R of you.
   function showLive(b) {
@@ -1503,7 +1572,10 @@
     say(msg);
   }
   $('#scanRetry').addEventListener('click', function () { buzz(8); startScan(); });
-  $('#scanExample').addEventListener('click', function () { buzz(8); SPOT = { lat: EXAMPLE.center.lat, lon: EXAMPLE.center.lon, example: true }; setData(EXAMPLE, 'shared/'); showPlace(); startScan(); });
+  // From the scan screen straight to the example: go('scan') again, so the camera, the map tiles and the address
+  // bar move to the example too (startScan alone played it over the old spot's frame, on a black map).
+  function showExample() { SPOT = { lat: EXAMPLE.center.lat, lon: EXAMPLE.center.lon, example: true }; setData(EXAMPLE, 'shared/'); showPlace(); go('scan'); }
+  $('#scanExample').addEventListener('click', function () { buzz(8); showExample(); });
   function addFound(s) {
     var strip = $('#foundStrip');
     var t = document.createElement('span');
@@ -2339,6 +2411,7 @@
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && S.screen === 'deck') { e.preventDefault(); undo(); }
       return;
     }
+    if (!lowRes.hidden) { if (e.key === 'Escape') $('#lowResGo').click(); return; }
     if (!sheetWrap.hidden) { if (e.key === 'Escape') closeSheet(); return; }
     var tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea') return;
