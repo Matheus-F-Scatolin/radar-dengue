@@ -752,6 +752,12 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
   mask-image: radial-gradient(circle calc(var(--rr, 446.65px) / .893) at var(--rx, 50%) var(--ry, 50%), #000 0 89.3%, rgba(0, 0, 0, .45) 94%, transparent 100%);
 }
 
+/* Zoomed out past the circle (framing a health unit): no fade to black; the live tiles show the streets
+   around, under the circle's dimmed outside, so the unit sits on a map and not on a black field */
+.app.map-wide .world { -webkit-mask-image: none; mask-image: none; }
+/* Heat and low ground cover only the scanned square: from far out they read as a coloured box, so they fade out */
+.app.map-wide .ov { opacity: 0 !important; }
+
 /* Opening: the map fills the screen, blurred and dark, under the entry */
 .app[data-screen="entry"] { background: var(--frame); }
 .app[data-screen="entry"] .map { top: 0; bottom: 0; right: 0; height: auto !important; transition: none; cursor: default; }
@@ -881,6 +887,15 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
   position: absolute; right: 6px; bottom: 4px; margin: 0; z-index: 6; pointer-events: none;
   font-size: 9.5px; line-height: 1.2; color: rgba(255, 255, 255, .78); text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
 }
+/* No zoom-19 imagery for this spot: a notice over the whole screen while the scan keeps going underneath */
+.lowres { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgba(22, 19, 15, .55); opacity: 0; transition: opacity .2s var(--ease); }
+.lowres.open { opacity: 1; }
+.lowres[hidden] { display: none; }
+.lowres-card { width: min(100%, 420px); padding: 22px 20px 20px; border-radius: 18px; background: var(--paper); box-shadow: 0 18px 50px rgba(22, 19, 15, .3); transform: translateY(10px); transition: transform .24s var(--ease); }
+.lowres.open .lowres-card { transform: none; }
+.lowres-card p { margin: 10px 0 0; font-size: 15px; line-height: 1.45; }
+.lowres-card .row-btns { margin-top: 20px; flex-wrap: wrap; }
+.lowres-card .btn { min-width: 150px; }
 .scan-err { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(176, 72, 40, .08); border: 1px solid rgba(176, 72, 40, .3); }
 .scan-err p { margin: 0; font-size: 14px; }
 .scan-err .row-btns { margin-top: 12px; }

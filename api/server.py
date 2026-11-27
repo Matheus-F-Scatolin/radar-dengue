@@ -435,7 +435,8 @@ class Job:
             for source, pts in self.early:
                 self._add_sites(source, pts)
             self.early = []
-            self.image = dict(src="aerial.jpg", side_m=round(sq["side_m"], 1), px=AERIAL_PX)
+            # zoom: the page warns at once when the area has no zoom-19 imagery (the detectors need it)
+            self.image = dict(src="aerial.jpg", side_m=round(sq["side_m"], 1), px=AERIAL_PX, zoom=z)
 
     def on_sites(self, source, pts):
         """A source is final: keep its places (kind, group, lat, lon, x, y as in the demo JSON). Never logged.
