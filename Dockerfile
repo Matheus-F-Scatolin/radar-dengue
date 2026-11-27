@@ -19,7 +19,10 @@ RUN grep -v '^statsmodels' requirements.txt > /tmp/req.txt \
 COPY . .
 
 # Esri tiles are cached here, inside the container only: they never reach the scan cache bucket or git.
-RUN mkdir -p scanner/cache && python -c "import cv2, rasterio, pyproj, pysheds, rfdetr"
+# Importing pysheds.grid compiles its numba functions (about 60 s) and caches them in the image. numba keys
+# that cache on the CPU name; "generic" makes the build machine's cache valid on Cloud Run's CPUs.
+ENV NUMBA_CPU_NAME=generic
+RUN mkdir -p scanner/cache && python -c "import cv2, rasterio, pyproj, pysheds.grid, rfdetr"
 
 # The server reads PORT (Cloud Run sets it).
 ENV PORT=8080

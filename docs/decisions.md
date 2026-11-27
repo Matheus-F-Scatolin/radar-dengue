@@ -613,3 +613,38 @@ detectors and then came out together.
 - Locally (Mac, Esri tiles cached), a fresh BH point: register pins with the aerial image at 4 s, pools at 6 s,
   water tanks at 7 s; Overpass answered at 53 s, and before this the register pins would have waited for it.
   Not checked on Cloud Run yet.
+
+## The wait after the detectors, and a cold instance's terrain (27 Nov 2026)
+
+Owner, after a scan on the deployed service: "Mapeando terreno baixo" stayed lit a long time. The terrain was
+not the cause. On Cloud Run the app mapped the API's last stage, `build`, onto the last row, so that row stayed
+lit while the API wrote the result: about 110 crops on the GCS-fuse cache mount (about 80 ms per file, one after
+another), the overlays, and an OSRM route. That tail took about 11 s. The real wait is the two detectors on CPU,
+about 85 s, under "Procurando piscinas". On a cold instance the context also took about 76 s, most of it numba
+compiling pysheds.
+
+- **The API writes the crops in parallel** (16 threads, waited on before `demo.json`), so the result still
+  never points at a missing file.
+- **A live scan no longer asks OSRM for a route.** At 500 m the route for a live scan failed the length check
+  anyway, and the app asks `POST /route` when `demo.json` has none. `api/build_example.py` still bakes the route
+  into the bundled example (`build_scan(..., route=True)`, the default).
+- **`scan()` takes `write_files=False`.** The API serves none of the CLI's files (sites.json, csv, kml, map.jpg,
+  galleries, context.png), so it no longer writes them. The API also reuses the mosaic `on_mosaic` already handed
+  it instead of building it a second time, and drops it once used: finished jobs stay in `JOBS`, and each mosaic
+  is about 50 MB at 500 m.
+- **The app shows the tail as its own row**, "Preparando o mapa e as fotos". `STAGE_EXP.pool` was 10 s, so the
+  pool row said "Ainda trabalhando…" for most of every cloud scan; it is now 90 s.
+- **The Docker image carries the numba cache.** The build imports `pysheds.grid` with `NUMBA_CPU_NAME=generic`
+  (numba keys its cache on the CPU name, and the build machine's CPU is not Cloud Run's), and the server imports
+  it at start-up beside the detector models. Locally the first import with the generic target took 23 s and the
+  next 2.3 s.
+- **Measured locally** (Mac, Esri tiles cached, the bundled example's point, old code and new run one after the
+  other): from the `build` stage to done, 1.9 s against 0.1 s. Every crop, the aerial image and both overlays came
+  out byte-identical; `demo.json` differed only in `route` (none now) and in `sources.osm_error` (Overpass gave a
+  502 in the old run only). Two live scans through the app at 375 px wide showed the seven rows, all ending
+  done. The gains on Cloud Run (the 11 s tail, the cold 76 s context) were estimated from its logs and a local
+  emulation of 80 ms per file write; not measured there yet.
+- Not adopted: CPU detector tweaks (thread count, ONNX, a model snapshot) were within noise or slower, and int8
+  is too risky for water tanks. A GPU would bring a scan to about 20 to 35 s, but Cloud Run has no GPU in São
+  Paulo (the nearest L4s are in us-east4 and us-central1) and an L4 instance costs about twice the current one
+  per hour.

@@ -17,6 +17,7 @@ Privacy: points are rounded to 3 decimals (~110 m) before anything else happens;
 what gets scanned, cached on disk and sent to other services. Request logs never include the query string.
 """
 import argparse
+import concurrent.futures as cf
 import hashlib
 import json
 import math
@@ -401,6 +402,7 @@ class Job:
         # Live progress: the aerial square once the mosaic exists, and the places each source found so far.
         # Lists are replaced, never changed in place, so a progress reply never sees half an update.
         self.out, self.square, self.image, self.partial, self.batches = None, None, None, [], []
+        self.mosaic = None   # (im, ox, oy, z) from on_mosaic: build_scan reuses it instead of reading the tiles again
         # Batches that end before the mosaic (OSM and the registers often do) wait here: x, y need its square.
         self.early, self.sites_lock = [], threading.Lock()
 
@@ -423,6 +425,7 @@ class Job:
     def on_mosaic(self, im, ox, oy, z, mpp):
         """Write aerial.jpg as soon as the mosaic exists, so the page can show it while the scan goes on."""
         # meta["imagery"]["m_per_px"] is rounded to 3 decimals and build_scan uses that: same here, same square
+        self.mosaic = (im, ox, oy, z)
         sq = aerial_square(im, ox, oy, z, round(mpp, 3), self.lat, self.lon, self.r)
         write_aerial(self.out, im, sq)
         with self.sites_lock:
@@ -470,13 +473,19 @@ class Job:
             self.set_stage("image")
             log("scan started")
             try:
-                build_scan(self)
+                build_scan(self, route=False)
                 self.status = "done"
                 log(f"scan done in {time.monotonic() - self.t0:.0f} s")
             except Exception as ex:
                 self.status, self.error = "error", repr(ex)[:200]
                 log("scan failed: " + type(ex).__name__)
                 traceback.print_exc(limit=3)
+            finally:
+                self.mosaic = None
+
+
+def write_crop(path, crop):
+    cv2.imwrite(str(path), cv2.resize(crop, (360, 360), interpolation=cv2.INTER_CUBIC), [cv2.IMWRITE_JPEG_QUALITY, 84])
 
 
 def aerial_square(im, ox, oy, z, mpp, lat, lon, r):
@@ -518,7 +527,10 @@ def detector_reason(det):
     return "detector não carregado" if det.get("error") else "detector não usado"
 
 
-def build_scan(job, out=None):
+def build_scan(job, out=None, route=True):
+    """Scan the job's point and write demo.json, aerial.jpg, the overlays and the crops in `out`. route=False leaves
+    demo.json's route empty: a live scan's page keeps only the places within 500 m of the exact spot, so it asks
+    POST /route for its own list anyway (demo/app.js setData), and the server's route only cost time."""
     lat, lon, r = job.lat, job.lon, job.r
     out = Path(out) if out else CACHE / job.key
     (out / "crops").mkdir(parents=True, exist_ok=True)
@@ -526,8 +538,10 @@ def build_scan(job, out=None):
     # scan.py v2 defaults: detectors on, business registers on, tarps off. The detector models stay loaded in
     # this process between scans (scan.detector_model() keeps them). scan() runs the area context beside the
     # other sources and records a failure in meta["contexto"]["error"].
+    # write_files=False: none of scan()'s own files (sites.json, map.jpg, ...) is served, and on Cloud Run each
+    # file written to the cache mount costs about 80 ms.
     res = scanner.scan(lat, lon, r, out=out, use_context=True, log=job.on_log,
-                       on_mosaic=job.on_mosaic, on_sites=job.on_sites)
+                       on_mosaic=job.on_mosaic, on_sites=job.on_sites, write_files=False)
     meta = res["meta"]
     arrays = res.get("context_arrays")
     # Places to check: what the image shows (pools, water tanks, ponds; OSM points are skipped here) and the
@@ -537,7 +551,11 @@ def build_scan(job, out=None):
 
     img = meta["imagery"]
     z, mpp = img["zoom"], img["m_per_px"]
-    im, ox, oy, _ = scanner.mosaic(lat, lon, r, z)   # tiles are cached by the scan: no new requests
+    mos, job.mosaic = job.mosaic, None   # a finished Job stays in JOBS: it must not keep the image (about 50 MB)
+    if mos is not None and mos[3] == z:
+        im, ox, oy, _ = mos
+    else:
+        im, ox, oy, _ = scanner.mosaic(lat, lon, r, z)   # tiles are cached by the scan: no new requests
     sq = aerial_square(im, ox, oy, z, mpp, lat, lon, r)
     x0, y0, half, side_m = sq["x0"], sq["y0"], sq["half"], sq["side_m"]
     if job.square != sq:   # a live job wrote the same square when the mosaic came in
@@ -558,6 +576,10 @@ def build_scan(job, out=None):
         how = "Visto por um detector na imagem aérea." if s.get("source") == "detector" else "Visto pela cor na imagem aérea."
         return how, f"{img_source}, {img_date or 'data desconhecida'}"
 
+    # Crops and overlays are written 16 at a time: on Cloud Run each file in the cache mount takes about 80 ms to
+    # upload, one by one that was 8 s for 100 crops. demo.json is written last, once they all exist.
+    writer = cf.ThreadPoolExecutor(16, thread_name_prefix="write")
+    writes = []
     sites = []
     for s in raw:
         kind = s["kind"]
@@ -567,8 +589,7 @@ def build_scan(job, out=None):
         ch = int(cm / mpp)
         crop = im[max(0, py - ch):py + ch, max(0, px - ch):px + ch]
         if crop.size:
-            cv2.imwrite(str(out / "crops" / f"{s['id']}.jpg"), cv2.resize(crop, (360, 360), interpolation=cv2.INTER_CUBIC),
-                        [cv2.IMWRITE_JPEG_QUALITY, 84])
+            writes.append(writer.submit(write_crop, out / "crops" / f"{s['id']}.jpg", crop))
         x, y = site_xy(s["lat"], s["lon"], sq)
         bearing = (math.degrees(math.atan2(x - 0.5, 0.5 - y)) + 360) % 360
         label, check, fix = KINDS.get(kind, (kind.replace("_", " ").capitalize(),
@@ -592,16 +613,19 @@ def build_scan(job, out=None):
     ctx = meta.get("contexto", {})
     has_heat = arrays is not None and arrays.get("anom") is not None
     if arrays is not None:
-        draw_overlays(out, arrays, lat, lon, r, z, ox + x0, oy + y0, 2 * half)
+        writes.append(writer.submit(draw_overlays, out, arrays, lat, lon, r, z, ox + x0, oy + y0, 2 * half))
 
     try:
         place = place_name(lat, lon)
     except Exception:
         place = dict(name="Esta área", city="", state="")
-    try:
-        route = route_cached([lat, lon], [[s["lat"], s["lon"]] for s in sites])
-    except Exception as ex:
-        route = dict(source="error", error=type(ex).__name__)
+    if route:
+        try:
+            route = route_cached([lat, lon], [[s["lat"], s["lon"]] for s in sites])
+        except Exception as ex:
+            route = dict(source="error", error=type(ex).__name__)
+    else:
+        route = None
 
     s2 = meta.get("sentinel2", {})
     finder = ("Piscinas e caixas-d'água: detectores treinados" if det.get("used")
@@ -639,6 +663,11 @@ def build_scan(job, out=None):
         sites=sites,
         route=route,
     )
+    try:
+        for w in writes:
+            w.result()   # an error writing a crop or an overlay fails the scan, as before
+    finally:
+        writer.shutdown(wait=True)
     tmp = out / "demo.json.tmp"
     tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     tmp.replace(out / "demo.json")
@@ -860,7 +889,16 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def warm_models():
-    """Load the detector models once at start-up (about 5 s), so the first scan does not wait for them."""
+    """Load the detector models and pysheds once at start-up, so the first scan does not wait for them.
+
+    Importing pysheds compiles or loads its numba functions (about 60 s cold, about 2 s from the cache the
+    Docker image ships); it needs no scan lock.
+    """
+    try:
+        import pysheds.grid  # noqa: F401
+        log("pysheds loaded")
+    except Exception as ex:
+        log(f"pysheds not loaded ({type(ex).__name__})")
     try:
         with SCAN_LOCK:
             scanner.detector_model()
