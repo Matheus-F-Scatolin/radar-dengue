@@ -14,8 +14,9 @@ Open <http://localhost:8765/>: it redirects to the landing page, <http://localho
 whose buttons open the demo on this server. The server also serves `demo/` at `/demo/`, so nothing else needs to
 run, and `/prototypes/` serves the landing page prototypes. The platform page, an unofficial alternative to the
 landing page, is <http://localhost:8765/prototypes/8-el-nino/>.
-It loads the pool and water-tank detectors at start-up (about 5 s, log line "detector models loaded"),
-so the first scan does not pay for it.
+It loads the pool and water-tank detectors at start-up (about 5 s locally, about 30 s on a cold Cloud Run
+instance; log line "detector models loaded"). A scan asked for meanwhile starts at once and waits for the
+models only when its aerial image is ready for them.
 Opening `demo/index.html` from disk still works: the example plays from `demo/shared/`, and any other
 point is sent to `http://127.0.0.1:8765` (CORS is open for that case).
 

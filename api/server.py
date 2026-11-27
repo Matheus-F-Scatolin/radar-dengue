@@ -888,23 +888,33 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def warm_models():
-    """Load the detector models and pysheds once at start-up, so the first scan does not wait for them.
-
-    Importing pysheds compiles or loads its numba functions (about 60 s cold, about 2 s from the cache the
-    Docker image ships); it needs no scan lock.
-    """
+def _warm_pysheds():
     try:
         import pysheds.grid  # noqa: F401
         log("pysheds loaded")
     except Exception as ex:
         log(f"pysheds not loaded ({type(ex).__name__})")
+
+
+def _warm_detector():
     try:
-        with SCAN_LOCK:
-            scanner.detector_model()
+        scanner.detector_model()
         log("detector models loaded")
     except Exception as ex:
         log(f"detector models not loaded ({type(ex).__name__}); scans fall back to the colour rule")
+
+
+def warm_models():
+    """Load the detector models and pysheds at start-up, each in its own thread, so a scan seldom waits for them.
+
+    Importing pysheds compiles or loads its numba functions (about 60 s cold, about 2 s from the cache the
+    Docker image ships). The detector load (import torch, import rfdetr, build both models) takes about 30 s on a
+    cold Cloud Run instance. Neither holds SCAN_LOCK: a scan asked for meanwhile starts at once (mosaic, OSM,
+    registers, area context) and only blocks in scan.run_detector(), on detector_model()'s own lock, if the
+    models are still loading when its mosaic is ready.
+    """
+    for target in (_warm_pysheds, _warm_detector):
+        threading.Thread(target=target, daemon=True).start()
 
 
 def main():
@@ -914,7 +924,7 @@ def main():
     a = ap.parse_args()
     CACHE.mkdir(parents=True, exist_ok=True)
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
-    threading.Thread(target=warm_models, daemon=True).start()
+    warm_models()
     log(f"Radar Dengue demo on http://localhost:{a.port}/")
     try:
         srv.serve_forever()

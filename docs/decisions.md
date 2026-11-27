@@ -648,3 +648,16 @@ compiling pysheds.
   is too risky for water tanks. A GPU would bring a scan to about 20 to 35 s, but Cloud Run has no GPU in São
   Paulo (the nearest L4s are in us-east4 and us-central1) and an L4 instance costs about twice the current one
   per hour.
+- **A scan no longer waits for the start-up warm-up.** The warm-up held `SCAN_LOCK` while it loaded the
+  detector models, so on a cold Cloud Run instance a scan asked for at +14 s logged "scan started" only at +32 s,
+  when the models were in (`import torch` about 14 s, `import rfdetr` about 12 s). The warm-up now loads pysheds
+  and the models in two threads without the scan lock, and `scan.detector_model()` has its own lock: a scan
+  starts at once (mosaic, OSM, registers, area context) and blocks only in `run_detector` if the models are still
+  loading. Measured locally (Mac): on a cold first start the scan started 20 s before "detector models loaded",
+  reached the detector after 8 s, waited 12 s for it, and found pools and water tanks with the detectors; the
+  models were built once. With a 25 s delay added to the model load to stand in for Cloud Run's imports, the
+  same point (tiles cached) took 47 s from the request with the old code and 41 s with the new. Cached tiles
+  make the mosaic take under 1 s, so locally only the context overlaps the load; on Cloud Run the mosaic took
+  about 12 s and should overlap too. One cost: the model build took about 16 s beside a running scan against
+  about 6 s alone (the scan's context work competes for the CPU), which eats part of the gain. A warm server
+  scans as before (the detector waited 0 s). Not measured on Cloud Run yet.

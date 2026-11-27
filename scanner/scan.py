@@ -303,13 +303,18 @@ DETECTOR_CREDIT = "Imagens © Google Earth (dados de treino) · UFMG BH-Pools/BH
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 DETECTOR_SAME_M = 3  # a colour hit this close to a detector hit is the same object
 _DETECTOR = None
+_DETECTOR_LOCK = threading.Lock()  # the API's start-up warm-up and a scan may ask at once: load once, the other waits
 
 
 def detector_model():
     """detector/infer.py's Detector with both runs, loaded once per process. Raises if torch, rfdetr or the
-    weights are missing."""
+    weights are missing. Thread-safe: a second caller waits for the first one's load."""
     global _DETECTOR
-    if _DETECTOR is None:
+    if _DETECTOR is not None:
+        return _DETECTOR
+    with _DETECTOR_LOCK:
+        if _DETECTOR is not None:
+            return _DETECTOR
         import importlib.util
         import logging
         import os
