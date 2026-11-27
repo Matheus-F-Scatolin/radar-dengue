@@ -613,3 +613,59 @@ detectors and then came out together.
 - Locally (Mac, Esri tiles cached), a fresh BH point: register pins with the aerial image at 4 s, pools at 6 s,
   water tanks at 7 s; Overpass answered at 53 s, and before this the register pins would have waited for it.
   Not checked on Cloud Run yet.
+
+## The wait after the detectors, and a cold instance's terrain (27 Nov 2026)
+
+Owner, after a scan on the deployed service: "Mapeando terreno baixo" stayed lit a long time. The terrain was
+not the cause. On Cloud Run the app mapped the API's last stage, `build`, onto the last row, so that row stayed
+lit while the API wrote the result: about 110 crops on the GCS-fuse cache mount (about 80 ms per file, one after
+another), the overlays, and an OSRM route. That tail took about 11 s. The real wait is the two detectors on CPU,
+about 85 s, under "Procurando piscinas". On a cold instance the context also took about 76 s, most of it numba
+compiling pysheds.
+
+- **The API writes the crops in parallel** (16 threads, waited on before `demo.json`), so the result still
+  never points at a missing file.
+- **A live scan no longer asks OSRM for a route.** At 500 m the route for a live scan failed the length check
+  anyway, and the app asks `POST /route` when `demo.json` has none. `api/build_example.py` still bakes the route
+  into the bundled example (`build_scan(..., route=True)`, the default).
+- **`scan()` takes `write_files=False`.** The API serves none of the CLI's files (sites.json, csv, kml, map.jpg,
+  galleries, context.png), so it no longer writes them. The API also reuses the mosaic `on_mosaic` already handed
+  it instead of building it a second time, and drops it once used: finished jobs stay in `JOBS`, and each mosaic
+  is about 50 MB at 500 m.
+- **The app shows the tail as its own row**, "Preparando o mapa e as fotos". `STAGE_EXP.pool` was 10 s, so the
+  pool row said "Ainda trabalhando…" for most of every cloud scan; it is now 90 s.
+- **The Docker image carries the numba cache.** The build imports `pysheds.grid` with `NUMBA_CPU_NAME=generic`
+  (numba keys its cache on the CPU name, and the build machine's CPU is not Cloud Run's), and the server imports
+  it at start-up beside the detector models. Locally the first import with the generic target took 23 s and the
+  next 2.3 s.
+- **Measured locally** (Mac, Esri tiles cached, the bundled example's point, old code and new run one after the
+  other): from the `build` stage to done, 1.9 s against 0.1 s. Every crop, the aerial image and both overlays came
+  out byte-identical; `demo.json` differed only in `route` (none now) and in `sources.osm_error` (Overpass gave a
+  502 in the old run only). Two live scans through the app at 375 px wide showed the seven rows, all ending
+  done. The gains on Cloud Run (the 11 s tail, the cold 76 s context) were estimated from its logs and a local
+  emulation of 80 ms per file write; not measured there yet.
+- Not adopted: CPU detector tweaks (thread count, ONNX, a model snapshot) were within noise or slower, and int8
+  is too risky for water tanks. A GPU would bring a scan to about 20 to 35 s, but Cloud Run has no GPU in São
+  Paulo (the nearest L4s are in us-east4 and us-central1) and an L4 instance costs about twice the current one
+  per hour.
+- **A scan no longer waits for the start-up warm-up.** The warm-up held `SCAN_LOCK` while it loaded the
+  detector models, so on a cold Cloud Run instance a scan asked for at +14 s logged "scan started" only at +32 s,
+  when the models were in (`import torch` about 14 s, `import rfdetr` about 12 s). The warm-up now loads pysheds
+  and the models in two threads without the scan lock, and `scan.detector_model()` has its own lock: a scan
+  starts at once (mosaic, OSM, registers, area context) and blocks only in `run_detector` if the models are still
+  loading. Measured locally (Mac): on a cold first start the scan started 20 s before "detector models loaded",
+  reached the detector after 8 s, waited 12 s for it, and found pools and water tanks with the detectors; the
+  models were built once. With a 25 s delay added to the model load to stand in for Cloud Run's imports, the
+  same point (tiles cached) took 47 s from the request with the old code and 41 s with the new. Cached tiles
+  make the mosaic take under 1 s, so locally only the context overlaps the load; on Cloud Run the mosaic took
+  about 12 s and should overlap too. One cost: the model build took about 16 s beside a running scan against
+  about 6 s alone (the scan's context work competes for the CPU), which eats part of the gain. A warm server
+  scans as before (the detector waited 0 s).
+- **On Cloud Run (revision 00007, one cold scan, 27 Nov 2026)** the scan was asked for 10 s after the process
+  came up and started 1 s later (before: 18 s idle; revision 00004 at 13:51, also asked for at +10 s, started at
+  +28 s). The aerial image and the first 24 pins showed 11 s after the request. But the models took 40 s to load
+  beside the scan, against 28 to 31 s alone, so the scan reached the detector at +22 s and waited 18 s there; the
+  detectors started at about the same moment the old flow would have started them (+40 s against about +41 s).
+  The scan ended 114 s after the request (112 s from start, 72 pools and 52 water tanks from the detectors); the
+  old cold scan at 13:51 took 127 s, but that revision also lacked the tail speed-ups above. So the change shows
+  results about 20 s sooner and barely moves the end of a cold scan. One run only.

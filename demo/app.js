@@ -1171,10 +1171,11 @@
     { key: 'pond', label: 'Checando lagoas na última passagem do Sentinel-2' },
     { key: 'osm', label: 'Listando borracharias, oficinas e ferros-velhos' },
     { key: 'heat', label: 'Medindo o calor da superfície' },
-    { key: 'low', label: 'Mapeando terreno baixo perto de córregos' }
+    { key: 'low', label: 'Mapeando terreno baixo perto de córregos' },
+    { key: 'build', label: 'Preparando o mapa e as fotos' }
   ];
   var STAGE_MS = { image: 1400, pool: 2800, tarp: 2600, pond: 900, osm: 900, heat: 1200, low: 1200 };
-  var STAGE_EXP = { image: 60, pool: 10, tarp: 3, pond: 25, osm: 30, heat: 70, low: 50 };   // seconds, cold scan
+  var STAGE_EXP = { image: 60, pool: 90, tarp: 3, pond: 25, osm: 30, heat: 70, low: 50, build: 5 };   // seconds, cold scan
   var REVEAL_GROUPS = { pool: ['pool', 'tank'], tarp: ['tarp'], pond: ['pond'], osm: ['strategic'] };
   var scan = null, scanReq = 0;
   function kindCounts() { var c = {}; sites.forEach(function (s) { c[s.kind] = (c[s.kind] || 0) + 1; }); return c; }
@@ -1198,7 +1199,8 @@
       return 'Nenhum por perto';
     },
     heat: function () { var h = D.context && D.context.heat_anom_c; return h == null ? 'Sem passagem limpa' : signedC(h); },
-    low: function () { var l = D.context && D.context.low_ground_share; return l == null ? 'Indisponível' : Math.round(l * 100) + '% da área construída'; }
+    low: function () { var l = D.context && D.context.low_ground_share; return l == null ? 'Indisponível' : Math.round(l * 100) + '% da área construída'; },
+    build: function () { return 'Pronto'; }
   };
   function signedC(h) { return (h > 0.05 ? '+' : h < -0.05 ? '−' : '') + dec(Math.abs(h), 1) + ' °C'; }
   // A number with a decimal comma, as written in Brazil: 1.5 -> "1,5"
@@ -1335,7 +1337,6 @@
     }
     function setStage(key, stageS) {
       var i = STAGES.findIndex(function (st) { return st.key === key; });
-      if (key === 'build') i = STAGES.length - 1;
       if (i < 0 || i <= cur) return;
       var lc = liveCounts();
       for (var j = Math.max(cur, 0); j < i; j++) {

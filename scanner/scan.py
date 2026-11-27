@@ -303,13 +303,18 @@ DETECTOR_CREDIT = "Imagens © Google Earth (dados de treino) · UFMG BH-Pools/BH
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 DETECTOR_SAME_M = 3  # a colour hit this close to a detector hit is the same object
 _DETECTOR = None
+_DETECTOR_LOCK = threading.Lock()  # the API's start-up warm-up and a scan may ask at once: load once, the other waits
 
 
 def detector_model():
     """detector/infer.py's Detector with both runs, loaded once per process. Raises if torch, rfdetr or the
-    weights are missing."""
+    weights are missing. Thread-safe: a second caller waits for the first one's load."""
     global _DETECTOR
-    if _DETECTOR is None:
+    if _DETECTOR is not None:
+        return _DETECTOR
+    with _DETECTOR_LOCK:
+        if _DETECTOR is not None:
+            return _DETECTOR
         import importlib.util
         import logging
         import os
@@ -752,7 +757,8 @@ def _context(lat, lon, radius, out, log):
 
 
 def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True, use_context=True, log=print,
-         use_classifier=True, use_detector=True, use_places=True, use_tarps=False, on_mosaic=None, on_sites=None):
+         use_classifier=True, use_detector=True, use_places=True, use_tarps=False, on_mosaic=None, on_sites=None,
+         write_files=True):
     """on_mosaic(im, ox, oy, z, mpp): called once the aerial mosaic exists. on_sites(source, sites): called when a
     source is final ("image": pools, water tanks and tarps; "sentinel-2": ponds; "osm"; "places": register points
     OSM does not already have), with only kind, lat and lon of the sites within `radius`. Both are optional and
@@ -764,8 +770,9 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
     log lines wait until then. on_sites does not wait: OSM and the registers are sent as soon as they are back
     (often before the mosaic), each detector run's hits as soon as it ends (source "detector"), and the "image"
     batch then carries only what the detector batches did not (tarps, or the colour pipeline's pools). on_sites
-    may be called from a source's thread, never two calls at once. Returns dict(meta, sites, strategic, out,
-    context_arrays)."""
+    may be called from a source's thread, never two calls at once. write_files=False skips the files in `out`
+    (sites.json, csv, kml, map.jpg, galleries, context.png): the API builds its own from the returned dict. Returns
+    dict(meta, sites, strategic, out, context_arrays)."""
     out = Path(out) if out else HERE / "out" / f"{lat:.5f}_{lon:.5f}_{radius}m"
     out.mkdir(parents=True, exist_ok=True)
     ctx_log = []
@@ -775,13 +782,14 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
         jobs = dict(s2=pool.submit(sentinel_water, lat, lon, radius) if use_s2 else None,
                     osm=pool.submit(osm_points, lat, lon, radius) if use_osm else None,
                     places=pool.submit(_places_points, lat, lon, radius) if use_places else None,
-                    context=pool.submit(_context, lat, lon, radius, out, ctx_log.append) if use_context else None)
+                    context=pool.submit(_context, lat, lon, radius, out if write_files else None, ctx_log.append)
+                    if use_context else None)
         if on_sites is not None:
             for k in ("osm", "places"):
                 if jobs[k] is not None:
                     jobs[k].add_done_callback(lambda _f: _emit_strategic(jobs, emit, log))
         return _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_detector, use_tarps,
-                     on_mosaic, emit)
+                     on_mosaic, emit, write_files)
     except KeyboardInterrupt:
         pool.shutdown(wait=False, cancel_futures=True)
         raise
@@ -844,7 +852,7 @@ def _emit_strategic(jobs, emit, log):
 
 
 def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_detector, use_tarps, on_mosaic,
-          emit):
+          emit, write_files=True):
     meta = dict(center=dict(lat=lat, lon=lon), radius_m=radius, run_at=dt.datetime.now().isoformat(timespec="seconds"))
     esri = esri_metadata(lat, lon)
     z = int(zoom) if zoom != "auto" else (19 if (esri.get("max_level") or 18) >= 19 else 18)
@@ -1000,6 +1008,14 @@ def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_d
             meta["contexto"], texto = dict(error=repr(ex)[:300]), [f"context failed: {ex!r}"]
         for line in ctx_log + texto:
             log(line)
+    if write_files:
+        _write_outputs(out, meta, sites, strategic, dropped, im, ox, oy, z, mpp, lat, lon, radius)
+    log(f"{len(sites)} sites within {radius} m: {counts} -> {out}")
+    return dict(meta=meta, sites=sites, out=str(out), strategic=strategic, context_arrays=context_arrays)
+
+
+def _write_outputs(out, meta, sites, strategic, dropped, im, ox, oy, z, mpp, lat, lon, radius):
+    """The CLI's files: sites.json, csv, kml, map.jpg, gallery.jpg and gallery_dropped.jpg."""
     (out / "sites.json").write_text(json.dumps(dict(meta=meta, sites=sites, strategic=strategic), ensure_ascii=False,
                                                indent=1), encoding="utf-8")
     cols = ["id", "priority", "kind", "rotulo", "dist_m", "lat", "lon", "area_m2", "name", "checar", "source", "score",
@@ -1021,8 +1037,6 @@ def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_d
         for i, o in enumerate(dd, 1):
             o["id"] = f"x{i:02d}"
         draw_gallery(im, ox, oy, z, mpp, dd, out / "gallery_dropped.jpg")
-    log(f"{len(sites)} sites within {radius} m: {counts} -> {out}")
-    return dict(meta=meta, sites=sites, out=str(out), strategic=strategic, context_arrays=context_arrays)
 
 
 def main():
