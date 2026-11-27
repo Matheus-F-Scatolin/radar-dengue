@@ -660,4 +660,12 @@ compiling pysheds.
   make the mosaic take under 1 s, so locally only the context overlaps the load; on Cloud Run the mosaic took
   about 12 s and should overlap too. One cost: the model build took about 16 s beside a running scan against
   about 6 s alone (the scan's context work competes for the CPU), which eats part of the gain. A warm server
-  scans as before (the detector waited 0 s). Not measured on Cloud Run yet.
+  scans as before (the detector waited 0 s).
+- **On Cloud Run (revision 00007, one cold scan, 27 Nov 2026)** the scan was asked for 10 s after the process
+  came up and started 1 s later (before: 18 s idle; revision 00004 at 13:51, also asked for at +10 s, started at
+  +28 s). The aerial image and the first 24 pins showed 11 s after the request. But the models took 40 s to load
+  beside the scan, against 28 to 31 s alone, so the scan reached the detector at +22 s and waited 18 s there; the
+  detectors started at about the same moment the old flow would have started them (+40 s against about +41 s).
+  The scan ended 114 s after the request (112 s from start, 72 pools and 52 water tanks from the detectors); the
+  old cold scan at 13:51 took 127 s, but that revision also lacked the tail speed-ups above. So the change shows
+  results about 20 s sooner and barely moves the end of a cold scan. One run only.
