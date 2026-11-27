@@ -34,7 +34,7 @@ The image needs two things that are not in git:
 - **8 vCPU, 8 GiB, CPU only.** The detectors run on PyTorch's CPU build (the image skips CUDA). `OMP_NUM_THREADS=8`
   matches the vCPUs. Tested in the container on 26 Nov 2026 with 4 CPUs: the Venda Nova example took 295 s, 145 s
   of it in the detectors (about 110 s on a Mac with its GPU); peak memory 1.5 GB. On Cloud Run (8 vCPU, first deploy)
-  the same scan took 381 s, 120 s of it in the detectors; the rest is imagery and open-data downloads. A GPU (Cloud Run L4) would make it a few seconds but is not offered in São Paulo.
+  the same scan took 381 s, 120 s of it in the detectors; the rest is imagery and open-data downloads. A GPU (Cloud Run L4) would cut the detectors to a few seconds but is not offered in São Paulo. On 27 Nov 2026 a GPU image (PyTorch cu132) was built for us-east4, but the project has no L4 quota there, and a request for one L4 without zonal redundancy was denied, so the service stays on CPU in São Paulo.
 - **Scan cache in Cloud Storage.** `RADAR_CACHE=/mnt/cache` is the bucket, mounted with Cloud Storage FUSE, so a
   finished scan survives restarts and new deploys. The bucket is private; its files reach people only through
   `/scans/...`, as locally.
