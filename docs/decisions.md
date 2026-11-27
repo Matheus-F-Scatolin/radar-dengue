@@ -669,3 +669,39 @@ compiling pysheds.
   The scan ended 114 s after the request (112 s from start, 72 pools and 52 water tanks from the detectors); the
   old cold scan at 13:51 took 127 s, but that revision also lacked the tail speed-ups above. So the change shows
   results about 20 s sooner and barely moves the end of a cold scan. One run only.
+
+## The detectors on a Modal GPU (27 Nov 2026)
+
+Cloud Run has no GPU in São Paulo and the L4 quota in us-east4 was denied (above), so the detectors still take
+60 to 120 s of a scan on the CPU. Owner: try Modal, measuring how long a container takes to come up, to run and
+to go away, so latency and cost can be judged. `deploy/modal_detector.py` is a Modal app (`radar-detector`) with
+both RF-DETR runs on a GPU; `scan.run_detector` calls it when `RADAR_MODAL_APP` is set and runs the detectors
+here otherwise or when the call fails.
+
+- **Bench** (Venda Nova, 500 m, the 4096 px z19 mosaic; each run its own app so billing shows each one; float32):
+
+  | GPU | Runs | Cold, asked → ready | Of which waiting for a GPU | Both detectors | Cost per scan |
+  |---|---|---|---|---|---|
+  | L4 | 4 | 21 to 102 s | 5 to 86 s | 1.5 s | about US$0.009 |
+  | A10G | 3 | 16 to 17 s | | 1.3 s | about US$0.011 |
+  | T4 | 3 | 21 to 33 s | | 4.1 to 4.7 s | about US$0.006 |
+
+  With the list `["A10G", "L4", "T4"]` (Modal takes the first one free), three runs all got an A10G: a GPU in
+  1.3 to 2.9 s, then 12.8 to 15.3 s to the result, of which 11.1 to 12.6 s was the container's start (imports,
+  model load, a first CUDA call). The container was gone 13 to 26 s after the result; US$0.010 to 0.012 a run.
+  Model loading, not the GPU, is most of a cold start; the L4's long tail was the wait for a free GPU.
+- **Tiles, not the mosaic.** A q95 JPEG of the mosaic (8 MB) found 100 of the 106 hits the raw mosaic gives. The
+  scan now sends the Esri tile JPEGs the mosaic was built from (4.7 MB for 500 m) and the container rebuilds the
+  same pixels with the same opencv: 106 of 106 hits, positions within 0.3 m, scores within 0.002.
+- **Warm-up and stop.** The scan sends a `ping` when it starts, so the container boots while the mosaic and the
+  other sources download; `scaledown_window=45` keeps it up until the detect call. The call then asks the
+  container to stop at once (`stop_fetching_inputs`), so no idle GPU time is billed after it. With
+  `max_containers=1` the next scan's warm-up waited about 15 s for the last container to finish stopping; with 2,
+  back-to-back scans got the detectors in 5.1 and 6.4 s.
+- **Measured locally** (Mac, `api/server.py` with `RADAR_MODAL_APP=radar-detector`): the detector step took 5.0 to
+  6.4 s, of which 1.2 s on the GPU and the rest the tile upload; two scans ended in 19 to 20 s and 32 to 34 s.
+  The fallback was tried with a wrong app name, a 2 s timeout and no token: each scan ran the detectors here
+  and gave the same hits. Not measured on Cloud Run yet (the upload from São Paulo to Modal's region is the
+  unknown).
+- The Modal workspace is paid with no free credit; the whole bench cost about US$0.20. The local CPU models still
+  load at start-up, so the fallback is ready.

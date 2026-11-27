@@ -129,6 +129,9 @@ any the final list does not have. Partial sites are never logged.
   places within 500 m of it; a page-made route still starts at the rounded point.
 - The request log prints the path only, never the query string. The job log prints no coordinates or
   cache keys (checked on 17 Nov 2026 after a live scan).
+- With `RADAR_MODAL_APP` set, the detectors run on Modal: the scan sends the Esri tiles of the scan area, the
+  rounded point and the radius. The container decodes the tiles in memory and writes nothing to disk. Modal
+  holds a call's inputs and result on its side for a while after the call; how long was not checked.
 - What someone types in the search box is sent to Photon (or Nominatim on the fallback) to find it, and kept
   only in memory. Only queries of 3 or more characters are sent.
 

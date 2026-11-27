@@ -331,20 +331,88 @@ def detector_model():
     return _DETECTOR
 
 
+# The detectors on a Modal GPU (deploy/modal_detector.py): set RADAR_MODAL_APP to the deployed app's name, with
+# MODAL_TOKEN_ID / MODAL_TOKEN_SECRET in the environment. Unset, they run here. Any failure or a reply slower than
+# RADAR_MODAL_TIMEOUT seconds runs them here instead, so a scan never depends on Modal.
+MODAL_APP = os.environ.get("RADAR_MODAL_APP", "").strip()
+MODAL_TIMEOUT_S = float(os.environ.get("RADAR_MODAL_TIMEOUT", "60"))
+
+
+def _modal_detector():
+    import modal
+    return modal.Cls.from_name(MODAL_APP, "Detector")()
+
+
+def modal_warm(log=print):
+    """Ask Modal for a GPU container now, so its models load while the mosaic and the other sources download.
+    Returns at once; the request runs in a thread and a failure is only logged (run_detector then falls back)."""
+    if not MODAL_APP:
+        return
+
+    def go():
+        try:
+            _modal_detector().ping.spawn()
+        except Exception as ex:
+            log(f"modal warm-up failed: {type(ex).__name__}")
+    threading.Thread(target=go, daemon=True, name="modal-warm").start()
+
+
+def _modal_detect(im, ox, oy, z, mpp, center, radius):
+    """The remote detect(): sends the cached Esri tiles the mosaic was built from (scan.mosaic), not the mosaic.
+    Raises when a tile is missing from the cache or Modal fails or is too slow."""
+    tx0, ty0 = ox // 256, oy // 256
+    tiles = []
+    d = CACHE / f"esri{z}"
+    for row in range(im.shape[0] // 256):
+        for col in range(im.shape[1] // 256):
+            p = d / f"{tx0 + col}_{ty0 + row}.jpg"
+            if not p.exists():
+                raise FileNotFoundError(f"tile {p.name} not in the cache")
+            tiles.append((col, row, p.read_bytes()))
+    call = _modal_detector().detect.spawn(tiles, list(im.shape), ox, oy, z, mpp, center=center, radius=radius,
+                                          stop_after=True)
+    try:
+        return call.get(timeout=MODAL_TIMEOUT_S)
+    except BaseException:
+        try:
+            call.cancel()
+        except Exception:
+            pass
+        raise
+
+
 def run_detector(im, ox, oy, z, mpp, log=print, center=None, radius=None, on_run=None):
     """(hits, meta). hits is None when the detector cannot run; the caller then keeps the colour pipeline.
     center (lat, lon) and radius (m): windows wholly outside the scan circle are not run (same hits inside it).
-    on_run(run, hits): called after each detector run (pools, then water tanks) with that run's hits."""
+    on_run(run, hits): called after each detector run (pools, then water tanks) with that run's hits; with Modal
+    both runs report together when the reply comes."""
     import time
     if z < 19:
         return None, dict(used=False, skipped=f"zoom {z}: detectors trained at 0.28 m/px; colour pipeline used")
     t0 = time.monotonic()
-    try:
-        det = detector_model()
-    except (Exception, SystemExit) as ex:  # infer.load_run exits on a missing file
-        return None, dict(used=False, error=repr(ex)[:300] + "; colour pipeline used")
-    t_load = time.monotonic() - t0
-    hits = det.detect(im, ox, oy, z, mpp, center=center, radius=radius, **({"on_run": on_run} if on_run else {}))
+    hits, ran_on, remote = None, "here", {}
+    if MODAL_APP:
+        try:
+            r = _modal_detect(im, ox, oy, z, mpp, center, radius)
+            hits, ran_on = r["hits"], f"modal {r['gpu']}"
+            remote = dict(gpu=r["gpu"], seconds_remote_detect=r["detect_s"], windows=r["windows"])
+            if on_run:
+                for run in DETECTOR_RUNS:
+                    on_run(run.name, [h for h in hits if h["src"] == f"rfdetr:{run.name}"])
+        except Exception as ex:
+            log(f"modal detector failed after {time.monotonic() - t0:.0f} s ({type(ex).__name__}); running here")
+            ran_on = "here (modal failed)"
+    t_load = 0.0
+    if hits is None:
+        try:
+            det = detector_model()
+        except (Exception, SystemExit) as ex:  # infer.load_run exits on a missing file
+            return None, dict(used=False, error=repr(ex)[:300] + "; colour pipeline used")
+        t_load = time.monotonic() - t0
+        hits = det.detect(im, ox, oy, z, mpp, center=center, radius=radius, **({"on_run": on_run} if on_run else {}))
+        remote = dict(windows=getattr(det, "windows", None))
+    else:
+        det = None
     for h in hits:
         h["source"] = "detector"
         h["detector"] = h.pop("src")
@@ -357,9 +425,9 @@ def run_detector(im, ox, oy, z, mpp, log=print, center=None, radius=None, on_run
         by[h["kind"]] = by.get(h["kind"], 0) + 1
     info = dict(used=True, runs=[r.name for r in DETECTOR_RUNS], threshold=DETECTOR_THRESHOLD,
                 **{"hits_in_mosaic" if center is None else "hits_in_radius": by},
-                dtype=getattr(det, "dtype", "float32"), windows=getattr(det, "windows", None),
+                dtype=getattr(det, "dtype", "float32"), ran_on=ran_on, **remote,
                 seconds=round(time.monotonic() - t0, 1), seconds_model_load=round(t_load, 1), credit=DETECTOR_CREDIT)
-    log(f"detector: {by} {where}, {info['seconds']} s")
+    log(f"detector: {by} {where}, {info['seconds']} s ({ran_on})")
     return hits, info
 
 
@@ -777,7 +845,9 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
     out.mkdir(parents=True, exist_ok=True)
     ctx_log = []
     emit = _Emitter(lat, lon, radius, on_sites, log)
-    pool = cf.ThreadPoolExecutor(4, thread_name_prefix="scan")
+    if use_detector:
+        modal_warm(log)  # the GPU container boots while the mosaic downloads (no-op without RADAR_MODAL_APP)
+    pool =cf.ThreadPoolExecutor(4, thread_name_prefix="scan")
     try:
         jobs = dict(s2=pool.submit(sentinel_water, lat, lon, radius) if use_s2 else None,
                     osm=pool.submit(osm_points, lat, lon, radius) if use_osm else None,
