@@ -11,6 +11,9 @@ numba==0.68.1
 matplotlib==3.11.2
 pillow==13.0.0
 
+# Optional: runs the two detectors on a Modal GPU when RADAR_MODAL_APP is set (deploy/modal_detector.py).
+modal==1.6.4
+
 # Research (research/el-nino/). statsmodels is only needed to rerun rain-heat-lag/analysis.py.
 pandas==3.1.1
 statsmodels

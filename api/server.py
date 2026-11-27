@@ -413,6 +413,8 @@ class Job:
         """scan() and context() progress lines -> stage keys. Nothing is printed. The image stage ends with its
         batch (on_sites), not with a log line: "detector not used" comes before the pools are found."""
         m = str(msg)
+        if m.startswith(("detector:", "modal ")):  # where the detectors ran and how long; counts only, no places
+            log(m)
         if m.startswith("mosaic"):
             self.set_stage("pool")
         elif m.startswith("sentinel-2"):   # done or failed

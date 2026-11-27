@@ -35,13 +35,26 @@ $G storage buckets add-iam-policy-binding gs://$BUCKET --member serviceAccount:$
 
 $G builds submit --tag "$IMAGE" --machine-type e2-highcpu-8 --timeout 40m .
 
+# Detectors on a Modal GPU (deploy/modal_detector.py), with this instance's CPU as the fallback. On when the
+# Secret Manager secrets modal-token-id and modal-token-secret exist (MODAL=0 turns it off); see deploy/README.md.
+ENV="RADAR_CACHE=/mnt/cache,OMP_NUM_THREADS=8"
+SECRETS=(--clear-secrets)
+if [[ ${MODAL:-1} != 0 ]] && $G secrets describe modal-token-id >/dev/null 2>&1; then
+  for s in modal-token-id modal-token-secret; do
+    $G secrets add-iam-policy-binding $s --member serviceAccount:$SA --role roles/secretmanager.secretAccessor >/dev/null
+  done
+  ENV="$ENV,RADAR_MODAL_APP=radar-detector"
+  SECRETS=(--set-secrets MODAL_TOKEN_ID=modal-token-id:latest,MODAL_TOKEN_SECRET=modal-token-secret:latest)
+fi
+echo "detectors: $([[ $ENV == *RADAR_MODAL_APP* ]] && echo 'Modal GPU, CPU fallback' || echo 'CPU')"
+
 # CPU stays on between requests (--no-cpu-throttling): a scan runs in a background thread while the page polls.
 # One instance at most: scan jobs live in memory and one scan runs at a time.
 $G run deploy $SERVICE --image "$IMAGE" --region $REGION --service-account $SA \
   --execution-environment gen2 --cpu 8 --memory 8Gi --no-cpu-throttling \
   --min-instances ${MIN_INSTANCES:-0} --max-instances 1 --concurrency 80 --timeout 300 \
   --add-volume name=cache,type=cloud-storage,bucket=$BUCKET --add-volume-mount volume=cache,mount-path=/mnt/cache \
-  --set-env-vars RADAR_CACHE=/mnt/cache,OMP_NUM_THREADS=8 \
+  --set-env-vars "$ENV" "${SECRETS[@]}" \
   --allow-unauthenticated
 
 $G run services describe $SERVICE --region $REGION --format 'value(status.url)'

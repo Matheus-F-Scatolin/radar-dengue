@@ -25,6 +25,30 @@ The image needs two things that are not in git:
 
 `.dockerignore` and `.gcloudignore` let exactly these through and keep the rest of `scanner/cache/` out.
 
+## Detectors on a Modal GPU (optional)
+
+The two detectors can run on a Modal GPU instead of the instance's CPU: about 15 to 20 s for a cold container
+plus about 1.3 s of inference, against 60 to 120 s on the CPU. The scan falls back to the CPU on any Modal
+failure (no token, app missing, no GPU within `RADAR_MODAL_TIMEOUT`, default 60 s), so the service works the same
+without it. Details and the bench: `docs/decisions.md`, "The detectors on a Modal GPU".
+
+```bash
+modal deploy deploy/modal_detector.py          # MODAL_TOKEN_ID / MODAL_TOKEN_SECRET in the environment
+printf %s "$MODAL_TOKEN_ID"     | gcloud secrets create modal-token-id     --data-file=- --project radar-dengue-515913
+printf %s "$MODAL_TOKEN_SECRET" | gcloud secrets create modal-token-secret --data-file=- --project radar-dengue-515913
+bash deploy/deploy.sh                           # sees the secrets, sets RADAR_MODAL_APP=radar-detector
+```
+
+- Use a Modal service-user token for Cloud Run, not a person's own token. Secret Manager must be enabled
+  (`gcloud services enable secretmanager.googleapis.com`); `deploy.sh` grants the service account read access to
+  the two secrets. `MODAL=0 bash deploy/deploy.sh` deploys without Modal and clears the secrets from the service.
+- Redeploy the Modal app after changing `scanner/detector/infer.py`, the tile maths in `scanner/scan.py` or the
+  weights: its image carries copies of them.
+- Cost: about US$0.01 per scan on an A10G (a cold start, the call, then the container stops at once). The Modal
+  workspace is paid; there is no free credit.
+- The server log shows where the detectors ran, e.g. `detector: ... 6.4 s (modal NVIDIA A10)` or
+  `(here (modal failed))`.
+
 ## Choices
 
 - **One service, one instance at most** (`--max-instances 1`). Scan jobs and their live progress live in memory,
@@ -34,7 +58,7 @@ The image needs two things that are not in git:
 - **8 vCPU, 8 GiB, CPU only.** The detectors run on PyTorch's CPU build (the image skips CUDA). `OMP_NUM_THREADS=8`
   matches the vCPUs. Tested in the container on 26 Nov 2026 with 4 CPUs: the Venda Nova example took 295 s, 145 s
   of it in the detectors (about 110 s on a Mac with its GPU); peak memory 1.5 GB. On Cloud Run (8 vCPU, first deploy)
-  the same scan took 381 s, 120 s of it in the detectors; the rest is imagery and open-data downloads. A GPU (Cloud Run L4) would cut the detectors to a few seconds but is not offered in São Paulo. On 27 Nov 2026 a GPU image (PyTorch cu132) was built for us-east4, but the project has no L4 quota there, and a request for one L4 without zonal redundancy was denied, so the service stays on CPU in São Paulo.
+  the same scan took 381 s, 120 s of it in the detectors; the rest is imagery and open-data downloads. A GPU (Cloud Run L4) would cut the detectors to a few seconds but is not offered in São Paulo. On 27 Nov 2026 a GPU image (PyTorch cu132) was built for us-east4, but the project has no L4 quota there, and a request for one L4 without zonal redundancy was denied, so the service stays on CPU in São Paulo. Modal (above) is the GPU route instead.
 - **Scan cache in Cloud Storage.** `RADAR_CACHE=/mnt/cache` is the bucket, mounted with Cloud Storage FUSE, so a
   finished scan survives restarts and new deploys. The bucket is private; its files reach people only through
   `/scans/...`, as locally.
