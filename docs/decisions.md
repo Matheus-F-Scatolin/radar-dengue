@@ -669,3 +669,18 @@ compiling pysheds.
   The scan ended 114 s after the request (112 s from start, 72 pools and 52 water tanks from the detectors); the
   old cold scan at 13:51 took 127 s, but that revision also lacked the tail speed-ups above. So the change shows
   results about 20 s sooner and barely moves the end of a cold scan. One run only.
+
+## A notice when a spot has no sharp imagery (owner, 27 Nov 2026)
+
+- Esri has only zoom 18 (about 0.55 m/px) in many places, and the detectors were trained at 0.28 m/px, so a
+  scan there falls back to the colour rule: pools by colour, almost no water tanks. Before, the page said so only
+  in the stage list while the scan ran ("Regra de cor (sem detector neste zoom)") and in each card's source line;
+  after the scan, nothing showed it. On 27 Nov 2026 a production scan of central Uberlândia (zoom 18) listed 12
+  pools and no water tanks in 35 s; Ribeirão Preto and Goiânia (zoom 19) took about 90 s with the detectors.
+- The owner asked for a notice over the whole screen: as soon as the live progress carries `image.zoom` below
+  19 (the mosaic, a few seconds in), the page says the demo has no high-resolution imagery for this region and
+  offers "Seguir mesmo assim" or "Ver o exemplo" (Venda Nova, BH). The scan keeps running underneath; a cached
+  zoom-18 scan waits for the answer before its result shows. Once per scan; a point already scanned in the
+  same visit plays back without it.
+- This is the one exception to "no caveat notes in the demo UI" (17 Nov 2026). It names a limit of the demo's
+  imagery, not a risk claim.
