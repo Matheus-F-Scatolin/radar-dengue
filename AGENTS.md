@@ -22,6 +22,7 @@ low ground near streams). A health agent gets the same places as a walking route
 | Flood app (Radar Enchentes) | `enchentes/`, backend in `api/flood.py` | Plain HTML, CSS and one classic script; canvas map, no imagery; the route is computed in the browser; `example.js` is rebuilt by `api/flood.py --example` |
 | Flood studies, three versions | `prototypes/10-enchentes/` | Plain HTML, CSS and classic scripts; `prep.py` builds `data.js` (terrain and routes of the example); version 01 calls Open-Meteo from the browser |
 | Rio film, a Blender version of the mosquito's flight | `prototypes/11-rio/` | Blender 5.2 (EEVEE), one command: `python3 prototypes/11-rio/rio.py` (`world`, `film`, `still`, `preview`, `render`, `compose`). `sequence.py` is the film as data, `scene/` one module per part of the world, `shots/` one file per shot; `index.html` plays `rio.mp4` with the copy on top. Read `prototypes/11-rio/README.md` |
+| Path-traced film (cat, tyre, bite, hospital) | `video/` | C++/Objective-C++ host, Metal path tracer, Python audio and end card; outputs in `video/out/` (gitignored) |
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
 

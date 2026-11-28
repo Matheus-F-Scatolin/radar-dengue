@@ -45,3 +45,7 @@ scanner/speed/out/
 
 # Film of the landing page: the rendered frames stay local
 prototypes/7-tampa/frames/
+
+# Path-traced film (video/): renders and intermediates stay local
+video/work/
+video/out/

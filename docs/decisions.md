@@ -959,3 +959,12 @@ pushes the last one out, quickly, so each card is still for almost all of its ti
   CRF 18). Frames go to `frames/` (gitignored) and a stopped run resumes. In a cloud container with no GPU it took
   about 1 s a frame with three browsers.
 - **Credits.** The mosquito model is CC BY 4.0, so the last seconds carry a short credit line under the CTA.
+
+## The path-traced film (`video/`) is computed by code, and stays out of git (28 Nov 2026)
+
+`video/` holds a 50 s film made the way "Cat Garden" and robovac-pov were: a path tracer, a simulation and
+synthesised sound written for this film, with the CT-scan mosquito as the only asset (credited on the end card).
+No AI image, video or audio models and no photos or recordings, so the film is ours to show. The renders (about
+160 MB a cut) and the intermediate frames are gitignored; `video/render.sh` rebuilds them in about 3 to 4 hours
+on an Apple M5. The delivered cut sits in `video/out/` of the main checkout. Method, checks and known flaws are
+in `video/README.md`.
