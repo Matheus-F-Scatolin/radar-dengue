@@ -18,6 +18,7 @@ low ground near streams). A health agent gets the same places as a walking route
 | App (the demo) | `demo/` | Plain HTML, CSS and one classic script, no build step |
 | Landing page | `prototypes/7-tampa/` (chosen; the other folders are older openings) | Plain HTML and JS; three.js 0.170 from a CDN, no build step; needs an http server |
 | Platform page (unofficial alternative to the landing page) | `prototypes/8-el-nino/` | Plain HTML, CSS and one classic script; reads data from `7-tampa/` and `demo/shared/`; needs an http server |
+| Submission film | `video/` | C++/Objective-C++ host, Metal path tracer, Python audio and end card; outputs in `video/out/` (gitignored) |
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
 

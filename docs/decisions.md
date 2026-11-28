@@ -720,3 +720,12 @@ here otherwise or when the call fails.
   unknown).
 - The Modal workspace is paid with no free credit; the whole bench cost about US$0.20. The local CPU models still
   load at start-up, so the fallback is ready.
+
+## The submission film is computed by code, and stays out of git (28 Nov 2026)
+
+`video/` holds a 50 s film made the way "Cat Garden" and robovac-pov were: a path tracer, a simulation and
+synthesised sound written for this film, with the CT-scan mosquito as the only asset (credited on the end card).
+No AI image, video or audio models and no photos or recordings, so the film is ours to show. The renders (about
+160 MB a cut) and the intermediate frames are gitignored; `video/render.sh` rebuilds them in about 3 to 4 hours
+on an Apple M5. The delivered cut sits in `video/out/` of the main checkout. Method, checks and known flaws are
+in `video/README.md`.

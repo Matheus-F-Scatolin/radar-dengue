@@ -28,3 +28,7 @@ prototypes/7-tampa/source/
 
 # Scan speed experiments: saved mosaics (Esri pixels), exported models and timings stay local
 scanner/speed/out/
+
+# Film: renders and intermediates stay local
+video/work/
+video/out/
