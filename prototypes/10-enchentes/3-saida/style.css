@@ -1,0 +1,18 @@
+/* Version 03: one way up and two to avoid. */
+.fmap .way { fill: none; stroke: var(--wht100); stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.fmap .way.go { stroke-width: 4; }
+.fmap .way.no { stroke-width: 2; stroke-dasharray: 2 6; opacity: .85; }
+.fmap .halo { fill: none; stroke: #000; stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; opacity: .55; vector-effect: non-scaling-stroke; }
+.fmap .start { fill: var(--wht100); stroke: #000; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.fmap .tag rect { fill: var(--wht100); }
+.fmap .tag.no rect { fill: #000; stroke: var(--wht100); vector-effect: non-scaling-stroke; }
+.fmap .tag text { font: 700 26px var(--font-mono); fill: var(--dark900); text-anchor: middle; dominant-baseline: central; }
+.fmap .tag.no text { fill: var(--wht100); }
+.k-go { height: 3px !important; background: var(--wht100); }
+.k-no { height: 0 !important; border-top: 2px dotted var(--wht100); }
+.ways { margin: 28px 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--hair); }
+.ways li { border-top: 1px solid var(--hair); padding: 12px 0; display: grid; grid-template-columns: 3ch minmax(0, 1fr); gap: 4px 12px; line-height: 1.35; }
+.ways .l { font-weight: 700; border: 1px solid var(--wht100); width: 2.2ch; height: 2.2ch; display: grid; place-items: center; line-height: 1; }
+.ways .go .l { background: var(--wht100); color: var(--dark900); }
+.ways b { font: 700 20px/1.1 var(--font-display); letter-spacing: -.01em; }
+.ways span.d { grid-column: 2; color: rgba(255, 255, 255, .78); }

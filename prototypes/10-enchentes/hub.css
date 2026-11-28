@@ -1,0 +1,6 @@
+.hub-list { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--hair); }
+.hub-list a { display: grid; grid-template-columns: 3ch minmax(0, 1fr) 32px; gap: 4px 16px; align-items: center; padding: 20px 0; border-top: 1px solid var(--hair);
+  transition: color var(--fast) var(--ease); }
+.hub-list a:hover { color: var(--water-hi); }
+.hub-list .body-s { grid-column: 2; color: rgba(255, 255, 255, .75); line-height: 1.35; }
+.hub-list .arrow { grid-column: 3; grid-row: 1 / span 2; }

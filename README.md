@@ -73,7 +73,8 @@ Sentinel-2, DEM and WorldCover windows from Planetary Computer; expect a couple 
 
 ## Data sources
 
-Esri World Imagery (prototype only; a product needs licensed imagery), Sentinel-2 L2A, Landsat 8/9, Copernicus
+Esri World Imagery (prototype only; a product needs licensed imagery), the municipal orthophotos of São Paulo
+(GeoSampa 2020, CC BY-SA 4.0) and Rio (IPP Mosaico 2024, CC BY 4.0) where they cover the point, Sentinel-2 L2A, Landsat 8/9, Copernicus
 DEM GLO-30 and ESA WorldCover via Microsoft Planetary Computer, OpenStreetMap (Overpass, Nominatim, Photon, OSRM),
 Prefeitura de Belo Horizonte business register (CC-BY), Overture Places, UFMG BH-Pools and BH-WaterTanks
 (imagery © Google Earth) for detector training, InfoDengue, Open-Meteo (ERA5), NOAA Oceanic Niño Index,

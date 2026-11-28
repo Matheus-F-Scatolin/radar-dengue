@@ -17,6 +17,10 @@ low ground near streams). A health agent gets the same places as a walking route
 | API, local backend for the demo | `api/` | Python standard library HTTP server; OSRM, Nominatim and Photon |
 | App (the demo) | `demo/` | Plain HTML, CSS and one classic script, no build step |
 | Landing page | `prototypes/7-tampa/` (chosen; the other folders are older openings) | Plain HTML and JS; three.js 0.170 from a CDN, no build step; needs an http server |
+| Platform page | `prototypes/8-el-nino/` | Plain HTML, CSS and one classic script; reads data from `7-tampa/` and `demo/shared/`; needs an http server |
+| Flood app (Radar Enchentes) | `enchentes/`, backend in `api/flood.py` | Plain HTML, CSS and one classic script; canvas map, no imagery; the route is computed in the browser; `example.js` is rebuilt by `api/flood.py --example` |
+| Flood studies, three versions | `prototypes/10-enchentes/` | Plain HTML, CSS and classic scripts; `prep.py` builds `data.js` (terrain and routes of the example); version 01 calls Open-Meteo from the browser |
+| Rio film, a Blender version of the mosquito's flight | `prototypes/11-rio/` | Blender 5.2 (EEVEE), one command: `python3 prototypes/11-rio/rio.py` (`world`, `film`, `still`, `preview`, `render`, `compose`). `sequence.py` is the film as data, `scene/` one module per part of the world, `shots/` one file per shot; `index.html` plays `rio.mp4` with the copy on top. Read `prototypes/11-rio/README.md` |
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
 
@@ -45,6 +49,12 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 .venv/bin/python -I api/server.py                          # http://localhost:8765/, serves demo/ too
 ```
 
+- The flood app runs on the same server at <http://localhost:8765/enchentes/>. `GET /flood` answers 202 while a place is
+  being read (about a minute: DEM, HAND, one Overpass query) and caches the result in `api/cache/flood/`
+  (terrain per 0.02 degree cell, so a nearby place is quick). Bump `V` in
+  `api/flood.py` when the result changes. No risk score and no flood forecast: HAND shows where water collects. `?still=1` gives the
+  settled frame for screenshots. Known limit: towers read as high ground (`docs/decisions.md`, 24 Nov 2026).
+
 - The landing page runs on the same server at <http://localhost:8765/prototypes/7-tampa/>; its buttons open the
   demo at `/demo/`. A plain static server shows the page, but the demo then has no API.
 
@@ -68,6 +78,9 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 
 **Imagery for other cities.** Use only openly licensed municipal orthophotos (GeoSampa, IPP Rio). Record the
 licence, throttle requests, cap them at about 3,000 per city.
+- A live scan inside São Paulo or Rio reads these orthophotos instead of Esri (`ORTHO` in `scanner/scan.py`,
+  `RADAR_IMAGERY=esri` to turn off). Never add a request per detected place during a scan: GeoSampa blocks
+  after a few hundred requests in a few minutes (`docs/decisions.md`, 23 Nov 2026).
 
 **Open rasters.** Landsat, Sentinel-2, Copernicus DEM and ESA WorldCover come from Planetary Computer STAC with
 an anonymous SAS token (see `scanner/context.py`).

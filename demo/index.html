@@ -2,6 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0E0C0A">
 <title>Radar Dengue</title>
@@ -15,10 +18,10 @@
 
   <header class="topbar">
     <button class="icon-btn back" id="backBtn" aria-label="Voltar" hidden></button>
-    <div class="brand" aria-label="Radar Dengue">
+    <a class="brand" id="homeLink" href="../prototypes/8-el-nino/index.html" aria-label="Radar Dengue, voltar à página inicial">
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-name">Radar Dengue</span>
-    </div>
+    </a>
     <div class="persona" role="radiogroup" aria-label="Quem está usando">
       <button role="radio" aria-checked="true" data-persona="resident">Morador</button>
       <button role="radio" aria-checked="false" data-persona="agent">Agente de saúde</button>
@@ -33,6 +36,8 @@
       <img class="aerial" id="aerial" alt="" draggable="false">
       <img class="ov ov-heat" id="ovHeat" alt="" draggable="false">
       <img class="ov ov-low" id="ovLow" alt="" draggable="false">
+      <div class="tiles" id="tilesHi"></div>
+      <div class="tiles" id="tilesLbl"></div>
       <div class="sweep" id="sweep"></div>
       <svg class="vec" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
         <path class="dim" fill-rule="evenodd" d="M-3000 -3000H4000V4000H-3000Z M500 53.35A446.65 446.65 0 1 0 500.01 53.35Z"/>
@@ -48,6 +53,8 @@
       <div class="layers" role="group" aria-label="Camadas do mapa">
         <button class="chip chip-heat" data-layer="heat" aria-pressed="false"><i></i>Calor</button>
         <button class="chip chip-low" data-layer="low" aria-pressed="false"><i></i>Terreno baixo</button>
+        <button class="chip chip-streets" data-layer="streets" aria-pressed="true"><i></i>Ruas</button>
+        <button class="chip chip-care" id="careChip" aria-pressed="true"><i></i>Saúde</button>
       </div>
       <div class="groups" id="groupChips" role="group" aria-label="Lugares no mapa"></div>
       <p class="map-hint" data-only="entry"><span class="hint-desktop">Clique no mapa para escolher um ponto</span><span class="hint-touch">Toque para escolher no mapa</span></p>
@@ -62,6 +69,7 @@
         <button class="icon-btn" id="zoomIn" aria-label="Aproximar"><span class="ic-slot" data-icon="plus"></span></button>
         <button class="icon-btn" id="zoomOut" aria-label="Afastar"><span class="ic-slot" data-icon="minus"></span></button>
       </div>
+      <button class="base-btn" id="baseBtn" aria-pressed="false"><span class="ic-slot" data-icon="layers"></span><span class="base-lbl">Satélite</span></button>
       <button class="pill-btn map-close" id="mapClose"><span class="ic-slot" data-icon="cards"></span>Voltar aos cartões</button>
     </div>
     <p class="attrib">Imagens: Esri World Imagery · Dados do mapa © colaboradores do OpenStreetMap</p>
@@ -71,11 +79,7 @@
 
     <!-- 1. Entry -->
     <section class="screen entry" id="s-entry" aria-labelledby="h-entry">
-      <div class="entry-radar" aria-hidden="true">
-        <div class="er-ring r1"></div><div class="er-ring r2"></div><div class="er-ring r3"></div>
-        <div class="er-sweep"></div>
-        <span class="er-dot d1"></span><span class="er-dot d2"></span><span class="er-dot d3"></span><span class="er-dot d4"></span>
-      </div>
+      <div class="entry-radar" aria-hidden="true"><canvas id="entryRadar"></canvas></div>
       <div class="entry-card">
         <div class="seg-entry" role="radiogroup" aria-label="Quem está usando">
           <button role="radio" aria-checked="true" data-persona="resident">Moro aqui</button>
@@ -167,6 +171,7 @@
           <h2 id="h-result" class="big" tabindex="-1"></h2>
           <p class="lede small" id="resultLede"></p>
           <div class="found-groups" id="foundGroups"></div>
+          <div class="run" id="runBox"></div>
 
           <h3 class="sec">Esta área</h3>
           <div class="traits">
@@ -189,6 +194,11 @@
               </span>
             </button>
           </div>
+          <div id="careSec" hidden>
+            <h3 class="sec">Onde procurar atendimento</h3>
+            <div class="care-box" id="careBox"></div>
+          </div>
+          <div class="ctx-box" id="ctxBox"></div>
           <div class="spacer-cta"></div>
         </div>
         <div class="cta-bar">

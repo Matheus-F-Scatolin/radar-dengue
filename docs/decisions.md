@@ -392,3 +392,333 @@ fell back to the colour pipeline (no detector weights).
   them. The training checkpoints (`*.ckpt`, EMA copies) stay local. This relaxes the UFMG condition that
   weights stay out of the repo (`scanner/detector/README.md`): release files of a private repo are visible to
   collaborators only, but they become public with the repo. Whether to keep them then is the owner's call.
+
+## Platform page, "Radar: infrastructure for El Niño" (23 Nov 2026)
+
+A second landing page, `prototypes/8-el-nino/`, asked for on 23 Nov 2026: the project told as infrastructure on
+which several products can be built, with Radar Dengue as the first. It does not replace "A tampa", which stays
+the landing page of the dengue product; the footer links to it as "A história".
+
+- **Design.** Follows <https://www.astrolab.space/> as asked: Chakra Petch 700 for titles and JetBrains Mono for
+  everything else (both from Google Fonts, OFL), all capitals, white and graphite with one orange (`#ff6914`),
+  hairlines, no radii. Same page order: fixed white header, black hero with three slides and an outlined word
+  drifting behind, label-and-headline block, a 2x2 grid of product tiles, a row of four links, dark footer.
+  Nothing of theirs is copied: no logo, image or text.
+- **Name.** The platform is called "Radar" on the page, so "Radar Dengue" reads as one of its products. This is a
+  working name chosen while building, not an owner decision.
+- **Products shown.** Dengue and Agente are marked "No ar" and open the demo (`?start=locate`, and
+  `?start=example&as=agent`). Calor and Água are marked "Em estudo": the layers exist in the scanner (surface
+  heat, low ground near streams) but no product does. Nothing is claimed about floods.
+- **No new data and no new pixels.** The page loads `../7-tampa/data.js` (sea anomaly, 17 seasons) and
+  `../../demo/shared/data.js`, `aerial.jpg`, `heat.png` and `low.png` (the bundled example). The four tiles and
+  the hero disc show that one place, Venda Nova, read four ways. Pins and the route are the example scan's own.
+- **Hero map.** The NOAA OISST weekly anomaly drawn as a dot matrix on a canvas: land grey, water at least about
+  0.6 °C warmer in orange, growing to full size near 3.5 °C. The slow wave only changes dot size.
+- **Glow, grain and arcs (owner, 23 Nov 2026, from a reference screenshot).** Behind the dots the same warm
+  water is drawn on a canvas a sixth of the size and blurred in CSS, so the glow is still the data: no light where
+  the sea is not warm. The dots sit over it at half strength. A film grain covers the hero, three thin circles
+  (two dashed) cross the map, and the 500 m disc has a soft glow and a dashed outer ring; these are decoration.
+- **Claims.** Same numbers and sources as "A tampa" (NOAA > 79%, Niño 3.4 week, 23 of 27), each with its source
+  and the three-events caveat beside the chart. The seven-layer table lists only what the scanner and API do.
+- **Colour.** Orange is El Niño and heat; hatched orange is a weak or moderate El Niño; teal appears only on the
+  low-ground tile, for water.
+- `?slide=1|2|3` opens the hero on that slide and stops the rotation, for review.
+- **Checked** in headless Chrome at 1440 px and at 390 px (in an iframe). **Untested:** real phones, Safari,
+  Firefox. The tiles use container query units.
+
+## Sharper imagery, a street map, zoom everywhere (23 Nov 2026)
+
+Review of the demo on a point in Higienópolis, São Paulo: the map blurred when zoomed, a water tank's close-up
+was a smear, and the picker showed no streets.
+
+- **What Esri has there.** The metadata layer gives the source as WorldView-2, 0.5 m, resampled to 0.3 m
+  (zoom 19 is the deepest level). A 1-2 m water tank is 2 to 4 real pixels: no resampling fixes that.
+- **Municipal orthophotos where they exist.** A point inside São Paulo or Rio is scanned on GeoSampa
+  `ORTO_RGB_2020` (CC BY-SA 4.0) or IPP `Mosaico_2024` (15 cm, CC BY 4.0), both already in the detector eval
+  set. They are true orthophotos, so a roof sits where it is; Esri's off-nadir image shifts roofs of tall
+  buildings by 10 m and more, which is why a close-up cannot be taken from one source for a detection made on
+  the other. The detectors still read a zoom-19 mosaic (0.27 m). On the same Higienópolis point the scan went
+  from 26 places (Esri, 2025) to 294 within the scan radius (GeoSampa, 2020); a look at 30 random close-ups
+  found the pools real and most tanks plausible. Not measured beyond that. Cost: the São Paulo image is from
+  2020, five years older than Esri's. `RADAR_IMAGERY=esri` keeps Esri.
+- **One set of requests per scan.** The scan asks the city's server for about 25 pictures (4 zoom-19 tiles a
+  side, at twice the pixels) and the aerial image, the close-ups and the zoom-20 detail tiles are cut from
+  them. A first version asked for one close-up per place (294 requests, 4 at a time) and GeoSampa stopped
+  answering for about an hour.
+- **What each service really returns** (measured on its pictures, 23 Nov 2026). Rio: 15 cm, sharp. GeoSampa:
+  about 40 cm whatever pixel size is asked (tried down to 5 cm; `ORTO_RGB_2020` and
+  `MOSAICO_ORTO_RGB_10CM_20CM` return the same picture; the 2017 layer is coarser). The survey is 10 cm but
+  its WMS does not serve it. So in São Paulo the gain over Esri is a true orthophoto with clean edges and many
+  more detections, not finer pixels: a water tank is still 3 to 5 pixels. A request per opened card for a
+  "full-resolution" close-up was built and removed: it returned nothing the cached pictures lack.
+- **Close-ups.** Cut at the cached pictures' pixel size, a 0.6 px blur to hide the services' nearest-neighbour
+  stair-steps, enlarged to 720 px (cubic), then a mild unsharp mask.
+- **Everything else.** `aerial.jpg` is 4096 px (was 2048, half of what the mosaic had), close-ups 720 px (360).
+- **The blur when zoomed was the page.** `.world` had `will-change: transform`; Chrome then keeps the layer at
+  its first scale and stretches it. Removed. If the scan sweep drops frames again, promote only the sweep.
+- **Street map.** The picker opens on OpenStreetMap's standard tiles, with a button for the aerial image. Over
+  the image, street names come from Esri's transportation reference tiles, with a "Ruas" chip on the result.
+  CARTO's free basemaps were tried first and now answer "API key required". Every map screen but the entry
+  pans and zooms (drag, wheel, pinch, buttons).
+- **Not done.** The bundled Venda Nova example was not rebuilt (it would replace the committed Esri pixels).
+  Paid imagery was not needed for São Paulo and Rio; for the rest of Brazil the options are in the hand-off
+  note to the owner, not here, because none was tested.
+- **Cleaner version (23 Nov 2026).** The small explanations were removed on request: hero captions, tile
+  descriptors, the line under the tiles, the platform intro and note, the chart's method note. Kept, because of
+  the claims rules: one short source under each number, one caveat line by the chart, and the footer paragraph,
+  which now carries the imagery credit, the OISST note and the definition of a bad year.
+- **Copy pass (23 Nov 2026).** The page's phrases were rewritten with the remove-slop rules: no punchline pairs
+  ("Uma leitura do território. Vários produtos."), no dashes (seasons read 2023/24, "de janeiro a março"), no
+  "is X, not Y" landings. The caveat now reads "Com só três eventos, isto é um padrão e ainda não prova nada."
+  Proper names keep their hyphens (Sentinel-2, BH-Pools, CC-BY).
+
+## Navigation between the pages and the app (23 Nov 2026)
+
+Asked for on 23 Nov 2026: the app must lead back to the landing page, and every move between screens should be
+thought through. There are three pages: the platform page (`prototypes/8-el-nino/`), the story
+(`prototypes/7-tampa/`) and the app (`demo/`).
+
+| From | To | How |
+|---|---|---|
+| Platform | App, asking for a location | Header button, hero slide 02, the Dengue tile, footer (`?start=locate`) |
+| Platform | App, example as a health agent | The Agente tile, footer (`?start=example&as=agent`) |
+| Platform | Story | Footer, "A história" |
+| Story | App | The ring button and "Ver um exemplo", now with `&from=historia` |
+| Story | Platform | New line in the footer |
+| App | The page the person came from | The brand in the top bar is a link on every screen; the last screen has a text link too |
+
+- **Which page is "home" for the app.** The platform page, unless the person arrived with `from=historia`; then it
+  is the story at `#cta`, so they land on the button they pressed and not at the top of a long scroll. The value
+  is kept in `sessionStorage` (`rd-from`), because the app drops its query string at boot.
+- **Inside the app nothing changed.** The back arrow and the phone's Back button still walk entry, confirm, scan,
+  result, cards, end. The first screen has no back arrow; there the browser's Back already returns to the page
+  the person came from, and the brand link does the same.
+- **Transitions.** The three stylesheets opt in to cross-document view transitions (`@view-transition`), so the
+  pages cross-fade in Chrome and Safari 18.2 or later; other browsers load as before. Off with reduced motion.
+- **Not done.** Leaving the app half way through the cards loses the decisions made (nothing is stored), and
+  there is no warning. **Untested:** the cross-fade itself (headless screenshots cannot show it), real phones.
+
+## Google Maps for the map, names and addresses (23 Nov 2026)
+
+A collaborator asked to move from OpenStreetMap to Google Maps and put a key in `.env` (now gitignored;
+`GOOGLE_MAPS_API_KEY`). The key has the Map Tiles API and the Geocoding API. With a key the server uses Google;
+without one everything falls back to what was there.
+
+- **Moved to Google:** the picker's street map and the street names over the aerial image (Map Tiles API,
+  passed through `GET /gmap/<roadmap|labels>/z/x/y` so the key stays on the server; kept-alive connections,
+  because a handshake per tile made a view take 6 s); the neighbourhood name and the sea/abroad check
+  (`/place`); the address search on Enter (`/geocode`); and an approximate street address per stop
+  (`GET /address?key=&id=`, asked when a card or sheet is first shown, kept in the scan's `addresses.json`).
+- **Not moved, and why.** Search as you type stays on Photon and the listed places on Overpass: both need the
+  Places API, which the key does not have. The walking route stays on OSRM: the key has no Routes API, and
+  Google optimises at most 25 stops where a scan has 200. The aerial imagery stays as it is: `AGENTS.md`
+  forbids Google tiles and Google's terms do not allow running detection on them (to be confirmed).
+- **Each stop also carries the nearest street from the router** (`streets` in the `/route` answer), shown when
+  there is no key or Google has no address.
+- **Open.** Google's attribution rules ask for its logo on the map; the page shows the copyright text only.
+  Whether Geocoding results may be shown beside non-Google imagery and kept in a cache needs checking before
+  this is public.
+
+## One pool badge and one water tank badge on every landing page (23 Nov 2026)
+
+Asked for on 23 Nov 2026. The landing prototypes drew pools and tanks each in its own way (teal circles and
+squares, orange squares on the platform page). They now all use the app's map badges: a teal disc with two waves
+for a pool, a dark rounded square with a lidded cylinder for a water tank.
+
+- The badges are two files, `prototypes/shared/icon-pool.svg` and `icon-tank.svg`, drawn from the glyphs and
+  colours of the app's pins (`GLYPH` in `demo/app.js`, `.pin.g-pool` and `.pin.g-tank` in `demo/style.css`). The
+  app still draws its own; if the pins change there, change these two files too.
+- Used in: 1 (markers, legend), 3 (start tank, markers, legend), 5 (markers, legend), 6 (start tank, scan pins),
+  7 (beside the "piscina" and "caixa-d'água aberta" labels; the glowing points stay), 8 (hero disc and Dengue
+  tile; places from registers stay as outlined squares).
+- Tarps, ponds and listed places keep their old marks.
+- **Checked** on the platform page only. The other five show their markers part way down a scroll-driven scene and
+  were not looked at after the change.
+
+## Pins that overlap fold into one badge (23 Nov 2026)
+
+Asked for on 23 Nov 2026 with a screenshot of water tank pins piled on each other: impossible to click one.
+
+- **Rule.** On every camera move the app groups the pins that are less than 30 px apart on screen (`packPins` in
+  `demo/app.js`). A group of two or more shows as one badge with its count; its pins are hidden. Zooming in moves
+  them apart, so the badge unfolds into its pins; zooming out folds them back. Nothing is stored.
+- **Badge.** Teal disc if all are pools, dark rounded square if all are tanks, black disc if mixed.
+- **Click.** A list of cards for those places: close-up, label, distance, street, decision if any. Nearest first
+  for a resident, route order for a health agent. A card opens the usual place sheet with a way back to the
+  list. Hovering a card shows its pin on the map. On a wide screen the list opens on the left, as asked, so the
+  cards panel on the right stays as it is; on a phone it is the usual bottom sheet.
+- **Everywhere.** All groups (pools, tanks, ponds, tarps, listed places), both personas, the result, cards and
+  end screens. During a scan the live pins fold too, but those badges cannot be opened. The current card's pin
+  and the pins of a group switched off are never folded.
+- **Checked** at 1440 px on the bundled example (26 badges for 104 places at the starting zoom). **Untested:**
+  phones, the health agent's view, a live scan.
+
+## Health units on the map (23 Nov 2026)
+
+Asked for on 23 Nov 2026: show SUS units, emergency rooms and UPAs nearby, for someone with dengue symptoms.
+
+- **Data.** New endpoint `GET /care` (`api/server.py`): OpenStreetMap through Overpass, within 3 km of the scan's
+  rounded centre, cached in `api/cache/care/`. Kept: hospitals, and places whose name says UPA, pronto
+  atendimento, pronto-socorro, UBS, centro or posto de saúde. Other clinics are dropped, so nobody is sent to a
+  dentist. The first request for a point took 47 s on 23 Nov 2026; after that it is instant.
+- **In the app.** After a scan: a "Onde procurar atendimento" list on the result screen (four nearest), green
+  cross pins on the map with a short label (UPA, UBS, PS, H), a "Saúde" chip to hide them. A unit's sheet has the
+  distance in a straight line from the person's spot (worked out in the browser), "Ver no mapa" and "Abrir rota".
+- **Advice.** Only the Health Ministry's "when to seek care" text, verbatim, with its link, as everywhere else.
+- **What it cannot say.** OSM does not tell reliably whether a unit takes SUS patients or is open now; the list
+  and the sheet say so in one line. For the example, OSM returned four units, one of them a private day hospital.
+  A national SUS register (CNES) would answer the SUS question; not done.
+- **"Abrir rota"** opens Google Maps directions with the unit as the destination only. The person's spot is not
+  in the link.
+- **Not done.** The bundled example opened from disk has no list (it needs the server). The pins of health units
+  do not fold with the place pins.
+
+## Radar Enchentes, a second product (23 Nov 2026)
+
+Asked for on 23 Nov 2026: a flood product under "Água" on the platform page, built on the same layers.
+
+- **What a flood needs, from first principles.** Rain arriving faster than the ground drains it. The rain changes
+  by the hour and someone else already forecasts it; the relief does not change and we already read it. So the
+  app answers three questions for one spot: how much rain is forecast, how low this ground is, which way is up.
+- **Rain.** Open-Meteo, asked from the browser with the spot rounded to two decimals. `precipitation` at time T
+  is the total of the hour ending at T. For the example the answer came from ECMWF IFS (9 km cell). Open-Meteo is
+  free without a key for non-commercial use only; a product needs its paid plan or another source. The lines at
+  20, 30 and 60 mm/h are INMET's heavy-rain warning bands (yellow and orange read in INMET's own feed on 23 Nov
+  2026; red only through press quoting INMET).
+- **Terrain.** HAND from Copernicus DEM GLO-30, as in the dengue scan (`scanner/context.py`). On the example the
+  DEM drainage line sits a median 11 m (at most 34 m) from the streams mapped in OpenStreetMap, which are in
+  culverts under the avenues. GLO-30 is a surface model: roofs and tree tops are in it.
+- **The way out is computed in the browser.** The server (`GET /flood`, `api/flood.py`) returns terrain,
+  waterways and streets for the point rounded to 3 decimals. The page builds the street graph and runs Dijkstra
+  from the exact spot, so that spot never leaves the browser, and the route can refuse streets, which the public
+  OSRM cannot. Rules: stop at the first street point 10 m above the drainage line (our choice, not a safety
+  threshold); never use a street that crosses a mapped waterway, a DEM drainage line with no mapped waterway
+  within 60 m, or a tunnel; a metre on low ground costs three. If no such walk exists the app says so and shows
+  the shortest one that crosses.
+- **No imagery.** The map is drawn from the terrain and OpenStreetMap, so this product has no Esri dependency.
+- **Claims.** No flood forecast, no depth, no risk score. One "Limite" line stays in the app because a walking
+  route on a flood map can be taken as a promise. Official channels: 199, 193 and the gov.br text for SMS 40199,
+  quoted with its link.
+- **Studies.** `prototypes/10-enchentes/` holds three earlier single-question pages (forecast, terrain, way out)
+  on the platform page's type system; one accuracy pass by subagents fed the rules above. Its `prep.py` was
+  edited after `data.js` was last built, so rebuild before trusting that folder.
+- **First version checked** on 23 Nov 2026 on the example and central Porto Alegre only. The owner then tried
+  Madureira and found it broken; the next section records what changed.
+
+## Proposals round and the Esri terms (23 to 24 Nov 2026)
+
+A collaborator asked for a round of improvement ideas: 70 drafted, checked by seven research agents against
+quick web research, cut over ten passes, five built in the demo. The page with the full ledger and sources is
+a private Claude artifact (ask the collaborator for the link); nothing here is committed.
+
+- **Built in `demo/` and `api/server.py`:** a resident's round is the 10 nearest places, 10 more on request;
+  the agent's route is grouped into properties (stops within 30 m on the same street) and days of 25
+  properties (Diretrizes Nacionais, 2009: 20 to 25 a day; the April 2025 edition was not read); a step whose
+  source did not answer shows a warning and "Varrer de novo" (`/scan?...&fresh=1`, run to the end once: 138 s);
+  the city's InfoDengue level and reported cases and 14 days of Open-Meteo rain (`GET /context`), shown as
+  published with no reading added; the agent's end screen counts places confirmed on the ground by type and
+  downloads the round as CSV or GeoJSON; a per-city line on where to send a report (four cities, from search
+  results, unchecked); a Google Maps walking link per stop; water tanks navy everywhere.
+- **Built and removed:** a notice that the image is from 2020. It is a caveat note, and the demo carries none
+  (owner, 17 Nov 2026).
+- **Esri World Imagery: the scanner's use conflicts with Esri's terms.** Read on 24 Nov 2026 from the terms
+  themselves. ArcGIS Online documentation ("Display copyrights"): users "may not use robots, automated fetching
+  software, batch code, or any unattended methods". Master Agreement E204 (rev. 14 Aug 2026), 3.2.c: "Customer
+  may not otherwise scrape, download, or store Data", except through Esri Content Packages in Esri software.
+  Terms summary (21 Apr 2025), under "You may not": "Systematically harvest basemap tiles" and "Download,
+  redistribute or self-host any content hosted by Esri". An Esri staff forum reply (17 Dec 2024) says the
+  keyless tile URL "is not free". Automated extraction is allowed only inside ArcGIS from a tile package of
+  the "World Imagery (for Export)" layer. This reaches every scan outside São Paulo and Rio, `scanner/cache/`,
+  and the example's aerial image and crops committed in `demo/shared/`. The GeoSampa and IPP orthophotos are
+  openly licensed and not affected. Not acted on: it is the owner's decision, and it matters before the
+  repository goes public on 30 Nov. Not read: Esri's blog on AI extraction (403), the third-party data terms,
+  the Location Platform agreement.
+- **The detector eval in `scanner/eval/` measures the colour detector,** not the trained detectors now in
+  use, so a "precision by city" page needs a new run first.
+
+## Radar Enchentes after three refinement passes (24 Nov 2026)
+
+The owner tried the first version on Madureira (Rio) and called it horrible: the 500 m circle was an ellipse,
+the terrain stopped mid-circle, and it was drawn as blocks. Three passes followed, one subagent each, in
+sequence because it is one app.
+
+- **Pass 1, engine.** The canvas is sized from its real box before every frame. The data square is 2,200 m with
+  25 m cells (`V = 2`); a tap that leaves under 750 m of data on any side fetches the new rounded point while
+  the old map stays up. DEM and HAND are cached per 0.02 degree cell in `api/cache/flood/terrain/`, Overpass
+  answers for 14 days.
+- **High ground, redefined.** A patch of 5 ha or more where the lowest reading within 50 m is 10 m above the
+  drainage line and 10 m above the spot's own line. The first rule (any street point at HAND 10 m) accepted
+  single roofs: Madureira's first 512 m goal was a building. With no such patch in the data the app says the
+  relief around is flat (Recife) and draws no walk.
+- **x marks** only where a street crosses a mapped waterway or standing water. In Madureira 30% of the DEM-only
+  drainage segments ran along a railway and 49% along a main road, so those lines are drawn dotted and get no
+  mark. Exactly flat DEM patches are treated as water (the Guaiba, the sea) and HAND is measured to them.
+- **Pass 2, design.** The map is a radar scope: a round tube with a tick bezel and N/L/S/O, rings at 250 and
+  500 m, terrain as teal dots that grow as the ground gets lower, an amber beam that uncovers the ground once,
+  the walk drawn in amber. Amber is wayfinding, not data; teal stays water. The panel opens with the verdict
+  and two numbers. `?still=1` or reduced motion gives the settled frame.
+- **Pass 3, review.** Places that are mostly low draw their low bands smaller and darker (same thresholds), so
+  Madureira, Recife and Jardim Pantanal stay legible. Labels sit on plates inside the tube; a goal beyond the
+  tube is an arrow on the bezel. Arrow keys move the spot 25 m (Shift 100 m) and the verdict is announced.
+  Fixed: a late geolocation answer pulling the person out of the example, Enter picking a stale address, a
+  ridge reading as flat, 9.96 m printed as 10,0 m, streets shown on the entry screen without attribution.
+- **Checked.** Eight places through the live server (the example, Madureira, Porto Alegre, Petropolis, Recife,
+  Jardim Pantanal, Copacabana, Blumenau) at 1999, 1440 and 500 px. Panel numbers recomputed from the JSON for the
+  example and Madureira match (walk, height at the spot, low share, climb, altitude).
+- **Known wrong.** Tower districts read as high ground: in Copacabana the goal lands on a block of towers, with
+  windows of 50, 75 and 100 m alike, because GLO-30 is a surface model. The app says so under "Limite". A fix
+  needs a bare-earth model. The beach there reads as water. Rivers under about 180 m wide exist only as
+  OpenStreetMap lines.
+- **Untested.** A real phone, real geolocation, a screen reader, a failed refetch on a slow network. At 360 px
+  the legend takes five rows and the address list opens over the main button.
+
+## Rio film: the mosquito's flight rendered in Blender (27 Nov 2026)
+
+The owner asked for a new version of the mosquito visualisation in the style of a reference video (a 3D Miami built
+by agents in Blender and rendered in Unreal: each shot opens on a grey clay viewport with coloured labels and cuts
+to a golden-hour render, low FPV camera), "high fidelity, but using Rio de Janeiro". It lives in
+`prototypes/11-rio/` and does not replace `7-tampa`.
+
+- **A film, not a live scene.** 35.5 s, 1920x1080, 24 fps, seven shots, the mosquito in frame in each: the roof
+  and the tank, the chase over Botafogo, the cove (the camera ahead of her, Corcovado and the sun behind), up the
+  Sugarloaf cable car, down Copacabana's sand, round the back of the statue, and the 500 m ring. `index.html`
+  plays `rio.mp4` and puts the copy on top in HTML, timed from `film.json`, so each number keeps its link.
+- **She flies across the whole city** (owner, 27 Nov 2026: "see the mosquito flying for the most beautiful
+  parts of Rio"). That is some 8 km, against a study the page quotes in which 90% of recaptured females had
+  flown 500 m or less. The last card says it in one new line of copy, "No filme, ela cruza o Rio. Na vida real,
+  fica por perto.", above the study. The line is ours and the owner has not read it yet.
+- **Built to iterate** (owner, same day: "a good architecture and modular"). `sequence.py` holds the shots in
+  order with their lengths; a shot is `shots/<name>.py` with one `animate(rig)`; the rig gives a flight through
+  waypoints that lifts itself clear of whatever is below (ray casts) and a camera placed relative to her. The
+  world is one module per part in `scene/`. Frames are kept per shot with a stamp of their inputs, so only what
+  changed is rendered again.
+- **Real:** the relief and coastline (Copernicus DEM GLO-30, one grid of 33 by 25 km so the horizon has Niteroi
+  and the Tijuca massif), 36,409 building footprints, the streets, green areas, beaches and the Sugarloaf cable
+  car line (OpenStreetMap, four Overpass queries, cached in `source/`), the sun's bearing (250 degrees).
+- **Made up:** which wall and roof texture each building gets, lit windows, heights for the 14,914 footprints with no usable levels or height tag (the
+  surface model's height over the lowered ground, floored by a guess from the footprint area), trees, cars,
+  street lamps, rooftop tanks on small buildings, the statue's shape, the sky. The page's footer says so.
+- **No imagery.** No satellite or aerial pixels are downloaded or shown, so the Esri and Google rules do not
+  come into it.
+- **Surfaces are photographed textures** (owner, 27 Nov 2026: "not forget of textures, beautiful ones"): 16
+  Poly Haven sets, all CC0, fetched by `get_textures.py` into `source/textures/` (gitignored, 55 MB). Brick and
+  plaster on the walls laid out in metres along each wall, concrete, clay tile and fibre-cement roofs, asphalt,
+  pavement, sand, grass, and one rock set greyed towards granite. Only colour and roughness maps are used;
+  relief comes from the colour map through a bump node.
+- **The sun stands at 11 degrees, not on the horizon.** Lower than that the Corcovado ridge shades all of
+  Botafogo, which is what happens there. The hillside roof is still in that shade, so two lamps on the roof
+  stand in for the glow of the western sky. The clay pass turns them off.
+- **Beaches as relations.** Copacabana and Botafogo are multipolygon relations in OpenStreetMap; the first
+  query asked for ways only, so the sand was missing and, being under 0.5 m in GLO-30, was drawn as sea. One more
+  small query fetches them, and mapped sand is raised to 1.6 m.
+- **The roof is a real footprint** picked by rule (55 to 150 m2, 55 to 125 m up, ground falling away to the
+  east, 30 or more neighbours within 60 m), on the hillside west of Botafogo. The film and the page do not name
+  the community.
+- **Scale and speed are a lens choice.** The mosquito is drawn about 20 times life size (13 cm) so the camera
+  can read her, and the chase covers about 440 m in 6 s.
+- **Renderer.** EEVEE, about 5 s a frame on an M4, 24 samples. Cycles was not tried. Distance haze is in the
+  materials (camera distance), not a volume. Trees are instanced blobs: detailed within 420 m of the chase,
+  light ones beyond.
+- **Known wrong.** Heights without a tag are a guess. GLO-30 is a surface model, lowered under dense flat
+  footprints only. Trees near the camera read as stylised. The statue is lofted forms with no face, shown from behind. Wings are three
+  fixed fans, not motion blur. Not checked on a phone.

@@ -403,8 +403,8 @@
     .attr("stroke", "rgba(243,239,232,.75)").attr("stroke-width", 1.4).attr("stroke-dasharray", "2 5").attr("vector-effect", "non-scaling-stroke");
   var flightNode = flight.node(), flightLen = flightNode.getTotalLength();
   var tankMark = bsvg.append("g").attr("transform", "translate(" + pts[0][0] + "," + pts[0][1] + ")").attr("opacity", 0);
-  tankMark.append("rect").attr("x", -8).attr("y", -8).attr("width", 16).attr("height", 16).attr("rx", 2)
-    .attr("fill", "#1F8A94").attr("stroke", "#fff").attr("stroke-width", 2).attr("vector-effect", "non-scaling-stroke");
+  // Pools and water tanks: the app's badges, shared by every landing page (prototypes/shared/icon-*.svg)
+  tankMark.append("image").attr("href", "../shared/icon-tank.svg").attr("x", -11).attr("y", -11).attr("width", 22).attr("height", 22);
   tankMark.append("text").attr("x", 16).attr("y", 6).attr("fill", "#fff").attr("font-size", 20).attr("font-family", "Inter, sans-serif")
     .attr("font-weight", 600).attr("paint-order", "stroke").attr("stroke", "rgba(0,0,0,.7)").attr("stroke-width", 4).text("caixa-d'água");
 
@@ -419,8 +419,7 @@
     .attr("vector-effect", "non-scaling-stroke");
   pinSel.each(function (d) {
     var g = d3.select(this);
-    if (d.kind === "pool") g.append("circle").attr("r", 7).attr("fill", "#1F8A94").attr("stroke", "#fff").attr("stroke-width", 1.6).attr("vector-effect", "non-scaling-stroke");
-    else g.append("rect").attr("x", -7).attr("y", -7).attr("width", 14).attr("height", 14).attr("rx", 2).attr("fill", "#1F8A94").attr("stroke", "#fff").attr("stroke-width", 1.6).attr("vector-effect", "non-scaling-stroke");
+    g.append("image").attr("href", "../shared/icon-" + (d.kind === "pool" ? "pool" : "tank") + ".svg").attr("x", -10).attr("y", -10).attr("width", 20).attr("height", 20);
   });
   sweepEl.style.left = (50 - RING_F * 100) + "%"; sweepEl.style.top = (50 - RING_F * 100) + "%";
   sweepEl.style.width = sweepEl.style.height = (RING_F * 200) + "%";

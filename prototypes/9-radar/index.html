@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../8-el-nino/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../8-el-nino/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../8-el-nino/apple-touch-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar · três desenhos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Three candidate designs for the radar on the demo's opening screen (demo/index.html, .entry-radar).
+     Colours are the demo's: paper, ink, water teal, heat orange. Everything here is illustrative: the places
+     and the blocks are drawn, not scanned. */
+  :root { --paper: #FAF8F4; --ink: #16130F; --water: #1F8A94; --frame: #0E0C0A; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% 30%, #1d1915, var(--frame) 70%) fixed var(--frame);
+    color: var(--paper); font: 400 16px/1.45 'Figtree', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1280px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { margin: 0 0 6px; font: 600 28px/1.1 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif; }
+  .sub { margin: 0 0 36px; color: rgba(250, 248, 244, .62); max-width: 60ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+  figure { margin: 0; padding: 24px 16px 20px; border: 1px solid rgba(250, 248, 244, .12); border-radius: 16px; background: rgba(250, 248, 244, .03); }
+  .stage { width: 100%; max-width: 300px; aspect-ratio: 1; margin: 0 auto 20px; position: relative; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  figcaption b { display: block; font: 600 18px/1.2 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif; margin-bottom: 4px; }
+  figcaption span { color: rgba(250, 248, 244, .62); font-size: 14px; }
+
+  /* The radar as it is today, copied from demo/style.css, for comparison. */
+  .entry-radar { position: absolute; inset: 9%; }
+  .er-ring { position: absolute; border-radius: 50%; border: 1px solid rgba(250, 248, 244, .32); }
+  .er-ring.r1 { inset: 0; }
+  .er-ring.r2 { inset: 16%; border-style: dashed; border-color: rgba(250, 248, 244, .24); }
+  .er-ring.r3 { inset: 46%; background: var(--paper); border: 4px solid var(--ink); box-shadow: 0 0 0 2px var(--paper); }
+  .er-sweep { position: absolute; inset: 0; border-radius: 50%; animation: spin 3.2s linear infinite;
+    background: conic-gradient(from 0deg, transparent 0deg 280deg, rgba(250, 248, 244, .08) 320deg, rgba(250, 248, 244, .3) 359deg, transparent 360deg); }
+  .er-sweep::after { content: ""; position: absolute; left: calc(50% - 1px); top: 0; height: 50%; width: 2px; background: var(--paper); box-shadow: 0 0 8px var(--paper); }
+  .er-dot { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--water); border: 2px solid var(--paper); animation: erDot 3.2s linear infinite; opacity: 0; }
+  .er-dot.d1 { left: 68%; top: 30%; animation-delay: .32s; }
+  .er-dot.d2 { left: 78%; top: 66%; animation-delay: 1.15s; border-radius: 2px; }
+  .er-dot.d3 { left: 30%; top: 74%; animation-delay: 1.95s; transform: rotate(45deg); border-radius: 1px; }
+  .er-dot.d4 { left: 24%; top: 34%; animation-delay: 2.75s; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes erDot { 0% { opacity: 0; } 2% { opacity: 1; } 60% { opacity: .9; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .er-sweep { animation: none; } .er-dot { opacity: 1; animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Radar, três desenhos</h1>
+  <p class="sub">Para a tela de abertura do app. O primeiro é o de hoje, para comparar.</p>
+  <div class="grid">
+    <figure>
+      <div class="stage">
+        <div class="entry-radar" aria-hidden="true">
+          <div class="er-ring r1"></div><div class="er-ring r2"></div><div class="er-ring r3"></div>
+          <div class="er-sweep"></div>
+          <span class="er-dot d1"></span><span class="er-dot d2"></span><span class="er-dot d3"></span><span class="er-dot d4"></span>
+        </div>
+      </div>
+      <figcaption><b>Hoje</b><span>Dois círculos, um feixe branco, quatro lugares.</span></figcaption>
+    </figure>
+    <figure>
+      <div class="stage"><canvas data-design="A" aria-hidden="true"></canvas></div>
+      <figcaption><b>A · Fósforo</b><span>Instrumento: régua de graus na borda, anéis de distância e um rastro que demora a apagar.</span></figcaption>
+    </figure>
+    <figure>
+      <div class="stage"><canvas data-design="B" aria-hidden="true"></canvas></div>
+      <figcaption><b>B · Quarteirão</b><span>O feixe passa e acende os telhados do bairro, visto de cima.</span></figcaption>
+    </figure>
+    <figure>
+      <div class="stage"><canvas data-design="C" aria-hidden="true"></canvas></div>
+      <figcaption><b>C · Malha</b><span>Uma malha de pontos que incha quando o feixe passa. Só papel e o azul da água.</span></figcaption>
+    </figure>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var TAU = Math.PI * 2;
+  var PAPER = '250,248,244', TEAL = '31,138,148', TEAL_HI = '120,214,222', AMBER = '255,170,96';
+  // The same four places as today's radar, as fractions of the disc's box. c = circle, q = square, d = diamond.
+  var PLACES = [{ x: .68, y: .30, s: 'c' }, { x: .78, y: .66, s: 'q' }, { x: .30, y: .74, s: 'd' }, { x: .24, y: .34, s: 'c' }];
+  PLACES.forEach(function (p) { p.dx = (p.x - .5) * 2; p.dy = (p.y - .5) * 2; p.th = bearing(p.dx, p.dy); });
+
+  function bearing(dx, dy) { return (Math.atan2(dx, -dy) + TAU) % TAU; }          // clockwise from the top
+  function lag(a, th) { return ((a - th) % TAU + TAU) % TAU; }                     // how long ago the beam passed
+  function rgba(c, a) { return 'rgba(' + c + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')'; }
+  function rng(seed) { return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+
+  function shape(ctx, x, y, s, r) {
+    ctx.beginPath();
+    if (s === 'c') ctx.arc(x, y, r, 0, TAU);
+    else if (s === 'q') ctx.rect(x - r * .9, y - r * .9, r * 1.8, r * 1.8);
+    else { ctx.moveTo(x, y - r * 1.25); ctx.lineTo(x + r * 1.25, y); ctx.lineTo(x, y + r * 1.25); ctx.lineTo(x - r * 1.25, y); ctx.closePath(); }
+  }
+  // The trail behind the beam: a conic wedge that ends, brightest, on the beam.
+  function wedge(ctx, cx, cy, R, a, color, span, peak) {
+    if (!ctx.createConicGradient) return;
+    var g = ctx.createConicGradient(a - Math.PI / 2, cx, cy), s = 1 - span / TAU;
+    g.addColorStop(0, rgba(color, 0)); g.addColorStop(s, rgba(color, 0));
+    g.addColorStop(s + (1 - s) * .6, rgba(color, peak * .28)); g.addColorStop(1, rgba(color, peak));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+  }
+  function beam(ctx, cx, cy, R, a, color, glow, w) {
+    ctx.save();
+    ctx.strokeStyle = rgba(color, 1); ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.shadowColor = rgba(glow, 1); ctx.shadowBlur = 14 * w / 2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.sin(a) * R, cy - Math.cos(a) * R); ctx.stroke(); ctx.stroke();
+    ctx.restore();
+  }
+  function you(ctx, cx, cy, k) {                                                   // your spot, as in the app
+    ctx.fillStyle = rgba(PAPER, 1); ctx.beginPath(); ctx.arc(cx, cy, 9 * k, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#16130F'; ctx.beginPath(); ctx.arc(cx, cy, 7 * k, 0, TAU); ctx.fill();
+    ctx.fillStyle = rgba(PAPER, 1); ctx.beginPath(); ctx.arc(cx, cy, 4 * k, 0, TAU); ctx.fill();
+  }
+  // A place lights when the beam passes, sends one ring out, then settles until the next pass.
+  function places(ctx, cx, cy, R, a, k, fill, ring) {
+    PLACES.forEach(function (p) {
+      var l = lag(a, p.th) / TAU, x = cx + p.dx * R, y = cy + p.dy * R, hit = Math.exp(-l * 9);
+      var ping = Math.min(1, l * 3.2);
+      if (ping < 1) { ctx.strokeStyle = rgba(ring, (1 - ping) * .9); ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.arc(x, y, (6 + 20 * ping) * k, 0, TAU); ctx.stroke(); }
+      var alpha = .34 + .66 * Math.exp(-l * 2.4), r = (4.6 + 2.2 * hit) * k;
+      ctx.save(); ctx.shadowColor = rgba(ring, .9); ctx.shadowBlur = 16 * hit * k;
+      shape(ctx, x, y, p.s, r); ctx.fillStyle = rgba(fill, alpha); ctx.fill(); ctx.restore();
+      shape(ctx, x, y, p.s, r); ctx.strokeStyle = rgba(PAPER, alpha); ctx.lineWidth = 1.6 * k; ctx.stroke();
+    });
+  }
+
+  var DESIGNS = {
+    /* A. Phosphor instrument: tick bezel, range rings, a long teal afterglow. */
+    A: function (ctx, S, a) {
+      var cx = S / 2, cy = S / 2, k = S / 300, R = S * .405, i;
+      var bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+      bg.addColorStop(0, rgba(TEAL, .2)); bg.addColorStop(1, rgba(TEAL, .05));
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+      wedge(ctx, cx, cy, R, a, TEAL_HI, TAU * .42, .5);
+      ctx.lineWidth = 1 * k;
+      for (i = 1; i <= 5; i++) { ctx.strokeStyle = rgba(TEAL_HI, i === 5 ? .8 : .2); ctx.beginPath(); ctx.arc(cx, cy, R * i / 5, 0, TAU); ctx.stroke(); }
+      ctx.strokeStyle = rgba(TEAL_HI, .14);
+      ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
+      for (i = 0; i < 120; i++) {                                                  // the bezel lights as the beam goes by
+        var th = i / 120 * TAU, major = i % 10 === 0, g = Math.exp(-lag(a, th) * 1.5);
+        var r0 = R + 7 * k, r1 = R + (major ? 19 : 13) * k, sx = Math.sin(th), sy = -Math.cos(th);
+        ctx.strokeStyle = rgba(TEAL_HI, (major ? .55 : .3) + .6 * g); ctx.lineWidth = (major ? 2 : 1.2) * k;
+        ctx.beginPath(); ctx.moveTo(cx + sx * r0, cy + sy * r0); ctx.lineTo(cx + sx * r1, cy + sy * r1); ctx.stroke();
+      }
+      beam(ctx, cx, cy, R, a, '226,250,252', TEAL_HI, 2.4 * k);
+      places(ctx, cx, cy, R, a, k, TEAL_HI, TEAL_HI);
+      you(ctx, cx, cy, k);
+    },
+
+    /* B. The neighbourhood from above: drawn roofs that light up under an amber beam. */
+    B: function (ctx, S, a) {
+      var cx = S / 2, cy = S / 2, k = S / 300, R = S * .43, i;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.clip();
+      ctx.fillStyle = 'rgba(24,20,16,.7)'; ctx.fillRect(0, 0, S, S);
+      wedge(ctx, cx, cy, R, a, AMBER, TAU * .3, .38);
+      ctx.translate(cx, cy); ctx.rotate(LOT_ROT); ctx.scale(R, R);
+      for (i = 0; i < LOTS.length; i++) {
+        var L = LOTS[i], g = Math.exp(-lag(a, L.th) * 1.05);
+        ctx.fillStyle = rgba(PAPER, .09 + .5 * g); ctx.fillRect(L.x, L.y, L.w, L.h);
+        if (g > .25) { ctx.fillStyle = rgba(AMBER, .85 * g * g * g); ctx.fillRect(L.x, L.y, L.w, L.h); }
+      }
+      ctx.restore();
+      ctx.strokeStyle = rgba(PAPER, .2); ctx.lineWidth = 1 * k; ctx.setLineDash([4 * k, 5 * k]);
+      ctx.beginPath(); ctx.arc(cx, cy, R * .5, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = rgba(PAPER, .6); ctx.lineWidth = 1.2 * k; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke();
+      for (i = 0; i < 24; i++) {
+        var th = i / 24 * TAU, sx = Math.sin(th), sy = -Math.cos(th);
+        ctx.strokeStyle = rgba(PAPER, i % 6 === 0 ? .7 : .3); ctx.lineWidth = 1.2 * k;
+        ctx.beginPath(); ctx.moveTo(cx + sx * (R + 5 * k), cy + sy * (R + 5 * k)); ctx.lineTo(cx + sx * (R + (i % 6 === 0 ? 13 : 9) * k), cy + sy * (R + (i % 6 === 0 ? 13 : 9) * k)); ctx.stroke();
+      }
+      beam(ctx, cx, cy, R, a, '255,232,205', '255,130,50', 2.6 * k);
+      places(ctx, cx, cy, R, a, k, TEAL, TEAL_HI);
+      you(ctx, cx, cy, k);
+    },
+
+    /* C. A polar mesh of dots that swell as the beam passes. Paper only; teal for the places. */
+    C: function (ctx, S, a, t) {
+      var cx = S / 2, cy = S / 2, k = S / 300, R = S * .4, i;
+      for (i = 0; i < DOTS.length; i++) {
+        var d = DOTS[i], g = Math.exp(-lag(a, d.th) * 2.1);
+        ctx.fillStyle = rgba(PAPER, .2 + .8 * g);
+        ctx.beginPath(); ctx.arc(cx + Math.sin(d.th) * d.r * R, cy - Math.cos(d.th) * d.r * R, (.95 + 2.5 * g) * k, 0, TAU); ctx.fill();
+      }
+      ctx.strokeStyle = rgba(PAPER, .5); ctx.lineWidth = 1 * k;
+      ctx.beginPath(); ctx.arc(cx, cy, R + 10 * k, 0, TAU); ctx.stroke();
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(-t * .00012);                  // a slow outer ring, turning the other way
+      ctx.strokeStyle = rgba(PAPER, .34); ctx.setLineDash([2 * k, 7 * k]); ctx.lineWidth = 5 * k;
+      ctx.beginPath(); ctx.arc(0, 0, R + 19 * k, 0, TAU); ctx.stroke(); ctx.restore();
+      var mx = Math.sin(a), my = -Math.cos(a);                                     // the beam is only a hairline and a mark on the rim
+      ctx.strokeStyle = rgba(PAPER, .5); ctx.lineWidth = 1 * k;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + mx * (R + 10 * k), cy + my * (R + 10 * k)); ctx.stroke();
+      ctx.fillStyle = rgba(PAPER, 1); ctx.beginPath(); ctx.arc(cx + mx * (R + 10 * k), cy + my * (R + 10 * k), 3.4 * k, 0, TAU); ctx.fill();
+      places(ctx, cx, cy, R, a, k, TEAL, PAPER);
+      you(ctx, cx, cy, k);
+    }
+  };
+
+  // B's roofs: a street grid turned a little off north, each block cut into two rows of lots. Illustrative.
+  var LOT_ROT = -.31, LOTS = (function () {
+    var out = [], r = rng(7), bx = .37, by = .285, st = .055, i, j, c, row;
+    for (i = -4; i <= 3; i++) for (j = -5; j <= 4; j++) {
+      var n = 3 + (r() > .55 ? 1 : 0), w = (bx - st) / n, h = (by - st) / 2;
+      for (c = 0; c < n; c++) for (row = 0; row < 2; row++) {
+        if (r() < .1) continue;
+        var pad = .012, d = h * (.62 + .38 * r()), x = i * bx + st / 2 + c * w + pad, y = j * by + st / 2 + (row ? h + (h - d) : 0) + (row ? 0 : 0) + pad * (row ? 0 : 1);
+        var lw = w - pad * 2, lh = d - pad, mx = x + lw / 2, my = y + lh / 2;
+        var X = mx * Math.cos(LOT_ROT) - my * Math.sin(LOT_ROT), Y = mx * Math.sin(LOT_ROT) + my * Math.cos(LOT_ROT);
+        if (Math.hypot(X, Y) < 1.06) out.push({ x: x, y: y, w: lw, h: lh, th: bearing(X, Y) });
+      }
+    }
+    return out;
+  })();
+  var DOTS = (function () {
+    var out = [], ring, i;
+    for (ring = 2; ring <= 11; ring++) { var n = Math.round(ring * 5.6); for (i = 0; i < n; i++) out.push({ r: ring / 11, th: (i + (ring % 2) * .5) / n * TAU }); }
+    return out;
+  })();
+
+  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches, PERIOD = 4200;
+  var items = [].map.call(document.querySelectorAll('canvas[data-design]'), function (c) { return { c: c, ctx: c.getContext('2d'), draw: DESIGNS[c.dataset.design], S: 0 }; });
+  function fit() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    items.forEach(function (it) { var s = it.c.clientWidth; it.S = s; it.c.width = it.c.height = Math.round(s * dpr); it.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); });
+  }
+  function frame(t) {
+    var a = still ? TAU * .62 : (t % PERIOD) / PERIOD * TAU;
+    items.forEach(function (it) { it.ctx.clearRect(0, 0, it.S, it.S); it.draw(it.ctx, it.S, a, still ? 0 : t); });
+    if (!still) requestAnimationFrame(frame);
+  }
+  window.addEventListener('resize', function () { fit(); if (still) frame(0); });
+  fit(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

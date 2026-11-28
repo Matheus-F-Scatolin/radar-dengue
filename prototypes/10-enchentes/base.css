@@ -1,0 +1,51 @@
+/* Enchentes: shared styles for the hub and the three versions. Loaded after ../8-el-nino/style.css, which gives
+   the tokens, the type scale, the header and the footer. Teal is water (ground and rain); orange is not used for
+   data here, because on this platform it means heat. */
+:root { --water-hi: #6fd3db; --hair: rgba(255, 255, 255, .22); }
+.hdr .back { font-size: 12px; letter-spacing: -.01em; }
+.hdr .back:hover { color: var(--dark700); }
+
+.stage { background: #000; color: var(--wht100); padding: 24px var(--sx) 40px; }
+.stage-in { max-width: var(--site); margin: 0 auto; display: grid; gap: 32px; }
+@media (min-width: 960px) {
+  .stage { min-height: var(--section-h); display: grid; align-items: center; }
+  .stage-in { grid-template-columns: minmax(300px, 440px) minmax(0, 1fr); gap: 72px; align-items: center; width: 100%; }
+}
+.kicker { color: var(--water-hi); display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+.stage h1 { line-height: .95; }
+.stage .say { margin-top: 12px; line-height: 1.4; max-width: 34em; color: rgba(255, 255, 255, .82); }
+.where { margin-top: 12px; color: rgba(255, 255, 255, .6); }
+
+.figs { margin-top: 28px; display: grid; gap: 0; border-bottom: 1px solid var(--hair); }
+.fig { border-top: 1px solid var(--hair); padding: 12px 0; display: grid; grid-template-columns: minmax(0, 132px) minmax(0, 1fr); gap: 16px; align-items: baseline; }
+.fig b { font: 700 28px/1 var(--font-display); letter-spacing: -.02em; white-space: nowrap; }
+.fig span { line-height: 1.35; color: rgba(255, 255, 255, .82); }
+.fig small { display: block; color: rgba(255, 255, 255, .55); font-size: inherit; }
+
+.vers { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 8px; }
+.vers a { border: 1px solid var(--wht100); padding: 4px 8px; transition: background var(--fast) var(--ease); }
+.vers a:hover { background: rgba(255, 255, 255, .2); }
+.vers a[aria-current="page"] { background: var(--wht100); color: var(--dark900); }
+
+/* The map: the example's aerial image in grey, the terrain in teal, vectors on top. */
+.fmap { position: relative; width: 100%; max-width: min(100%, 78svh); aspect-ratio: 1; margin: 0 auto; background: #111; overflow: hidden; touch-action: none; }
+.fmap > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fmap img { object-fit: cover; filter: grayscale(1) contrast(1.15) brightness(.5); }
+.fmap canvas { image-rendering: auto; }
+.fmap svg { overflow: visible; }
+.fmap .ring { fill: none; stroke: rgba(255, 255, 255, .55); stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; }
+.fmap .stream { stroke: var(--water-hi); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; fill: none; }
+.map-cap { margin-top: 8px; color: rgba(255, 255, 255, .6); max-width: min(100%, 78svh); margin-inline: auto; }
+.keys { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px 20px; color: rgba(255, 255, 255, .75); }
+.keys span { display: inline-flex; align-items: center; gap: 6px; }
+.keys i { width: 12px; height: 12px; flex: none; }
+
+/* Notes under the stage: sources and limits, as rows. */
+.rows { border-bottom: 1px solid var(--dark900); }
+.row { display: grid; grid-template-columns: 1fr; gap: 4px 24px; padding: 14px 0; border-top: 1px solid var(--wht300); line-height: 1.4; }
+.row:first-child { border-top-color: var(--dark900); }
+.row b { font-weight: 700; }
+.row a { text-decoration: underline; }
+.row a:hover { color: var(--dark700); }
+@media (min-width: 768px) { .row { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); } }
+.foot.slim { padding-top: 48px; }

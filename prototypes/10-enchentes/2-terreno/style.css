@@ -1,0 +1,4 @@
+/* Version 02: the terrain map with a probe under the cursor. */
+.fmap { cursor: crosshair; }
+.fmap .probe-dot { fill: var(--wht100); stroke: #000; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.fig.probe b { color: var(--water-hi); }

@@ -1,0 +1,41 @@
+{
+ "fps": 24,
+ "duration": 35.5,
+ "shots": [
+  {
+   "name": "roof",
+   "start": 0.0,
+   "end": 5.0
+  },
+  {
+   "name": "botafogo",
+   "start": 5.0,
+   "end": 11.0
+  },
+  {
+   "name": "cove",
+   "start": 11.0,
+   "end": 15.0
+  },
+  {
+   "name": "sugarloaf",
+   "start": 15.0,
+   "end": 20.0
+  },
+  {
+   "name": "copacabana",
+   "start": 20.0,
+   "end": 25.0
+  },
+  {
+   "name": "christ",
+   "start": 25.0,
+   "end": 30.5
+  },
+  {
+   "name": "ring",
+   "start": 30.5,
+   "end": 35.5
+  }
+ ]
+}

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Radar · Enchentes · Previsão</title>
+<meta name="description" content="Quanto chove neste ponto nas próximas 48 horas, segundo a previsão da API Open-Meteo.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="../../8-el-nino/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../8-el-nino/style.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+
+<header class="hdr">
+  <div class="hdr-in">
+    <a class="logo" href="../../8-el-nino/index.html" aria-label="Radar, plataforma">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 12 L12 1.5 A10.5 10.5 0 0 1 21.1 6.75 Z" fill="currentColor"/></svg>
+      <span>RADAR</span>
+    </a>
+    <a class="back" href="../index.html">Água · Enchentes</a>
+  </div>
+</header>
+
+<main>
+  <section class="stage">
+    <div class="stage-in">
+      <div class="stage-text">
+        <p class="kicker caption"><span>Enchentes · versão 01</span><span class="chip">Protótipo</span></p>
+        <h1 class="title-xl">Quanto chove aqui nas próximas 48 horas</h1>
+        <p class="body-m say">A previsão de chuva, hora a hora, para o ponto do exemplo. Os valores são os da API Open-Meteo, sem ajuste nosso.</p>
+        <p class="caption where" id="where"></p>
+        <div class="figs body-s" id="figs" aria-live="polite">
+          <div class="fig"><b id="fPeak">…</b><span>na hora mais forte das próximas 48<small id="fPeakWhen"></small></span></div>
+          <div class="fig"><b id="fDay">…</b><span>somados nas próximas 24 horas, a contar da hora em curso</span></div>
+          <div class="fig"><b id="fPast">…</b><span>nas 72 horas anteriores<small>previsões arquivadas pela API, sem medição de pluviômetro</small></span></div>
+        </div>
+        <nav class="vers body-s" aria-label="Versões">
+          <a href="../1-previsao/index.html" aria-current="page">01 Previsão</a>
+          <a href="../2-terreno/index.html">02 Terreno</a>
+          <a href="../3-saida/index.html">03 Saída</a>
+        </nav>
+      </div>
+      <div class="stage-fig">
+        <figure class="rain">
+          <figcaption class="title-s">Chuva prevista por hora, em mm. Fonte: Open-Meteo</figcaption>
+          <div class="plot" id="plot" role="img" aria-label="Chuva prevista por hora nas próximas 48 horas"></div>
+          <div class="axis caption" id="axis" aria-hidden="true"></div>
+          <p class="caption map-cap" id="state">Buscando a previsão…</p>
+          <p class="caption map-cap" id="cell"></p>
+        </figure>
+        <div class="call caption">
+          <p>A chamada, que qualquer pessoa pode repetir:</p>
+          <a id="callUrl" href="#" target="_blank" rel="noopener"></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec white pb-space">
+    <div class="cap rows body-s">
+      <div class="row"><b>Fonte da previsão</b><span><a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a>, API gratuita para uso não comercial e sem chave, dados sob <a href="https://open-meteo.com/en/licence" target="_blank" rel="noopener">CC BY 4.0</a>. Em 23 nov 2026, a resposta para este ponto era igual à do modelo IFS do ECMWF, que a Open-Meteo distribui em malha de 9 km.</span></div>
+      <div class="row"><b>Cada barra</b><span>A precipitação total de uma hora (chuva e pancadas), como a API define a variável <code>precipitation</code>. A primeira barra é a hora em curso.</span></div>
+      <div class="row"><b>As 72 horas anteriores</b><span>Soma das previsões que a API arquivou para essas horas. Nenhuma estação mediu esse valor.</span></div>
+      <div class="row"><b>Linhas no gráfico</b><span>Faixas dos avisos de chuvas intensas do <a href="https://avisos.inmet.gov.br/" target="_blank" rel="noopener">INMET</a>: amarelo de 20 a 30 mm/h ou até 50 mm/dia, laranja de 30 a 60 mm/h ou de 50 a 100 mm/dia, vermelho acima de 60 mm/h ou de 100 mm/dia. Quem emite aviso é o INMET. As linhas servem de régua para ler as barras.</span></div>
+      <div class="row"><b>O ponto enviado</b><span>A latitude e a longitude saem do navegador com duas casas decimais, o que desloca o ponto em até 0,8 km. A API responde pela célula do modelo mais adequada, e o centro dela pode ficar a alguns quilômetros.</span></div>
+      <div class="row"><b>Limite</b><span>O valor vale para uma célula de cerca de 9 km de lado. A chuva em uma rua dentro dela pode ser maior ou menor. A página mostra chuva prevista e nada diz sobre onde a água se acumula.</span></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot slim">
+  <div class="foot-in">
+    <p class="caption foot-note">Previsão: Open-Meteo (CC BY 4.0). Faixas de aviso: INMET. Exemplo: Venda Nova, Belo Horizonte.</p>
+  </div>
+</footer>
+<script src="../../../demo/shared/data.js"></script>
+<script src="../data.js"></script>
+<script src="../base.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

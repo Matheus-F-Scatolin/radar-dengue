@@ -119,7 +119,9 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   overflow: hidden; background: #2A2620; touch-action: none; user-select: none; -webkit-user-select: none;
   transition: height .32s var(--ease);
 }
-.world { position: absolute; left: 0; top: 0; width: 1000px; height: 1000px; transform-origin: 0 0; transition: transform .7s var(--ease); will-change: transform; }
+.world { position: absolute; left: 0; top: 0; width: 1000px; height: 1000px; transform-origin: 0 0; transition: transform .7s var(--ease); }
+/* No will-change on .world: with it Chrome keeps the layer at the scale it was first drawn and stretches it, so a
+   zoomed-in map showed the image and the detail tiles as a blur. */
 .map.no-anim .world, .map.no-anim .pin, .map.no-anim .you { transition: none !important; }
 .aerial { position: absolute; inset: 0; width: 100%; height: 100%; transition: filter 1.1s var(--ease); }
 .app.scanning:not(.img-ready) .aerial { filter: blur(9px) grayscale(.85) brightness(.85); }
@@ -767,22 +769,7 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 .entry-radar {      /* takes the free space above the card, up to 240 px, and shrinks away on a short screen */
   position: relative; flex: 1 1 0; min-height: 0; max-height: 240px; aspect-ratio: 1; margin: auto; align-self: center;
 }
-.er-ring { position: absolute; border-radius: 50%; border: 1px solid rgba(250, 248, 244, .32); }
-.er-ring.r1 { inset: 0; }
-.er-ring.r2 { inset: 16%; border-style: dashed; border-color: rgba(250, 248, 244, .24); }
-.er-ring.r3 { inset: 46%; background: var(--paper); border: 4px solid var(--ink); box-shadow: 0 0 0 2px var(--paper); }
-.er-sweep {
-  position: absolute; inset: 0; border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 0deg 280deg, rgba(250, 248, 244, .08) 320deg, rgba(250, 248, 244, .3) 359deg, transparent 360deg);
-  animation: spin 3.2s linear infinite;
-}
-.er-sweep::after { content: ""; position: absolute; left: calc(50% - 1px); top: 0; height: 50%; width: 2px; background: var(--paper); box-shadow: 0 0 8px var(--paper); }
-.er-dot { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--water); border: 2px solid var(--paper); animation: erDot 3.2s linear infinite; opacity: 0; }
-.er-dot.d1 { left: 68%; top: 30%; animation-delay: .32s; }
-.er-dot.d2 { left: 78%; top: 66%; animation-delay: 1.15s; border-radius: 2px; }
-.er-dot.d3 { left: 30%; top: 74%; animation-delay: 1.95s; transform: rotate(45deg); border-radius: 1px; }
-.er-dot.d4 { left: 24%; top: 34%; animation-delay: 2.75s; }
-@keyframes erDot { 0% { opacity: 0; } 2% { opacity: 1; } 60% { opacity: .9; } 100% { opacity: 0; } }
+.entry-radar canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }   /* drawn by entryRadar() in app.js */
 
 .entry-card { position: relative; width: 100%; max-width: 440px; margin: 0 auto; }
 .seg-entry { display: flex; gap: 2px; padding: 3px; width: max-content; max-width: 100%; margin-bottom: 18px; border-radius: 12px; background: rgba(250, 248, 244, .08); }
@@ -846,10 +833,6 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
   .layers { left: auto; right: 16px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .er-sweep { animation: none; }
-  .er-dot { opacity: 1; animation: none; }
-}
 
 /* Deck toast: below the progress line, so "1 of 34" stays readable */
 .app[data-screen="deck"] .toast { top: calc(var(--top) + 46px); }
@@ -912,3 +895,209 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 .credits { margin-top: 8px; font-size: 11.5px; line-height: 1.4; color: var(--ink-3); }
 .card-src { margin-top: 8px; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 960px) { .groups { top: 60px; left: auto; right: 16px; justify-content: flex-end; max-width: 60%; } }
+
+/* =====================================================================
+   Street map, street names, zoom on every map screen
+   ===================================================================== */
+/* Choosing a spot on the street map: the last scan's image and layers stay out of the way */
+.app[data-base="street"] :is(.aerial, .ov) { visibility: hidden; }
+.app[data-base="street"] .map { background: #e9e6df; }
+.app[data-base="street"] .attrib { color: rgba(40, 36, 30, .8); text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
+.chip-streets i { background: #8a8378; border-radius: 2px; height: 3px; width: 12px; }
+.chip-streets[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.app[data-screen="scan"] .chip-streets { display: none; }
+.app:is([data-screen="picker"], [data-screen="confirm"], [data-screen="scan"], [data-screen="result"], [data-screen="deck"], [data-screen="end"]) .map { cursor: grab; }
+.app .map.is-panning { cursor: grabbing; }
+.app:is([data-screen="confirm"], [data-screen="scan"], [data-screen="result"], [data-screen="deck"], [data-screen="end"]) .zoom {
+  display: flex; top: auto; bottom: 28px;
+}
+@media (max-width: 959px) {
+  .app:is([data-screen="confirm"], [data-screen="scan"], [data-screen="result"]) .zoom { bottom: 46px; }
+  .app[data-screen="deck"]:not(.map-open) .zoom { display: none; }
+  .app.map-open[data-screen="deck"] .zoom { bottom: calc(86px + var(--safe-b)); }
+}
+.base-btn {
+  position: absolute; left: 12px; bottom: 28px; display: none; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 11px;
+  border-radius: 12px; background: rgba(255, 255, 255, .96); color: #1b1814; font-size: 13.5px; font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .3); transition: transform .15s var(--ease);
+}
+.base-btn:active { transform: scale(.96); }
+.base-btn .ic { width: 18px; height: 18px; }
+.app:is([data-screen="picker"], [data-screen="confirm"]) .base-btn { display: inline-flex; }
+@media (max-width: 959px) { .app[data-screen="confirm"] .base-btn { bottom: 46px; } }
+@media (max-width: 959px) { .app[data-screen="picker"] .base-btn { left: auto; right: 12px; top: 112px; bottom: auto; } }
+
+/* =====================================================================
+   Pool and water-tank pins: a glyph in a badge, readable when small
+   ===================================================================== */
+/* Pool: a teal disc with waves. Water tank: a dark rounded square with a lidded cylinder. Shape, colour and
+   glyph all differ, so the two tell apart at a glance. The badge grows a little as the map zooms in (--k). */
+.pin-ic { width: 72%; height: 72%; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.pin-ic .lid { fill: currentColor; fill-opacity: .35; }
+.pin:is(.g-pool, .g-tank) .pin-dot, .pin:is(.g-pool, .g-tank).p2 .pin-dot {
+  --s: clamp(17px, calc(13px + var(--k, 1) * 3.2px), 26px);
+  width: var(--s); height: var(--s); border: 1.5px solid #fff; color: #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .6);
+}
+.pin.g-pool .pin-dot, .pin.g-pool.p2 .pin-dot { background: var(--water); border-radius: 50%; }
+.pin.g-tank .pin-dot, .pin.g-tank.p2 .pin-dot { background: #2b3a55; border-radius: 28%; transform: none; }
+.pin.g-tank:hover .pin-dot { transform: scale(1.2); }
+.pin.g-pool:hover .pin-dot { transform: scale(1.2); }
+.pin:is(.g-pool, .g-tank).is-current .pin-dot { transform: scale(1.3); background: var(--ink); }
+.pin:is(.g-pool, .g-tank).is-done .pin-dot { background: var(--ink-2); border-width: 1.5px; opacity: .8; }
+.pin:is(.g-pool, .g-tank):is(.d-report, .d-nobody) .pin-dot { background: #fff; color: var(--ink); border: 2px solid var(--ink); }
+/* the health agent's pins carry the stop number instead of the glyph; the shape still tells pool from tank */
+.app[data-persona="agent"] .pin .pin-ic { display: none; }
+.app[data-persona="agent"] .pin:is(.g-pool, .g-tank) .pin-dot { --s: clamp(19px, calc(15px + var(--k, 1) * 3px), 26px); }
+.app[data-persona="agent"] .pin.g-tank.p2 .pin-n, .app[data-persona="agent"] .pin.g-pool.p2 .pin-n { color: #fff; }
+/* the same badges in the layer chips */
+.chip-g:is(.g-pool, .g-tank) i { width: 20px; height: 20px; display: grid; place-items: center; color: #fff; transform: none; margin-left: -3px; }
+.chip-g.g-pool i { background: var(--water); border-radius: 50%; }
+.chip-g.g-tank i { background: #2b3a55; border-radius: 28%; }
+.chip-g:is(.g-pool, .g-tank)[aria-pressed="true"] i { background: var(--water); }
+.chip-g.g-tank[aria-pressed="true"] i { background: #2b3a55; }
+
+/* The run, kept on the result screen: each step, what it read, what came out */
+.run-list .stage { align-items: start; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.run-list .stage:last-child { border-bottom: 0; }
+.run-list .st-mark { margin-top: 2px; }
+.run-list .st-txt { display: grid; gap: 2px; }
+.run-list .st-lbl { color: var(--ink); font-weight: 600; }
+.run-list .st-sub { display: block; font-size: 12.5px; line-height: 1.35; color: var(--ink-3); }
+.run-list .st-res { padding-top: 1px; }
+.run-again { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0 0 -10px; color: var(--ink-2); }
+.run-again .ic { width: 16px; height: 16px; }
+
+/* The nearest named street on a card: the closest thing to an address the scan has */
+.street { display: flex; align-items: center; gap: 6px; margin: 2px 0 10px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.street .ic { width: 16px; height: 16px; flex: none; }
+
+/* The way out of the app: the brand in the top bar is a link home, and the last screen has one too */
+a.brand { color: inherit; text-decoration: none; border-radius: 8px; }
+a.brand:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.home-line { margin: 22px 0 4px; font-size: 14px; }
+.home-line a { color: var(--ink-2); text-underline-offset: 3px; }
+
+/* Pages cross-fade into each other (landing pages <-> app) where the browser supports it */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+/* Zoomed out past the scan circle: no fade to black, the map around it shows under the dim */
+.app.wide .world { -webkit-mask-image: none !important; mask-image: none !important; }
+.app.wide .vec .dim { fill: rgba(22, 19, 15, .42); }
+/* Pins shrink with the map when it is zoomed out, so 200 of them do not pile into one blob */
+.pin:is(.g-pool, .g-tank) .pin-dot, .pin:is(.g-pool, .g-tank).p2 .pin-dot { --s: clamp(7px, calc(6px + var(--k, 1) * 13px), 26px); }
+.app[data-persona="agent"] .pin:is(.g-pool, .g-tank) .pin-dot { --s: clamp(7px, calc(8px + var(--k, 1) * 13px), 26px); }
+.app.wide .pin-n { display: none; }
+
+/* Pins that would overlap fold into one badge with their count; zooming in unfolds them (packPins in app.js) */
+.pack { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center;
+  pointer-events: auto; z-index: 2; transition: transform .7s var(--ease); animation: pinPop .3s var(--spring); }
+.map.no-anim .pack { transition: none !important; }
+.pack-dot { min-width: 30px; height: 30px; padding: 0 7px; display: grid; place-items: center; border-radius: 15px;
+  background: var(--ink); color: #fff; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .6);
+  font: 700 13px/1 var(--body); font-variant-numeric: tabular-nums; transition: transform .2s var(--ease); }
+.pack.big .pack-dot { min-width: 36px; height: 36px; border-radius: 18px; font-size: 14px; }
+.pack.g-pool .pack-dot { background: var(--water); }
+.pack.g-tank .pack-dot { background: #2b3a55; border-radius: 28%; }
+.pack:hover .pack-dot, .pack:focus-visible .pack-dot { transform: scale(1.12); }
+.pack.is-live { pointer-events: none; }
+.pin.is-packed { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; animation: none !important; }
+.pin.is-packed.is-peek { opacity: 1 !important; visibility: visible !important; z-index: 4; }
+.pin.is-peek .pin-dot { transform: scale(1.5); box-shadow: 0 0 0 4px rgba(255, 255, 255, .55), 0 1px 5px rgba(0, 0, 0, .6); }
+.app:is([data-screen="entry"], [data-screen="picker"], [data-screen="confirm"]) .pack { display: none; }
+
+/* The cards of one badge */
+.pack-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.pk { width: 100%; display: grid; grid-template-columns: 76px 1fr 20px; gap: 12px; align-items: center; padding: 8px; text-align: left;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--white); transition: border-color .15s, transform .15s var(--ease); }
+.pk:hover, .pk:focus-visible { border-color: var(--ink); }
+.pk:active { transform: scale(.985); }
+.pk-img { width: 76px; height: 76px; border-radius: 11px; background-size: cover; background-position: center; background-color: var(--paper-3); }
+.pk-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+.pk-txt b { font-weight: 600; font-size: 15.5px; }
+.pk-txt small { color: var(--ink-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-st { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.pk-st .ic { width: 15px; height: 15px; }
+.pk-go { width: 18px; height: 18px; color: var(--ink-3); }
+.pk.is-done .pk-img { opacity: .55; }
+.pack-back { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: 0 0 8px -6px; padding: 0 12px 0 6px; border-radius: 999px;
+  font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.pack-back:hover { background: var(--paper-2); }
+.pack-back .ic { width: 18px; height: 18px; }
+/* On a wide screen the list opens on the left, over the map's edge, and leaves the cards panel on the right alone */
+@media (min-width: 960px) {
+  .sheet.at-left { left: 0; right: auto; width: min(400px, 40vw); border-left: 0; border-right: 1px solid var(--line); transform: translateX(-100%); }
+}
+
+/* Health units near the scan (hospitals, UPAs, basic units): white badge, green cross, a short label */
+.care { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center;
+  pointer-events: auto; z-index: 3; transition: transform .7s var(--ease); }
+.map.no-anim .care { transition: none !important; }
+.care-dot { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 7px; background: #fff;
+  border: 1.5px solid #1E7F4F; box-shadow: 0 1px 6px rgba(0, 0, 0, .55); transition: transform .2s var(--ease); }
+.care-dot svg { width: 62%; height: 62%; fill: #1E7F4F; }
+.care-dot.big { width: 40px; height: 40px; border-radius: 11px; box-shadow: none; }
+.care:hover .care-dot { transform: scale(1.15); }
+.care-lbl { position: absolute; top: 36px; left: 50%; transform: translateX(-50%); padding: 2px 5px; border-radius: 5px; white-space: nowrap;
+  background: #fff; color: #145c38; font: 700 10.5px/1 var(--body); box-shadow: 0 1px 4px rgba(0, 0, 0, .45); pointer-events: none; }
+.app:is([data-screen="entry"], [data-screen="picker"], [data-screen="confirm"], [data-screen="scan"]) .care, .app.hide-care .care { display: none; }
+.chip-care i { background: #1E7F4F; border-radius: 2px; }
+.chip-care { display: none; }
+.app.has-care:is([data-screen="result"], [data-screen="deck"], [data-screen="end"]) .chip-care { display: inline-flex; }
+.care-box { display: grid; gap: 8px; }
+.care-row { width: 100%; display: grid; grid-template-columns: 24px 1fr 20px; gap: 12px; align-items: center; padding: 12px; text-align: left;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--white); transition: border-color .15s; }
+.care-row:hover, .care-row:focus-visible { border-color: var(--ink); }
+.care-row .care-dot { box-shadow: none; }
+.care-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+.care-txt b { font-weight: 600; font-size: 15px; }
+.care-txt small { color: var(--ink-3); font-size: 13px; }
+.care-src { margin: 6px 0 0; font-size: 12px; color: var(--ink-3); }
+.care-src a { color: inherit; }
+.care-q { margin: 0; padding-left: 12px; border-left: 3px solid #1E7F4F; font-size: 15px; line-height: 1.45; }
+.sheet-care .det-head { align-items: center; }
+.sheet-care a.act { text-decoration: none; }
+
+/* =====================================================================
+   Proposals round, 23 Nov 2026: five prototypes
+   ===================================================================== */
+/* A step that did not run: a warning mark, never the check of a step that worked */
+.stage[data-s="fail"] .st-mark { background: var(--heat-text); border-color: var(--heat-text); animation: none; }
+.stage[data-s="fail"] .st-mark i { position: absolute; left: 5px; top: 2px; width: 2px; height: 6px; background: #fff; border: 0; transform: none; box-shadow: 0 8px 0 0 #fff; height: 5px; }
+.stage[data-s="fail"] .st-res { color: var(--heat-text); }
+.note { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--paper-2); display: grid; gap: 10px; }
+.note p { margin: 0; font-size: 14px; line-height: 1.4; }
+.note-warn { border-color: rgba(176, 72, 40, .35); background: rgba(176, 72, 40, .07); }
+.note .btn { justify-self: start; min-height: 40px; }
+/* City and weather: plain rows, value first, source under it */
+.ctx { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.ctx li { display: grid; gap: 3px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.ctx li:last-child { border-bottom: 0; }
+.ctx-k { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.ctx-v { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ctx-s { font-size: 12px; line-height: 1.35; color: var(--ink-3); }
+.ctx-s a { color: inherit; text-decoration: underline; }
+/* The agent's route by property and by day */
+.where-sub.prop { font-weight: 600; color: var(--ink-2); }
+.wl-day { list-style: none; padding: 14px 4px 6px; font: 700 12px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+/* What the visits confirmed */
+.conf { display: grid; gap: 10px; }
+.conf p { margin: 0; }
+.conf-all { font-size: 15px; line-height: 1.4; }
+.conf ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.conf li { display: grid; grid-template-columns: 9.5em 1fr auto; gap: 10px; align-items: center; font-size: 13.5px; }
+.conf-bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.conf-bar i { display: block; height: 100%; background: var(--water); }
+.conf li b { font-variant-numeric: tabular-nums; }
+.conf-note { font-size: 12px; color: var(--ink-3); }
+.conf .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.conf .row-btns .btn { min-height: 40px; }
+/* a cooler or flat surface is not written in the heat colour */
+.stage.is-cool[data-k="heat"][data-s="done"] .st-res { color: var(--ink-2); }
+
+/* One colour per kind everywhere: water tanks are navy on the map, so also on cards, sheets and counts */
+.kind-ic.g-tank, .kind.k-water_tank .ic, .kind.k-tank .ic { color: #2b3a55; }
+.go-maps { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; font-weight: 600; font-size: 15px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.go-maps .ic { width: 18px; height: 18px; }
+.channel { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--paper-2); font-size: 14.5px; line-height: 1.4; }
+.channel .ic { width: 18px; height: 18px; flex: none; margin-top: 2px; }

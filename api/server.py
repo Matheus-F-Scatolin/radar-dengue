@@ -9,6 +9,7 @@ Endpoints
   POST /route  {"start": [lat, lon], "stops": [[lat, lon], ...]}   stop order and leg paths along streets
   GET  /suggest?q=[&lat=&lon=]       search as you type: addresses and places by name (Photon, Brazil only)
   GET  /geocode?q=                  address search (Nominatim, Brazil only), the fallback when Photon fails
+  GET  /flood?lat=&lon=             202 while it is built, 200 + terrain, waterways and streets (api/flood.py)
   GET  /place?lat=&lon=             neighbourhood and city for a point (Nominatim reverse)
   GET  /scans/<key>/<file>          aerial.jpg, heat.png, low.png, crops/<id>.jpg of a finished scan
   GET  /health
@@ -17,13 +18,19 @@ Privacy: points are rounded to 3 decimals (~110 m) before anything else happens;
 what gets scanned, cached on disk and sent to other services. Request logs never include the query string.
 """
 import argparse
+import concurrent.futures as cf
 import hashlib
+import http.client
 import json
 import math
+import os
+import queue
 import re
 import sys
+import datetime as dt
 import threading
 import time
+import unicodedata
 import traceback
 import urllib.parse
 import urllib.request
@@ -39,11 +46,16 @@ sys.path.insert(0, str(ROOT / "scanner"))
 import scan as scanner  # noqa: E402  (scanner/scan.py; its on_mosaic and on_sites callbacks feed live progress)
 from context import RES, _grid, context  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import flood  # noqa: E402  (api/flood.py: terrain, waterways and streets for the flood app)
+
 DEMO = ROOT / "demo"
 CACHE = Path(__file__).resolve().parent / "cache"
 UA = {"User-Agent": "radar-dengue-prototype/0.1 (hackathon demo; local)"}
 ROUND = 3            # decimals kept from a shared point (~110 m)
-AERIAL_PX = 2048
+AERIAL_PX = 4096     # the scan square at about the zoom-19 pixel size (0.3 m): nothing the mosaic has is thrown away
+CROP_PX = 720        # close-ups; from a municipal orthophoto they are cut at its own resolution (10-15 cm)
+TILE_Z = (20, 20)    # detail tiles the page may ask for where an orthophoto covers the scan (/tiles/...)
 CROP_M = 20          # half side of a site close-up, metres
 CROP_M_SMALL = 12    # water tanks are 1-2 m across: a tighter close-up (the scanner's gallery uses 25 m)
 OSRM = "https://routing.openstreetmap.de/routed-foot"   # FOSSGIS public OSRM, foot profile
@@ -77,7 +89,7 @@ KINDS = {
                    "Cubra ou escoe a sucata."),
     "recycling": ("Depósito de reciclagem ou resíduos", "Há recipientes ou resíduos guardados ao ar livre? Recipientes e resíduos juntam água de chuva.",
                   "Guarde os recipientes cobertos ou de boca para baixo."),
-    "cemetery": ("Cemitério", "Os vasos de flores acumulam água? Vasos nos túmulos são um criadouro clássico.",
+    "cemetery": ("Cemitério", "Os vasos de flores acumulam água? Vasos nos túmulos juntam água de chuva.",
                  "Encha os vasos com areia."),
     "landfill": ("Área de resíduos mapeada", "Tem lixo a céu aberto? Lixo junta água de chuva.", "Avise a prefeitura."),
     "construction": ("Possível obra", "Tem água parada em lajes ou tambores? Obras costumam deixar os dois ao ar livre.",
@@ -93,7 +105,8 @@ STRATEGIC_SRC = {
     "pbh-atividade-economica": ("Prefeitura de Belo Horizonte", "Consta no cadastro de atividades econômicas da prefeitura"),
     "overture": ("Overture Maps", "Consta no Overture Maps Places"),
 }
-DATA_V = 5           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
+DATA_V = 6           # 6: municipal orthophotos, 4096 px aerial, 720 px close-ups, image.tiles.
+                     # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
                      # reflectance; 4: no colour tarps without the detector, sentinel2_note, detector reason;
                      # 5: copy in Portuguese)
 STAGES = ["image", "pool", "tarp", "pond", "osm", "heat", "low", "build"]
@@ -124,6 +137,8 @@ def scan_key(lat, lon, r):
 
 
 KEY_RE = re.compile(r"^-?\d{1,2}\.\d{%d}_-?\d{1,3}\.\d{%d}_\d{3,4}m$" % (ROUND, ROUND))
+GMAP_RE = re.compile(r"^(roadmap|labels)/(\d{1,2})/(\d{1,8})/(\d{1,8})$")
+TILE_RE = re.compile(r"^([a-z-]{1,16})/(20)/(\d{1,8})/(\d{1,8})\.jpg$")
 FILE_RE = re.compile(r"^(aerial\.jpg|heat\.png|low\.png|crops/[0-9A-Za-z_-]{1,12}\.jpg)$")
 
 
@@ -153,6 +168,79 @@ def http_json(url, throttle, timeout=30):
         return json.loads(r.read())
 
 
+# ---------- health units nearby (OpenStreetMap) ----------
+# Where to seek care: hospitals, UPAs, emergency rooms and basic health units mapped in OpenStreetMap within
+# CARE_R of the rounded point. Other clinics (dentists, private practices) are left out: only a place whose tags
+# or name say what it is gets listed. OSM does not say reliably whether a unit takes SUS patients or is open
+# now, so the app says so next to the list.
+
+CARE_R = 3000
+CARE_OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
+CARE_T = Throttle(2.0)
+_care_cache = {}
+_CARE_KINDS = [   # first match wins
+    ("upa", re.compile(r"\bUPA\b|pronto[ -]atendimento", re.I)),
+    ("ps", re.compile(r"pronto[ -]socorro|\bPS\b|emerg[êe]ncia", re.I)),
+    ("ubs", re.compile(r"\bUBS\b|\bUSF\b|\bESF\b|\bUAPS\b|unidade b[áa]sica|centro de sa[úu]de|posto de sa[úu]de|sa[úu]de da fam[íi]lia", re.I)),
+]
+
+
+def _care_kind(tags):
+    name = " ".join(tags.get(k, "") for k in ("name", "short_name", "official_name", "alt_name"))
+    for kind, rx in _CARE_KINDS:
+        if rx.search(name):
+            return kind
+    if tags.get("amenity") == "hospital" or tags.get("healthcare") == "hospital":
+        return "hospital"
+    return None
+
+
+def care_units(lat, lon):
+    """Up to 20 health units near a rounded point, nearest first. Cached in memory and in api/cache/care/."""
+    key = f"{lat:.{ROUND}f}_{lon:.{ROUND}f}"
+    if key in _care_cache:
+        return _care_cache[key]
+    f = CACHE / "care" / f"{key}.json"
+    if f.exists():
+        _care_cache[key] = json.loads(f.read_text())
+        return _care_cache[key]
+    a = f"(around:{CARE_R},{lat},{lon})"
+    # exact tags, not a regex: the public Overpass servers answer this in under a minute, a regex often times out
+    tags = ("amenity=hospital", "amenity=clinic", "amenity=doctors", "healthcare=hospital", "healthcare=clinic", "healthcare=centre")
+    q = "[out:json][timeout:60];(" + "".join(f"nwr{a}[{t}];" for t in tags) + ");out center tags 400;"
+    data, err = None, None
+    for url in CARE_OVERPASS:
+        try:
+            CARE_T.wait()
+            req = urllib.request.Request(url, data=urllib.parse.urlencode(dict(data=q)).encode(), headers=UA)
+            with urllib.request.urlopen(req, timeout=90) as r:
+                data = json.loads(r.read())
+            break
+        except Exception as e:   # the main instance often answers 502/504 under load
+            err = e
+    if data is None:
+        raise RuntimeError(f"overpass: {type(err).__name__}")
+    units, seen = [], set()
+    for el in data.get("elements", []):
+        tags = el.get("tags") or {}
+        kind, name = _care_kind(tags), (tags.get("name") or "").strip()
+        c = el.get("center") or el
+        if not kind or not name or "lat" not in c or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        dx = (c["lon"] - lon) * 111320 * math.cos(math.radians(lat))
+        dy = (c["lat"] - lat) * 110574
+        units.append(dict(name=name, kind=kind, lat=round(c["lat"], 6), lon=round(c["lon"], 6), _d=math.hypot(dx, dy),
+                          public=tags.get("operator:type") in ("public", "government"),
+                          emergency=tags.get("emergency") == "yes"))
+    units.sort(key=lambda u: u.pop("_d"))
+    out = dict(units=units[:20], radius_m=CARE_R, source="OpenStreetMap")
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(out, ensure_ascii=False))
+    _care_cache[key] = out
+    return out
+
+
 # ---------- place names ----------
 
 _place_cache = {}
@@ -162,6 +250,12 @@ def place_name(lat, lon):
     k = (lat, lon)
     if k in _place_cache:
         return _place_cache[k]
+    if google_key():
+        try:
+            _place_cache[k] = google_place_name(lat, lon)
+            return _place_cache[k]
+        except Exception as ex:
+            log("place name: Google failed, Nominatim instead: " + str(ex)[:60])
     q = urllib.parse.urlencode(dict(lat=lat, lon=lon, format="jsonv2", zoom=16, addressdetails=1))
     a = http_json(f"{NOMINATIM}/reverse?{q}", NOMI_T).get("address", {})
     p = dict(name=a.get("suburb") or a.get("neighbourhood") or a.get("quarter") or a.get("city_district")
@@ -183,6 +277,12 @@ def geocode(q):
     q = " ".join(q.split())[:120]
     if q.lower() in _geo_cache:
         return _geo_cache[q.lower()]
+    if google_key():
+        try:
+            _geo_cache[q.lower()] = google_search(q)
+            return _geo_cache[q.lower()]
+        except Exception as ex:
+            log("address search: Google failed, Nominatim instead: " + str(ex)[:60])
     p = urllib.parse.urlencode(dict(q=q, format="jsonv2", addressdetails=1, limit=5, countrycodes="br"))
     out = []
     for r in http_json(f"{NOMINATIM}/search?{p}", NOMI_T):
@@ -286,6 +386,12 @@ def _legs(osrm_legs):
     return out
 
 
+def _streets(waypoints):
+    """The street the router put each stop on (the nearest walkable way, an approximation of its address) and
+    how far the stop is from it, in metres. None where that way has no name."""
+    return [dict(name=w["name"], off_m=round(w.get("distance") or 0)) if w.get("name") else None for w in waypoints]
+
+
 def street_route(start, stops):
     """Order stops along streets with OSRM's trip service (foot); fall back to straight-line order routed along
     streets; raise if OSRM is unreachable (the demo then keeps its own straight-line order)."""
@@ -300,14 +406,19 @@ def street_route(start, stops):
         if r.get("code") == "Ok":
             pos = [w["waypoint_index"] for w in r["waypoints"]]
             order = [i - 1 for i in sorted(range(1, len(pts)), key=lambda i: pos[i])]
-            return dict(source="osrm-trip-foot", order=order, legs=_legs(r["trips"][0]["legs"][:len(stops)]))
+            return dict(source="osrm-trip-foot", order=order, legs=_legs(r["trips"][0]["legs"][:len(stops)]),
+                        streets=_streets(r["waypoints"][1:]))   # trip waypoints come in input order
     order = _straight_order(start, stops)
     seq = [start] + [stops[i] for i in order]
     coords = ";".join(f"{lon:.6f},{lat:.6f}" for lat, lon in seq)
     r = http_json(f"{OSRM}/route/v1/foot/{coords}?{opts}", OSRM_T, timeout=60)
     if r.get("code") != "Ok":
         raise RuntimeError(f"osrm: {r.get('code')}")
-    return dict(source="osrm-route-foot", order=order, legs=_legs(r["routes"][0]["legs"]))
+    named = _streets(r["waypoints"][1:])                    # route waypoints come in visiting order
+    streets = [None] * len(stops)
+    for j, i in enumerate(order):
+        streets[i] = named[j]
+    return dict(source="osrm-route-foot", order=order, legs=_legs(r["routes"][0]["legs"]), streets=streets)
 
 
 _route_cache = {}
@@ -318,6 +429,240 @@ def route_cached(start, stops):
     if h not in _route_cache:
         _route_cache[h] = street_route(start, stops)
     return _route_cache[h]
+
+
+# ---------- addresses (optional: Google Geocoding API) ----------
+
+GOOGLE_T = Throttle(0.1)
+ADDR_LOCK = threading.Lock()
+_google_key = []
+
+
+def google_key():
+    """GOOGLE_MAPS_API_KEY from the environment or the repo's .env (gitignored). Without it the page shows only
+    the nearest street the router gives. The key stays on the server and is never logged."""
+    if not _google_key:
+        k = os.environ.get("GOOGLE_MAPS_API_KEY", "")
+        env = ROOT / ".env"
+        if not k and env.is_file():
+            for line in env.read_text(encoding="utf-8").splitlines():
+                if line.strip().startswith("GOOGLE_MAPS_API_KEY="):
+                    k = line.split("=", 1)[1].strip().strip("'\"")
+        _google_key.append(k)
+    return _google_key[0]
+
+
+GMAP_BODY = {
+    "roadmap": dict(mapType="roadmap", language="pt-BR", region="BR", scale="scaleFactor2x", highDpi=True),
+    # the roads and their names alone, transparent, for over the aerial image
+    "labels": dict(mapType="satellite", language="pt-BR", region="BR", layerTypes=["layerRoadmap"], overlay=True,
+                   scale="scaleFactor2x", highDpi=True),
+}
+_gmap_sessions, GMAP_LOCK = {}, threading.Lock()
+
+
+def gmap_session(kind):
+    """Map Tiles API session token for one kind of tile; Google gives it about two weeks, renewed a day early."""
+    with GMAP_LOCK:
+        tok, exp = _gmap_sessions.get(kind, (None, 0))
+        if not tok or time.time() > exp - 86400:
+            req = urllib.request.Request("https://tile.googleapis.com/v1/createSession?key=" + google_key(),
+                                         data=json.dumps(GMAP_BODY[kind]).encode(), headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    d = json.loads(r.read())
+            except Exception as ex:
+                raise RuntimeError("map session failed: " + type(ex).__name__) from None
+            tok, exp = d["session"], float(d.get("expiry") or time.time() + 86400)
+            _gmap_sessions[kind] = (tok, exp)
+        return tok
+
+
+_gmap_conns = queue.LifoQueue()
+
+
+def gmap_fetch(path):
+    """One GET from tile.googleapis.com over a kept-alive connection: a new TLS handshake per tile made a map
+    view take 6 s to fill. Connections are handed back to a small pool; a stale one is replaced once."""
+    for attempt in range(2):
+        try:
+            conn = _gmap_conns.get_nowait()
+        except queue.Empty:
+            conn = http.client.HTTPSConnection("tile.googleapis.com", timeout=20)
+        try:
+            conn.request("GET", path)
+            r = conn.getresponse()
+            data = r.read()
+            if r.status != 200:
+                raise RuntimeError(f"tiles: HTTP {r.status}")
+            if _gmap_conns.qsize() < 12:
+                _gmap_conns.put(conn)
+            else:
+                conn.close()
+            return data, r.getheader("Content-Type", "image/png"), r.getheader("Cache-Control")
+        except RuntimeError:
+            conn.close()
+            raise
+        except Exception:
+            conn.close()
+            if attempt:
+                raise
+
+
+def google_geocode(**params):
+    q = urllib.parse.urlencode(dict(params, key=google_key(), language="pt-BR"))
+    GOOGLE_T.wait()
+    try:
+        with urllib.request.urlopen("https://maps.googleapis.com/maps/api/geocode/json?" + q, timeout=20) as r:
+            res = json.loads(r.read())
+    except Exception as ex:   # the URL holds the key: never let it reach a log or a traceback
+        raise RuntimeError("geocoding failed: " + type(ex).__name__) from None
+    if res.get("status") not in ("OK", "ZERO_RESULTS"):
+        raise RuntimeError("geocoding: " + str(res.get("status")))
+    return res.get("results") or []
+
+
+def _parts(result):
+    """Google address components by type: long names, and the state's two letters as "uf"."""
+    out = {}
+    for c in result.get("address_components", []):
+        for t in c["types"]:
+            out.setdefault(t, c["long_name"])
+            if t == "administrative_area_level_1":
+                out["uf"] = c["short_name"]
+            if t == "country":
+                out["cc"] = c["short_name"].lower()
+    return out
+
+
+def google_place_name(lat, lon):
+    """place_name() from Google: neighbourhood, city, state and where (br, abroad, sea)."""
+    res = google_geocode(latlng=f"{lat},{lon}")
+    a = {}
+    for r in res:   # the first results are the most specific; later ones fill what they lack
+        for k, v in _parts(r).items():
+            a.setdefault(k, v)
+    hood = a.get("sublocality_level_1") or a.get("sublocality") or a.get("neighborhood") or a.get("administrative_area_level_4")
+    city = a.get("administrative_area_level_2") or a.get("locality") or ""
+    on_land = bool(hood or a.get("route") or a.get("locality") or a.get("administrative_area_level_2"))
+    return dict(name=hood or city or "Esta área", city=city, state=a.get("uf", ""),
+                where="abroad" if a.get("cc") not in (None, "br") else "br" if on_land else "sea")
+
+
+def google_search(q):
+    """geocode() from Google: up to 5 places in Brazil for a typed address."""
+    out = []
+    for r in google_geocode(address=q, components="country:BR")[:5]:
+        a, loc = _parts(r), r["geometry"]["location"]
+        if set(r.get("types", [])) == {"country", "political"}:   # nothing matched: Google answers "Brasil"
+            continue
+        main = (a.get("route", "") + (f", {a['street_number']}" if a.get("street_number") and a.get("route") else "")) \
+            or a.get("point_of_interest") or a.get("sublocality_level_1") or a.get("administrative_area_level_2") \
+            or r["formatted_address"].split(",")[0]
+        area = a.get("sublocality_level_1") or ""
+        city = a.get("administrative_area_level_2") or a.get("locality") or ""
+        sub = " · ".join(x for x in [area if area != main else "", ", ".join(x for x in [city if city != main else "", a.get("uf", "")] if x)] if x)
+        out.append(dict(lat=loc["lat"], lon=loc["lng"], main=main, sub=sub))
+    return out
+
+
+def site_address(key, sid):
+    """The street address nearest to one place of a finished scan: {address, street, number, exact}. Asked of
+    Google once, when the place's card is first shown, and kept in the scan's folder (addresses.json)."""
+    folder = CACHE / key
+    f = folder / "addresses.json"
+    with ADDR_LOCK:
+        known = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    if sid in known:
+        return known[sid]
+    d = json.loads((folder / "demo.json").read_text(encoding="utf-8"))
+    s = next(x for x in d["sites"] if x["id"] == sid)
+    res = google_geocode(latlng=f"{s['lat']},{s['lon']}", result_type="street_address|premise")
+    out = dict(address=None)
+    if res:
+        a = _parts(res[0])
+        street, number = a.get("route"), a.get("street_number")
+        if street:
+            out = dict(address=street + (f", {number}" if number else ""), street=street, number=number,
+                       exact=res[0]["geometry"].get("location_type") == "ROOFTOP")
+    with ADDR_LOCK:
+        known = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+        known[sid] = out
+        f.write_text(json.dumps(known, ensure_ascii=False), encoding="utf-8")
+    return out
+
+
+# ---------- city and weather context: official numbers, each with its source ----------
+
+_ibge, _ctx_cache = {}, {}
+
+
+def _norm(s):
+    return "".join(c for c in unicodedata.normalize("NFD", str(s).lower()) if c.isalnum())
+
+
+def ibge_code(city, uf):
+    """IBGE's 7-digit code of a municipality, from its name and state (IBGE localidades API, read once)."""
+    if not _ibge:
+        for m in http_json("https://servicodados.ibge.gov.br/api/v1/localidades/municipios", Throttle(0), timeout=40):
+            try:
+                st = m["microrregiao"]["mesorregiao"]["UF"]["sigla"]
+            except Exception:
+                st = ((m.get("regiao-imediata") or {}).get("regiao-intermediaria") or {}).get("UF", {}).get("sigla", "")
+            _ibge[(_norm(m["nome"]), st)] = m["id"]
+    return _ibge.get((_norm(city), uf))
+
+
+def city_context(lat, lon):
+    """{dengue: {city, level, cases, week}, rain: {mm, days, wet_days, until}}; a part that fails is None.
+    Dengue: InfoDengue's weekly alert for the municipality (its level 1 to 4 and the reported cases, never its
+    model estimates). Rain: Open-Meteo's daily totals at the rounded point for the last 14 days. No forecast."""
+    k = (lat, lon, dt.date.today().isoformat())
+    if k in _ctx_cache:
+        return _ctx_cache[k]
+    out = dict(dengue=None, rain=None)
+    try:
+        p = place_name(lat, lon)
+        code = ibge_code(p.get("city"), p.get("state"))
+        if code:
+            y, w, _ = dt.date.today().isocalendar()
+            q = urllib.parse.urlencode(dict(geocode=code, disease="dengue", format="json", ew_start=max(1, w - 8), ew_end=w,
+                                            ey_start=y, ey_end=y))
+            rows = http_json("https://info.dengue.mat.br/api/alertcity?" + q, Throttle(0), timeout=30)
+            if rows:
+                r = max(rows, key=lambda x: x.get("SE") or 0)
+                se = str(r.get("SE") or "")
+                out["dengue"] = dict(city=p["city"], level=r.get("nivel"), cases=r.get("casos"),
+                                     week=f"{se[4:]} de {se[:4]}" if len(se) == 6 else se)
+    except Exception as ex:
+        log("context: dengue level failed: " + type(ex).__name__)
+    try:
+        q = urllib.parse.urlencode(dict(latitude=round(lat, 2), longitude=round(lon, 2), daily="precipitation_sum",
+                                        past_days=14, forecast_days=1, timezone="auto"))
+        d = http_json("https://api.open-meteo.com/v1/forecast?" + q, Throttle(0), timeout=30)["daily"]
+        days = [(t, v) for t, v in zip(d["time"], d["precipitation_sum"]) if v is not None and t < dt.date.today().isoformat()][-14:]
+        if days:
+            out["rain"] = dict(mm=round(sum(v for _, v in days), 1), days=len(days), wet_days=sum(1 for _, v in days if v >= 1),
+                               until=days[-1][0])
+    except Exception as ex:
+        log("context: rain failed: " + type(ex).__name__)
+    if out["dengue"] or out["rain"]:
+        _ctx_cache[k] = out
+    return out
+
+
+def drop_scan(lat, lon, r):
+    """Forget the cached answer for a point so the next request scans it again (the page's "Varrer de novo").
+    The old answer is kept beside it as demo.prev.json. A scan already running is left alone."""
+    key = scan_key(lat, lon, r)
+    with JOBS_LOCK:
+        job = JOBS.get(key)
+        if job and job.status in ("queued", "running"):
+            return
+        JOBS.pop(key, None)
+        done = CACHE / key / "demo.json"
+        if done.exists():
+            done.replace(CACHE / key / "demo.prev.json")
 
 
 # ---------- scan jobs ----------
@@ -412,8 +757,9 @@ def write_aerial(out, im, sq):
     x0, y0, half = sq["x0"], sq["y0"], sq["half"]
     square = im[max(0, y0):y0 + 2 * half, max(0, x0):x0 + 2 * half]
     tmp = out / "aerial.tmp.jpg"
-    cv2.imwrite(str(tmp), cv2.resize(square, (AERIAL_PX, AERIAL_PX), interpolation=cv2.INTER_AREA),
-                [cv2.IMWRITE_JPEG_QUALITY, 80])
+    grow = square.shape[0] < AERIAL_PX
+    cv2.imwrite(str(tmp), cv2.resize(square, (AERIAL_PX, AERIAL_PX), interpolation=cv2.INTER_CUBIC if grow else cv2.INTER_AREA),
+                [cv2.IMWRITE_JPEG_QUALITY, 88])
     tmp.replace(out / "aerial.jpg")
 
 
@@ -460,14 +806,15 @@ def build_scan(job, out=None):
 
     img = meta["imagery"]
     z, mpp = img["zoom"], img["m_per_px"]
-    im, ox, oy, _ = scanner.mosaic(lat, lon, r, z)   # tiles are cached by the scan: no new requests
+    ortho = img.get("source") if img.get("source") in scanner.ORTHO else None
+    im, ox, oy, _ = scanner.mosaic(lat, lon, r, z, source=ortho)   # cached by the scan: no new requests
     sq = aerial_square(im, ox, oy, z, mpp, lat, lon, r)
     x0, y0, half, side_m = sq["x0"], sq["y0"], sq["half"], sq["side_m"]
     if job.square != sq:   # a live job wrote the same square when the mosaic came in
         write_aerial(out, im, sq)
 
-    img_source = "Esri World Imagery" + (f" ({img['provider']})" if img.get("provider") else "")
-    img_date = fmt_date(img.get("date"))
+    img_source = img["provider"] if ortho else "Esri World Imagery" + (f" ({img['provider']})" if img.get("provider") else "")
+    img_date = fmt_date(img.get("date")) or (str(img["date"]) if img.get("date") else None)   # an orthophoto has only a year
     credits = list(meta.get("credits") or [])
     det = meta.get("detector") or {}
 
@@ -481,7 +828,7 @@ def build_scan(job, out=None):
         how = "Visto por um detector na imagem aérea." if s.get("source") == "detector" else "Visto pela cor na imagem aérea."
         return how, f"{img_source}, {img_date or 'data desconhecida'}"
 
-    sites = []
+    sites, crop_jobs = [], []
     for s in raw:
         kind = s["kind"]
         cm = CROP_M_SMALL if kind in ("water_tank", "tank") else CROP_M
@@ -489,9 +836,7 @@ def build_scan(job, out=None):
         px, py = int(gx - ox), int(gy - oy)
         ch = int(cm / mpp)
         crop = im[max(0, py - ch):py + ch, max(0, px - ch):px + ch]
-        if crop.size:
-            cv2.imwrite(str(out / "crops" / f"{s['id']}.jpg"), cv2.resize(crop, (360, 360), interpolation=cv2.INTER_CUBIC),
-                        [cv2.IMWRITE_JPEG_QUALITY, 84])
+        crop_jobs.append((s["id"], s["lat"], s["lon"], cm, crop))
         x, y = site_xy(s["lat"], s["lon"], sq)
         bearing = (math.degrees(math.atan2(x - 0.5, 0.5 - y)) + 360) % 360
         label, check, fix = KINDS.get(kind, (kind.replace("_", " ").capitalize(),
@@ -504,6 +849,23 @@ def build_scan(job, out=None):
                           priority=s["priority"], dist_m=s["dist_m"], area_m2=s.get("area_m2"), source=s.get("source"),
                           lat=s["lat"], lon=s["lon"], x=round(x, 4), y=round(y, 4), bearing=round(bearing, 1),
                           crop=f"crops/{s['id']}.jpg", crop_m=2 * cm))
+
+    def write_crop(job):
+        sid, slat, slon, cm, crop = job
+        if ortho:   # twice the pixels of the mosaic the detectors read, from the same cached requests
+            try:
+                crop = scanner.ortho_patch(ortho, slat, slon, cm, z)
+            except Exception:
+                pass
+        if crop.size:
+            if crop.shape[:2] != (CROP_PX, CROP_PX):
+                crop = cv2.resize(crop, (CROP_PX, CROP_PX), interpolation=cv2.INTER_CUBIC)
+            if ortho:   # a mild unsharp mask: edges read crisper at this enlargement, nothing is added
+                crop = cv2.addWeighted(crop, 1.5, cv2.GaussianBlur(crop, (0, 0), 3), -0.5, 0)
+            cv2.imwrite(str(out / "crops" / f"{sid}.jpg"), crop, [cv2.IMWRITE_JPEG_QUALITY, 88])
+
+    for job_ in crop_jobs:
+        write_crop(job_)
 
     counts, groups, by_source = {}, {}, {}
     for s in sites:
@@ -530,7 +892,8 @@ def build_scan(job, out=None):
     finder = ("Piscinas e caixas-d'água: detectores treinados" if det.get("used")
               else "Piscinas e caixas abertas: regra de cor" + (" e classificador de recortes" if (meta.get("classifier") or {}).get("used") else ""))
     stages = [
-        dict(key="image", label="Baixando a imagem aérea", detail=f"{img_date or 'data desconhecida'} · {f'{mpp:.1f}'.replace('.', ',')} m por pixel"),
+        dict(key="image", label="Baixando a imagem aérea", detail=f"{img_date or 'data desconhecida'} · " + (f"{round(img['source_res_m'] * 100)} cm por pixel" if ortho
+                                                               else f"{f'{mpp:.1f}'.replace('.', ',')} m por pixel")),
         dict(key="pool", label="Procurando piscinas e caixas-d'água",
              detail="Detectores treinados" if det.get("used") else "Regra de cor (" + detector_reason(det) + ")"),
     ]
@@ -545,7 +908,8 @@ def build_scan(job, out=None):
     data = dict(
         v=DATA_V, key=job.key, place=place, center=dict(lat=lat, lon=lon), radius_m=r,
         image=dict(src="aerial.jpg", side_m=round(side_m, 1), px=AERIAL_PX, date=img.get("date"), date_label=img_date,
-                   source=img_source, zoom=z, m_per_px=round(side_m / AERIAL_PX, 3)),
+                   source=img_source, zoom=z, m_per_px=round(side_m / AERIAL_PX, 3),
+                   ortho=ortho, tiles=f"/tiles/{ortho}/" if ortho else None, tiles_z=list(TILE_Z) if ortho else None),
         overlays=dict(heat="heat.png" if has_heat else None, low="low.png" if arrays is not None else None),
         counts=counts, groups=groups, strategic_by_source=by_source,
         credits=credits, finder=finder,
@@ -602,15 +966,15 @@ BR_LON, BR_LAT = (-74.1, -34.7), (-33.8, 5.3)
 def where_refused(lat, lon):
     """A reason not to scan this point (outside Brazil, out at sea), or None. Nominatim down: scan anyway."""
     if not (BR_LAT[0] <= lat <= BR_LAT[1] and BR_LON[0] <= lon <= BR_LON[1]):
-        return "Esse ponto fica fora do Brasil. O Radar Dengue só faz a varredura de lugares no Brasil."
+        return "Este ponto fica fora do Brasil. O Radar Dengue só faz a varredura de lugares no Brasil."
     try:
         w = place_name(lat, lon).get("where")
     except Exception:
         return None
     if w == "abroad":
-        return "Esse ponto fica fora do Brasil. O Radar Dengue só faz a varredura de lugares no Brasil."
+        return "Este ponto fica fora do Brasil. O Radar Dengue só faz a varredura de lugares no Brasil."
     if w == "sea":
-        return "Esse ponto parece estar na água, não num bairro. Mova o marcador para a terra."
+        return "Este ponto parece estar no mar ou em água aberta. Mova o marcador para a terra."
     return None
 
 
@@ -656,7 +1020,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     # The demo is the site root; /demo/ is the same folder (the landing page links there) and /prototypes/ serves
     # the landing page prototypes, so one server runs both and the demo finds its API on the same origin.
-    MOUNTS = (("/demo/", DEMO), ("/prototypes/", ROOT / "prototypes"))
+    MOUNTS = (("/demo/", DEMO), ("/prototypes/", ROOT / "prototypes"), ("/enchentes/", ROOT / "enchentes"))
 
     def translate_path(self, path):
         for prefix, folder in self.MOUNTS:
@@ -674,7 +1038,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def log_request(self, code="-", size="-"):
         path = self.path.split("?", 1)[0]
-        if path.startswith("/scans/"):
+        if path.startswith(("/scans/", "/tiles/", "/gmap/")):   # a tile address is a place
             return
         log(f"{self.command} {path} {int(code) if str(code).isdigit() else code}")
 
@@ -712,7 +1076,12 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/scan":
                 lat, lon = round_point(_num(qs, "lat", -60, 60), _num(qs, "lon", -180, 180))
                 r = int(_num(qs, "radius", 100, 1000)) if "radius" in qs else 500
+                if (qs.get("fresh") or [""])[0] == "1":
+                    drop_scan(lat, lon, r)
                 return self.send_json(*scan_status(lat, lon, r))
+            if u.path == "/flood":
+                lat, lon = round_point(_num(qs, "lat", -60, 60), _num(qs, "lon", -180, 180))
+                return self.send_json(*flood.status(lat, lon, place_fn=place_name, log=log))
             if u.path == "/place":
                 lat, lon = round_point(_num(qs, "lat", -90, 90), _num(qs, "lon", -180, 180))
                 return self.send_json(200, place_name(lat, lon))
@@ -725,8 +1094,23 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/geocode":
                 q = (qs.get("q") or [""])[0].strip()
                 return self.send_json(200, dict(results=geocode(q) if len(q) >= 3 else []))
+            if u.path == "/care":
+                lat, lon = round_point(_num(qs, "lat", -35, 6), _num(qs, "lon", -75, -34))
+                return self.send_json(200, care_units(lat, lon))
             if u.path == "/health":
-                return self.send_json(200, dict(ok=True))
+                return self.send_json(200, dict(ok=True, google=bool(google_key())))
+            if u.path.startswith("/gmap/"):
+                return self.send_gmap(u.path[len("/gmap/"):])
+            if u.path == "/context":
+                lat, lon = round_point(_num(qs, "lat", -35, 6), _num(qs, "lon", -75, -34))
+                return self.send_json(200, city_context(lat, lon))
+            if u.path == "/address":
+                key, sid = (qs.get("key") or [""])[0], (qs.get("id") or [""])[0]
+                if not google_key() or not KEY_RE.match(key) or not re.match(r"^[0-9A-Za-z_-]{1,12}$", sid):
+                    return self.send_json(404, dict(status="none"))
+                return self.send_json(200, site_address(key, sid))
+            if u.path.startswith("/tiles/"):
+                return self.send_tile(u.path[len("/tiles/"):])
             if u.path.startswith("/scans/"):
                 return self.send_scan_file(urllib.parse.unquote(u.path[len("/scans/"):]))
         except (KeyError, ValueError, IndexError):
@@ -754,6 +1138,47 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as ex:
             log(f"route failed: {type(ex).__name__}")
             return self.send_json(502, dict(status="error", message="O serviço de rotas não respondeu."))
+
+    def send_gmap(self, rest):
+        """A Google map tile (road map, or the street names alone for over the aerial image), passed through with
+        the key kept here. Not stored: the browser keeps it for as long as Google's own header says."""
+        m = GMAP_RE.match(rest)
+        if not m or not google_key():
+            return self.send_json(404, dict(status="none"))
+        kind, z, x, y = m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4))
+        try:
+            data, ctype, cc = gmap_fetch(f"/v1/2dtiles/{z}/{x}/{y}?session={gmap_session(kind)}&key={google_key()}")
+        except Exception as ex:   # the URL holds the key
+            log("map tile failed: " + type(ex).__name__)
+            return self.send_json(502, dict(status="error"))
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", cc or "private, max-age=3600")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def send_tile(self, rest):
+        """A detail tile of a municipal orthophoto (zoom 20), cut from the chunks the scan cached. The page
+        asks for these only inside a finished scan's square, when someone zooms in."""
+        m = TILE_RE.match(rest)
+        if not m or m.group(1) not in scanner.ORTHO:
+            return self.send_json(404, dict(status="error"))
+        src, z, x, y = m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4))
+        n = 2 ** z
+        lat, lon = scanner.global_ll((x + 0.5) * 256, (y + 0.5) * 256, z)
+        s_, w_, n_, e_ = scanner.ORTHO[src]["bbox"]
+        if not (0 <= x < n and 0 <= y < n and s_ <= lat <= n_ and w_ <= lon <= e_):
+            return self.send_json(404, dict(status="error"))
+        # zoom 20 is the pixel grid of the chunks a zoom-19 scan cached: cut from them, no request to the city
+        tile = scanner.ortho_cut(src, z - 1, x * 256, y * 256, 256, 256)
+        data = cv2.imencode(".jpg", tile, [cv2.IMWRITE_JPEG_QUALITY, 88])[1].tobytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Cache-Control", "max-age=86400")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def send_scan_file(self, rest):
         key, _, f = rest.partition("/")
@@ -787,6 +1212,9 @@ def main():
     ap.add_argument("--host", default="127.0.0.1")
     a = ap.parse_args()
     CACHE.mkdir(exist_ok=True)
+    # A map view asks for 20 to 40 tiles at once (map tiles pass through here); the default backlog of 5
+    # refused some of them.
+    ThreadingHTTPServer.request_queue_size = 128
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     threading.Thread(target=warm_models, daemon=True).start()
     log(f"Radar Dengue demo on http://localhost:{a.port}/")

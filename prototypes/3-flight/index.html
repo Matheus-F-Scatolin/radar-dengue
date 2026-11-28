@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="../8-el-nino/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../8-el-nino/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../8-el-nino/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Radar Dengue · The flight (prototype 3)</title>
 <style>
@@ -42,8 +45,8 @@
 
   /* Start tank: same teal square as the scan's tank markers */
   .hmark { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
-  .hmark .g { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; background: var(--water);
-    border: 2px solid #fff; border-radius: 2px; box-shadow: 0 1px 5px rgba(0,0,0,.6); }
+  .hmark .g { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px;
+    background: url(../shared/icon-tank.svg) center / contain no-repeat; filter: drop-shadow(0 1px 4px rgba(0,0,0,.6)); }
   .hmark .ring { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.85);
     border-radius: 3px; animation: hpulse 2.6s ease-out infinite; }
   @keyframes hpulse { 0% { transform: scale(1); opacity: .9; } 70%, 100% { transform: scale(2.8); opacity: 0; } }
@@ -718,8 +721,8 @@
   // Glyphs in screen px (the marker group is scaled so 1 unit = 1 CSS px): pool circle, tank square, tarp diamond.
   function glyph(kind, parent, fill, stroke, sw) {
     var a = { fill: fill, stroke: stroke, "stroke-width": sw, "stroke-linejoin": "round" };
-    if (kind === "pool") return el("circle", Object.assign({ cx: 0, cy: 0, r: 8 }, a), parent);
-    if (kind === "tank") return el("rect", Object.assign({ x: -7.5, y: -7.5, width: 15, height: 15, rx: 1 }, a), parent);
+    // Pools and water tanks: the app's badges, shared by every landing page (prototypes/shared/icon-*.svg)
+    if (kind === "pool" || kind === "tank") return el("image", { href: "../shared/icon-" + kind + ".svg", x: -10, y: -10, width: 20, height: 20 }, parent);
     return el("path", Object.assign({ d: "M0 -10L10 0L0 10L-10 0Z" }, a), parent);
   }
   var markers = S.sites.slice().sort(function (a, b) { return a.dist_m - b.dist_m; }).map(function (s) {
@@ -761,8 +764,7 @@
   ["pool", "tank", "tarp"].forEach(function (k) {
     var d = document.createElement("div");
     var svg = '<svg width="20" height="20" viewBox="-12 -12 24 24" style="overflow:visible;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.45))">' +
-      (k === "pool" ? '<circle r="8" fill="' + WATER + '" stroke="#fff" stroke-width="2"/>' :
-       k === "tank" ? '<rect x="-7.5" y="-7.5" width="15" height="15" rx="1" fill="' + WATER + '" stroke="#fff" stroke-width="2"/>' :
+      (k === "pool" || k === "tank" ? '<image href="../shared/icon-' + k + '.svg" x="-10" y="-10" width="20" height="20"/>' :
        '<path d="M0 -10L10 0L0 10L-10 0Z" fill="' + WATER + '" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>') + '</svg>';
     d.innerHTML = "<b data-n='" + (S.counts[k] || 0) + "'>0</b><span>" + svg + names[k] + "</span>";
     counts.appendChild(d);

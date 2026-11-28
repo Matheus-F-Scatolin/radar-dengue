@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Radar Enchentes</title>
+<meta name="description" content="A chuva prevista para as próximas 48 horas, o terreno baixo nos 500 m em volta de você e o caminho a pé até chão alto.">
+<meta name="theme-color" content="#0E0C0A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app" id="app" data-screen="entry">
+
+  <!-- The instrument: a radar scope drawn on a canvas, with its key underneath. The canvas takes keyboard focus on the result screen (app.js). -->
+  <div class="map" id="map">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Radar Enchentes, início">
+        <span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Radar Enchentes</span>
+      </a>
+      <button class="text-btn" id="again" hidden>Outro lugar</button>
+    </header>
+    <div class="scope">
+      <canvas id="cv" role="application" aria-label="Radar. As setas movem o ponto 25 m. Com Shift, 100 m. O resultado está no painel." tabindex="-1"></canvas>
+      <p class="map-busy" id="busy" role="status" hidden></p>
+    </div>
+    <div class="under">
+      <p class="map-hint" id="hint">Toque no radar para mover o ponto</p>
+      <ul class="legend" id="legend" aria-label="Legenda do radar">
+        <li class="lg-title">Altura acima da linha de drenagem</li>
+        <li><i class="d d0"></i>menos de 2 m</li>
+        <li><i class="d d1"></i>2 a 5 m</li>
+        <li><i class="d d2"></i>5 a 10 m</li>
+        <li><i class="d d3"></i>mais de 10 m</li>
+        <li><i class="d d4"></i>chão alto</li>
+        <li id="keyWater" hidden><i class="d dw"></i>lago, rio largo ou mar</li>
+        <li class="lg-gap" id="keyGo" hidden><i class="l-go"></i>caminho</li>
+        <li id="keyNo" hidden><i class="l-no"></i>caminho sobre água ou subterrâneo</li>
+        <li id="keyX" hidden><i class="l-x">×</i>rua sobre córrego ou água</li>
+      </ul>
+      <p class="attrib">Ruas e córregos © contribuidores do OpenStreetMap · Relevo: Copernicus DEM GLO-30</p>
+    </div>
+  </div>
+
+  <!-- 1. Entry -->
+  <section class="side entry" id="s-entry" aria-labelledby="h-entry">
+    <div class="side-in">
+      <h1 id="h-entry">Se a chuva apertar, por onde você sai?</h1>
+      <p class="entry-sub">Compartilhe uma localização. O radar lê os 500 m em volta e mostra o caminho a pé até chão alto, o terreno baixo e a chuva prevista.</p>
+      <button class="btn btn-light btn-lg" id="useLoc">Usar minha localização</button>
+      <div class="addr">
+        <input id="addr" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Digite um endereço" aria-label="Endereço" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="addrList">
+        <ul class="addr-list" id="addrList" role="listbox" aria-label="Endereços encontrados" hidden></ul>
+      </div>
+      <button class="btn btn-ghost" id="tryExample">Ver um exemplo</button>
+      <p class="entry-msg" id="entryMsg" role="status"></p>
+      <p class="entry-note">O ponto exato da sua localização fica no navegador.</p>
+    </div>
+  </section>
+
+  <!-- 2. Loading -->
+  <section class="side loading" id="s-loading" aria-live="polite">
+    <div class="side-in">
+      <h2 id="h-loading" tabindex="-1">Lendo o lugar</h2>
+      <ol class="stages" id="stages">
+        <li data-k="ruas">Ruas e córregos mapeados</li>
+        <li data-k="relevo">Relevo e linhas de drenagem</li>
+        <li data-k="saida">Caminho até chão alto</li>
+      </ol>
+      <p class="entry-sub">Um lugar novo leva cerca de um minuto.</p>
+    </div>
+  </section>
+
+  <!-- 3. Result. Everything the scope shows is also said here in words. -->
+  <main class="side panel" id="s-result">
+    <p class="sr" id="say" aria-live="polite"></p>
+    <header class="verdict">
+      <p class="place" id="place"></p>
+      <h1 class="big" id="outBig" tabindex="-1"></h1>
+      <div class="reads">
+        <div class="read" id="readGround">
+          <p class="read-k" id="groundK">Terreno</p>
+          <p class="read-n" id="groundNum"></p>
+          <p class="read-w" id="groundWords"></p>
+        </div>
+        <div class="read">
+          <p class="read-k">Chuva em 48 horas</p>
+          <p class="read-n" id="rainNum">…</p>
+          <p class="read-w" id="rainWords"></p>
+        </div>
+      </div>
+    </header>
+
+    <section class="sec" aria-labelledby="h-out">
+      <h2 id="h-out">Saída</h2>
+      <p class="line" id="outLine"></p>
+      <ol class="way" id="way" hidden></ol>
+      <div class="avoid" id="avoid" hidden>
+        <h3>Evite</h3>
+        <ul id="avoidList"></ul>
+      </div>
+    </section>
+
+    <section class="sec" id="secGround" aria-labelledby="h-ground">
+      <h2 id="h-ground">Terreno</h2>
+      <div class="gauge" id="gauge" aria-hidden="true">
+        <div class="g-pin" id="gPin"><span id="gPinText"></span></div>
+        <div class="g-track"><i class="b0"></i><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+        <div class="g-ticks"><span style="left:0">0</span><span style="left:14.3%">2 m</span><span style="left:35.7%">5 m</span><span style="left:71.4%">10 m</span></div>
+      </div>
+      <p class="line" id="groundLine"></p>
+      <div class="share" id="share">
+        <div class="share-bar" aria-hidden="true"><i id="shareFill"></i></div>
+        <p class="line" id="groundShare"></p>
+      </div>
+      <p class="line" id="groundAlt"></p>
+    </section>
+
+    <section class="sec" aria-labelledby="h-rain">
+      <h2 id="h-rain">Chuva nas próximas 48 horas</h2>
+      <p class="line" id="rainLine"></p>
+      <div class="chart" id="chart" hidden>
+        <p class="chart-top" id="plotTop" aria-hidden="true"></p>
+        <div class="plot" id="plot" role="img" aria-label="Chuva prevista por hora"></div>
+        <div class="axis" id="axis" aria-hidden="true"></div>
+      </div>
+      <p class="line" id="rainBand"></p>
+      <p class="src" id="rainSrc"></p>
+    </section>
+
+    <section class="sec official" aria-labelledby="h-off">
+      <h2 id="h-off">Avisos oficiais</h2>
+      <p class="calls"><span>Emergência:</span> <a href="tel:199">Defesa Civil <b>199</b></a> <a href="tel:193">Bombeiros <b>193</b></a></p>
+      <blockquote>“Envie mensagem para o número 40199, com o CEP da área de interesse.”</blockquote>
+      <p class="src"><a href="https://www.gov.br/pt-br/servicos/solicitar-cadastro-para-recebimento-de-avisos-e-alertas-de-desastres" target="_blank" rel="noopener">gov.br, cadastro para avisos e alertas de desastres</a></p>
+    </section>
+
+    <section class="sec notes" aria-labelledby="h-limit">
+      <h2 id="h-limit">Limite</h2>
+      <p class="line">O radar mostra onde a água junta. A altura que ela alcança fica fora dele. O caminho não sabe de rua já alagada, portão fechado ou escada. Em bairro de prédios altos, telhado pode aparecer como chão alto.</p>
+      <details>
+        <summary>Como lemos</summary>
+        <p><b>Terreno.</b> Copernicus DEM GLO-30, em células de 30 m, que inclui telhados e copas de árvore. O tamanho e a cor dos pontos mostram a altura acima da linha de drenagem mais próxima, calculada do relevo, ou acima do lago, rio largo ou mar para onde o chão escoa. Onde muito do chão fica a menos de 2 m, os pontos das faixas baixas ficam menores e mais escuros, como na legenda. Onde falta córrego mapeado, a linha de drenagem entra no radar pontilhada, e só se o relevo mostra um vale dos dois lados dela. Entre prédios altos, uma rua pode parecer um vale.</p>
+        <p><b>Saída.</b> O caminho a pé pelas ruas do OpenStreetMap até chão alto, sem passar por rua sobre córrego mapeado, lago, rio largo ou mar, nem por passagem subterrânea. Chão alto é uma área de pelo menos 5 hectares onde tudo num raio de 50 m fica 10 m acima da linha de drenagem, para que um prédio alto sozinho não conte como morro, e que fica também 10 m acima da linha que passa perto do ponto. Um quarteirão inteiro de torres ainda pode aparecer como chão alto, porque o modelo mede o topo dos prédios. Vimos isso em Copacabana. Esses números são escolha nossa. Tempo a 5 km/h.</p>
+        <p><b>Chuva.</b> Previsão do <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0), pedida com o ponto arredondado a duas casas decimais. Faixas de aviso do <a href="https://avisos.inmet.gov.br/" target="_blank" rel="noopener">INMET</a>.</p>
+        <p><b>Sua localização.</b> O ponto exato fica no navegador. O servidor recebe o ponto arredondado a cerca de 110 m, também quando você move o ponto no radar. O endereço digitado na busca vai ao servidor e ao Photon, o serviço que encontra endereços.</p>
+      </details>
+    </section>
+  </main>
+</div>
+
+<script src="example.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

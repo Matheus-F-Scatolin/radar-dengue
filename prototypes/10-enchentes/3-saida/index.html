@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Radar · Enchentes · Saída</title>
+<meta name="description" content="De um ponto no fundo do vale até um chão 10 m acima da linha de drenagem: três rotas a pé, uma que não cruza a linha e duas que cruzam.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="../../8-el-nino/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../8-el-nino/style.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+
+<header class="hdr">
+  <div class="hdr-in">
+    <a class="logo" href="../../8-el-nino/index.html" aria-label="Radar, plataforma">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 12 L12 1.5 A10.5 10.5 0 0 1 21.1 6.75 Z" fill="currentColor"/></svg>
+      <span>RADAR</span>
+    </a>
+    <a class="back" href="../index.html">Água · Enchentes</a>
+  </div>
+</header>
+
+<main>
+  <section class="stage">
+    <div class="stage-in">
+      <div class="stage-text">
+        <p class="kicker caption"><span>Enchentes · versão 03</span><span class="chip">Protótipo</span></p>
+        <h1 class="title-xl">Por onde subir, e o que evitar</h1>
+        <p class="body-m say">Três rotas a pé de um ponto no fundo do vale até um chão 10 m acima da linha de drenagem. A mais curta das três cruza essa linha.</p>
+        <p class="caption where" id="where"></p>
+        <ol class="ways body-s" id="ways"></ol>
+        <nav class="vers body-s" aria-label="Versões">
+          <a href="../1-previsao/index.html">01 Previsão</a>
+          <a href="../2-terreno/index.html">02 Terreno</a>
+          <a href="../3-saida/index.html" aria-current="page">03 Saída</a>
+        </nav>
+      </div>
+      <div class="stage-fig">
+        <div class="fmap" id="map"></div>
+        <div class="keys caption map-cap">
+          <span><i class="k-go"></i>siga</span>
+          <span><i class="k-no"></i>evite</span>
+          <span><i style="background: rgba(31,138,148,.59)"></i>terreno baixo: menos de 5 m acima da linha de drenagem</span>
+          <span><i style="height: 2px; background: var(--water-hi)"></i>linha de drenagem</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec white pb-space">
+    <div class="cap rows body-s">
+      <div class="row"><b>Linha de drenagem</b><span>Por onde a água escoa segundo o relevo (Copernicus DEM GLO-30, células de 30 m). No exemplo ela acompanha os córregos do Vilarinho e do Nado, que o OpenStreetMap registra como canal coberto. A linha calculada fica a 10 m do traçado do OpenStreetMap na mediana e a 29 m no máximo, e a lista conta os metros de rota a menos de 30 m dela.</span></div>
+      <div class="row"><b>Partida</b><span>Ponto de exemplo. Entre os pontos a menos de 2 m acima da linha de drenagem e a até 380 m do centro, o mais distante em linha reta de qualquer chão 10 m acima dela, levado à rua mais próxima.</span></div>
+      <div class="row"><b>Chegada</b><span>Em cada direção, a cada 22° em volta da partida, o primeiro chão a pelo menos 10 m acima da linha de drenagem. A rota termina na rua mais próxima desse ponto: as três terminam entre <span id="ends"></span> acima da linha. Os 10 m são uma escolha nossa para o protótipo.</span></div>
+      <div class="row"><b>Rota</b><span>OSRM (FOSSGIS), perfil a pé, sobre OpenStreetMap, que também dá os minutos. De <span id="tried"></span> rotas calculadas, A é a que passa menos metros em terreno baixo entre as que não encostam na linha de drenagem. B é a mais curta entre as que cruzam a linha e C a que passa mais metros em terreno baixo.</span></div>
+      <div class="row"><b>Aviso oficial</b><span>Prefeitura de Belo Horizonte: “Em situações de risco, a população pode acionar o órgão pelo telefone 199.” (<a href="https://prefeitura.pbh.gov.br/periodo-chuvoso-2026-2027" target="_blank" rel="noopener">Defesa Civil, pbh.gov.br</a>). Alertas da Defesa Civil por SMS: “Envie mensagem para o número 40199, com o CEP da área de interesse.” (<a href="https://www.gov.br/pt-br/servicos/solicitar-cadastro-para-recebimento-de-avisos-e-alertas-de-desastres" target="_blank" rel="noopener">gov.br</a>).</span></div>
+      <div class="row"><b>Limite</b><span>O cálculo usa só o relevo e as ruas do OpenStreetMap. Ele não sabe onde há água, qual a profundidade, nem se uma rua está bloqueada.</span></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot slim">
+  <div class="foot-in">
+    <p class="caption foot-note">Relevo: Copernicus DEM GLO-30. Rotas: OSRM (FOSSGIS) sobre OpenStreetMap. Imagem: Esri World Imagery (só no protótipo). Exemplo: Venda Nova, Belo Horizonte.</p>
+  </div>
+</footer>
+<script src="../../../demo/shared/data.js"></script>
+<script src="../data.js"></script>
+<script src="../base.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

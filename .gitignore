@@ -25,3 +25,17 @@ prototypes/7-tampa/source/
 
 # Blender backups
 *.blend1
+
+# Local secrets (API keys)
+.env
+
+# Prototype 11: raw OpenStreetMap answers, the raw DEM and the render frames stay local
+prototypes/11-rio/source/
+prototypes/11-rio/frames/
+prototypes/11-rio/data/terrain_raw.npz
+prototypes/11-rio/rio.blend
+prototypes/11-rio/world.blend
+prototypes/11-rio/frames_preview/
+prototypes/11-rio/preview.mp4
+prototypes/11-rio/data/mask.npy
+prototypes/11-rio/data/mask.png

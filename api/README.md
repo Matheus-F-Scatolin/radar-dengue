@@ -44,8 +44,10 @@ v1 shape.
 | POST | `/route` | Body `{"start": [lat, lon], "stops": [[lat, lon], ...]}`. Returns the visiting order and each leg's path along streets. |
 | GET | `/suggest?q=[&lat=&lon=]` | Search as you type, Brazil only: streets, neighbourhoods, cities and named places (shops, malls, clinics). Up to 6 results `{lat, lon, main, sub, kind}`, `kind` one of `street`, `area`, `place`, `address`. `lat`/`lon` only rank nearby results first and are rounded to 1 decimal. |
 | GET | `/geocode?q=` | Address search, Brazil only. The demo's fallback, on Enter only, when `/suggest` fails. |
+| GET | `/flood?lat=&lon=` | For the flood app (`enchentes/`, code in `api/flood.py`). `202 {status, stage}` while the place is read, then `200` with terrain grids (elevation and height above the nearest drainage line, 25 m cells over 2,200 m), the DEM drainage lines, and OpenStreetMap waterways and walkable streets, all in metres from the rounded centre. Cached in `api/cache/flood/`. `422` outside Brazil. |
 | GET | `/place?lat=&lon=` | Neighbourhood, city and state for a point, plus `where`: `br` (a place in Brazil), `abroad` or `sea` (Nominatim names no town or district, as for open water). The demo warns and blocks the scan on the confirm screen for `abroad` and `sea`. |
 | GET | `/scans/<key>/<file>` | `aerial.jpg`, `heat.png`, `low.png` or `crops/<id>.jpg` of a finished scan. |
+| GET | `/care?lat=&lon=` | Health units within 3 km of the point (rounded like a scan): hospitals, UPAs, emergency rooms and basic health units from OpenStreetMap, nearest first, up to 20: `{units: [{name, kind, lat, lon, public, emergency}], radius_m, source}`. `kind` is one of `upa`, `ps`, `ubs`, `hospital`. Cached in `api/cache/care/`. Private clinics and unnamed places are left out. |
 | GET | `/health` | `{"ok": true}`. |
 
 The demo JSON has the same shape as `window.DEMO` in `demo/shared/data.js`, plus `key`, `route` and
@@ -109,6 +111,16 @@ any the final list does not have. Partial sites are never logged.
   Names come in the local language (`lang=default`). A product would run its own Photon (also free).
 - **Place names and the fallback search: Nominatim** (openstreetmap.org), 1 request per second, results
   cached in memory. Requests ask for Portuguese names ("Centro", not "Centre").
+- **Imagery.** A point inside São Paulo or Rio is scanned on the city's open orthophoto (GeoSampa 2020, IPP
+  Mosaico 2024) instead of Esri; `RADAR_IMAGERY=esri` turns that off, and a scan falls back to Esri when the
+  city's server does not answer. The scan asks the city for about 25 pictures and caches them in
+  `scanner/cache/<source>19/`; the aerial image (4096 px), the close-ups (`crops/`, 720 px) and the detail tiles
+  (`GET /tiles/<source>/20/<x>/<y>.jpg`, shown when the map is zoomed in) are all cut from those files.
+  GeoSampa stops answering after a few hundred requests in a few minutes (seen 23 Nov 2026), so nothing asks
+  it per place. It returns about 40 cm of detail whatever is asked; Rio returns 15 cm.
+- **Street map.** The picker opens on the OpenStreetMap standard tiles, with a button for the aerial image;
+  street names over the image are Esri's `Reference/World_Transportation` tiles. Both URLs are constants at
+  the top of `demo/app.js`. The OSM tile servers are for light use: a product needs its own or a paid provider.
 - **Map picking.** The picker shows Esri World Imagery tiles in the browser, like any web map, with the
   attribution on the map. Nothing is pre-fetched; a scan fetches only the tiles of its own square.
 

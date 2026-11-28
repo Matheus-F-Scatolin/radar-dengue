@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../8-el-nino/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../8-el-nino/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../8-el-nino/apple-touch-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Radar Dengue · Rio</title>
+<meta name="description" content="O mosquito da dengue costuma nascer a poucos quarteirões de quem ele pica. Veja os lugares para checar nos 500 m em volta de você.">
+<meta name="theme-color" content="#0A0908">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  /* Tokens follow ../7-tampa/style.css. The film is rio.mp4 (rio.py: render, compose); the copy sits
+     on top of it in HTML, timed to the four shots, so every number keeps its link. */
+  :root { --bg:#0A0908; --ink:#F3EFE8; --ink2:#C9C2B6; --muted:#8F897F; --line:rgba(243,239,232,.14); --heat:#E8501F; --heat2:#FF8A3D; --water:#3FC1C9;
+    --serif:"Fraunces",Georgia,serif; --sans:"Inter",system-ui,-apple-system,sans-serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace; color-scheme:dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--heat2); outline-offset: 3px; }
+
+  .stage { position: relative; height: 100vh; height: 100svh; min-height: 520px; overflow: hidden; background: var(--bg); }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .shade { position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(10,9,8,.5) 0, rgba(10,9,8,0) 22%, rgba(10,9,8,0) 48%, rgba(10,9,8,.82) 100%); }
+  .hud { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 18px clamp(16px, 3vw, 36px); }
+  .brand { display: flex; align-items: center; gap: 10px; font: 600 12px/1 var(--mono); letter-spacing: .22em; }
+  .brand i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--heat); position: relative; }
+  .brand i::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--heat); }
+  .where { font: 600 10.5px/1.4 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ink2); text-align: right; }
+
+  .beats { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 clamp(16px, 5vw, 80px) clamp(64px, 11vh, 120px); }
+  .beat { position: absolute; left: clamp(16px, 5vw, 80px); right: clamp(16px, 5vw, 80px); bottom: clamp(64px, 11vh, 120px); max-width: 640px;
+    opacity: 0; transform: translateY(10px); transition: opacity .5s ease, transform .5s ease; pointer-events: none; }
+  .beat.on { opacity: 1; transform: none; pointer-events: auto; }
+  .eyebrow { margin: 0 0 12px; font: 600 11.5px/1.35 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--heat2); }
+  h1 { font: 400 clamp(44px, 8vw, 104px)/.95 var(--serif); letter-spacing: -.025em; margin: 0; }
+  h2 { font: 400 clamp(22px, 3vw, 36px)/1.15 var(--serif); margin: 0 0 12px; text-wrap: balance; }
+  blockquote { font: 400 clamp(22px, 3vw, 36px)/1.15 var(--serif); margin: 0 0 12px; text-wrap: balance; }
+  .beat p { margin: 0 0 8px; color: var(--ink2); max-width: 54ch; text-shadow: 0 1px 12px rgba(10,9,8,.8); }
+  .beat p b { color: var(--ink); font-weight: 600; }
+  .src { font-size: 12px; color: var(--ink2) !important; }
+  .src a { text-underline-offset: 2px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 12px 18px; border-radius: 999px; text-decoration: none;
+    font: 600 14px/1 var(--sans); background: var(--water); color: #06201F; transition: transform .2s ease, background .2s ease; }
+  .btn:hover { background: #63D4DA; transform: translateY(-1px); }
+  .btn.ghost { background: none; color: var(--ink); border: 1px solid var(--line); margin-left: 6px; }
+  .btn.ghost:hover { border-color: var(--ink2); background: none; }
+
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; padding: 14px clamp(16px, 3vw, 36px); }
+  .play { appearance: none; border: 1px solid var(--line); background: rgba(14,12,10,.5); color: var(--ink); border-radius: 999px; min-width: 76px; height: 32px;
+    padding: 0 14px; font: 600 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+  .play:hover { border-color: var(--ink2); }
+  .track { flex: 1; height: 2px; background: var(--line); position: relative; }
+  .track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--heat2); }
+  .track s { position: absolute; top: -3px; width: 1px; height: 8px; background: var(--muted); }
+
+  footer { padding: 28px clamp(16px, 5vw, 80px) 44px; border-top: 1px solid var(--line); }
+  footer p { margin: 0 0 8px; max-width: 86ch; font-size: 12px; color: var(--muted); }
+  footer a { color: var(--ink2); text-underline-offset: 2px; }
+  @media (max-width: 640px) { .where { display: none; } .btn.ghost { margin: 8px 0 0; } }
+  @media (prefers-reduced-motion: reduce) { .beat { transition: none; transform: none; } }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <video id="film" src="rio.mp4" poster="poster.jpg" muted playsinline preload="auto" aria-label="Filme: um mosquito sai de uma caixa-d'água numa laje do Rio de Janeiro e voa ao pôr do sol sobre Botafogo, a enseada, o Pão de Açúcar, Copacabana e o Cristo Redentor; no fim, um anel de 500 metros se fecha em volta da laje onde ela nasceu."></video>
+  <div class="shade"></div>
+  <div class="hud">
+    <div class="brand"><i></i>RADAR DENGUE</div>
+    <div class="where" id="where">Rio de Janeiro<br>Botafogo, fim de tarde</div>
+  </div>
+
+  <!-- Copy is tied to shots by name (sequence.py). film.json, written by compose.py, says when each shot runs;
+       data-after is seconds into the shot. The last beat stays up when the film ends. -->
+  <div class="beats" aria-live="polite">
+    <div class="beat" data-shot="roof" data-after="1.6">
+      <h1>Ela nasceu aqui.</h1>
+    </div>
+    <div class="beat" data-shot="botafogo" data-after="1.4">
+      <p class="eyebrow">O mosquito é local</p>
+      <blockquote>“Ao longo da vida, esses mosquitos voam só alguns quarteirões.”</blockquote>
+      <p class="src"><a href="https://www.cdc.gov/mosquitoes/about/life-cycle-of-aedes-mosquitoes.html" target="_blank" rel="noopener">CDC, Life cycle of Aedes mosquitoes</a>, tradução nossa.</p>
+    </div>
+    <div class="beat" data-shot="christ" data-after="1.4">
+      <p class="eyebrow">Rio de Janeiro</p>
+      <h2>A epidemia é nacional. O mosquito é local.</h2>
+    </div>
+    <div class="beat" data-shot="ring" data-after="1.6" data-last>
+      <p class="eyebrow">500 metros</p>
+      <h2>No filme, ela cruza o Rio. Na vida real, fica por perto.</h2>
+      <p>Num estudo de marcação e recaptura no Rio de Janeiro, <b>90%</b> das fêmeas recapturadas tinham voado no máximo <b>500 m</b>.</p>
+      <p class="src"><a href="https://doi.org/10.1590/S0034-89102009000100002" target="_blank" rel="noopener">Maciel-de-Freitas e Lourenço-de-Oliveira, Revista de Saúde Pública 43(1), 2009</a>.</p>
+      <a class="btn" href="../../demo/index.html?start=locate&amp;from=historia">Veja os seus 500&nbsp;m →</a>
+      <a class="btn ghost" href="../../demo/index.html?start=example&amp;from=historia">Ver um exemplo</a>
+    </div>
+  </div>
+
+  <div class="bar">
+    <button class="play" id="play" type="button" aria-label="Pausar o filme">Pausar</button>
+    <div class="track" id="track" aria-hidden="true"><i id="fill"></i></div>
+  </div>
+</div>
+
+<footer>
+  <p>Relevo: <a href="https://doi.org/10.5270/ESA-c5d3d65" target="_blank" rel="noopener">Copernicus DEM GLO-30</a> (ESA, 30 m). Prédios, ruas, praias, áreas verdes e o bondinho: © colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL). Mosquito: modelo <a href="https://sketchfab.com/3d-models/aedes-aegypti-adult-female-ct-scan-23e2e8fc30ea43599dd1711f541394bf" target="_blank" rel="noopener">“Aedes aegypti - Adult female - CT Scan”</a>, de <a href="https://sketchfab.com/etainproject" target="_blank" rel="noopener">etainproject</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>; adaptado e ampliado cerca de 20 vezes.</p>
+  <p>Texturas de parede, telhado, chão e rocha: <a href="https://polyhaven.com/textures" target="_blank" rel="noopener">Poly Haven</a> (CC0). Fachadas, janelas acesas, árvores, carros, barcos, caixas-d'água, céu e a estátua são modelos nossos, ilustrativos. Nenhuma imagem de satélite foi usada. Feito no Blender.</p>
+  <p><a href="../7-tampa/index.html">Abertura atual do Radar Dengue →</a></p>
+</footer>
+
+<script>
+(function () {
+  var v = document.getElementById("film"), play = document.getElementById("play"), fill = document.getElementById("fill"),
+      track = document.getElementById("track"), where = document.getElementById("where"),
+      beats = [].slice.call(document.querySelectorAll(".beat"));
+  var still = matchMedia("(prefers-reduced-motion: reduce)").matches, shots = [], total = 0;
+  // where each shot is, shown top right
+  var PLACE = { roof: "Botafogo, fim de tarde", botafogo: "Sobre Botafogo", cove: "Enseada de Botafogo", sugarloaf: "Pão de Açúcar",
+                copacabana: "Copacabana", christ: "Corcovado", ring: "Botafogo, 500 m" };
+  function paint() {
+    var d = total || v.duration || 1, t = (v.ended || still) ? d : v.currentTime, now = null;
+    fill.style.width = (100 * Math.min(1, t / d)) + "%";
+    shots.forEach(function (s) { if (t >= s.start) now = s; });
+    if (now) where.innerHTML = "Rio de Janeiro<br>" + PLACE[now.name];
+    beats.forEach(function (b) {
+      var s = shots.filter(function (x) { return x.name === b.dataset.shot; })[0];
+      var from = s ? s.start + (+b.dataset.after || 0) : 1e9, to = s ? (b.hasAttribute("data-last") ? 1e9 : s.end) : 0;
+      b.classList.toggle("on", t >= from && t < to);
+    });
+    play.textContent = v.ended ? "De novo" : v.paused ? "Tocar" : "Pausar";
+    play.setAttribute("aria-label", v.ended ? "Tocar o filme de novo" : v.paused ? "Tocar o filme" : "Pausar o filme");
+  }
+  fetch("film.json").then(function (r) { return r.json(); }).then(function (f) {
+    shots = f.shots; total = f.duration;
+    shots.slice(1).forEach(function (s) { var m = document.createElement("s"); m.style.left = (100 * s.start / total) + "%"; track.appendChild(m); });
+    paint();
+  });
+  v.addEventListener("loadedmetadata", function () { if (still) { v.currentTime = Math.max(0, v.duration - 0.05); paint(); } });
+  ["timeupdate", "play", "pause", "ended", "seeked"].forEach(function (e) { v.addEventListener(e, paint); });
+  (function loop() { if (!v.paused) paint(); requestAnimationFrame(loop); })();
+  play.addEventListener("click", function () {
+    if (v.ended) { v.currentTime = 0; v.play(); } else if (v.paused) v.play(); else v.pause();
+  });
+  if (!still) { var p = v.play(); if (p && p.catch) p.catch(paint); }
+  paint();
+})();
+</script>
+</body>
+</html>

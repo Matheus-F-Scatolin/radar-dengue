@@ -31,9 +31,14 @@ import argparse
 import concurrent.futures as cf
 import csv
 import datetime as dt
+import functools
 import json
 import math
+import os
+import ssl
 import sys
+import threading
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -46,6 +51,25 @@ CACHE = HERE / "cache"
 UA = {"User-Agent": "radar-dengue-prototype/0.1"}
 ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer"
 STAC = "https://planetarycomputer.microsoft.com/api/stac/v1"
+# Open municipal orthophotos, used instead of Esri where a city publishes one. res_m is what the service returns,
+# measured on its pictures: Rio 15 cm; GeoSampa about 40 cm whatever is asked (the survey is 10 cm, its WMS is not),
+# and true orthophotos (a roof sits where it is; no building lean). Both are in the detector eval set
+# (eval/sp, eval/rio). bbox is south, west, north, east of the municipality; a point inside it that the
+# service does not cover falls back to Esri. RADAR_IMAGERY=esri turns them off.
+ORTHO = {
+    "geosampa": dict(
+        bbox=(-24.01, -46.83, -23.35, -46.36), kind="wms", layer="ORTO_RGB_2020",
+        url="https://raster.geosampa.prefeitura.sp.gov.br/geoserver/geoportal/wms",
+        date="2020", res_m=0.40, label="Ortofoto 2020, Prefeitura de São Paulo (GeoSampa)",
+        credit="Ortofoto 2020 © Prefeitura de São Paulo, GeoSampa (CC BY-SA 4.0)"),
+    "ipp-rio": dict(
+        bbox=(-23.09, -43.80, -22.74, -43.09), kind="arcgis",
+        url="https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Imagens/Mosaico_2024/ImageServer/exportImage",
+        date="2024", res_m=0.15, label="Mosaico 2024, Instituto Pereira Passos (Prefeitura do Rio)",
+        credit="Mosaico 2024 © Instituto Pereira Passos, Prefeitura do Rio (CC BY 4.0)"),
+}
+ORTHO_CHUNK = 4      # zoom-z tiles per side of one request: 1024 px at z, asked at twice that and area-averaged
+M_WORLD = 2 * math.pi * 6378137.0
 OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 # Pool colour check: mean blue minus red on the blob core, after a gray-world white balance of the whole
 # mosaic (images from different sensors and seasons have different casts). Set on 94 hand-labelled hits
@@ -135,11 +159,147 @@ def esri_metadata(lat, lon):
     return dict(date=d, source_res_m=a.get("SRC_RES"), provider=a.get("NICE_DESC"), max_level=a.get("MaxMapLevel"))
 
 
-def mosaic(lat, lon, r, z):
+def ortho_source(lat, lon):
+    """The municipal orthophoto that may cover this point, or None (Esri)."""
+    if os.environ.get("RADAR_IMAGERY", "auto").lower() == "esri":
+        return None
+    for name, o in ORTHO.items():
+        s, w, n, e = o["bbox"]
+        if s <= lat <= n and w <= lon <= e:
+            return name
+    return None
+
+
+_SSL = None
+
+
+def _ssl_ctx():
+    """GeoSampa's chain (Sectigo) is valid but missing from some Python stores: verify with certifi when present."""
+    global _SSL
+    if _SSL is None:
+        try:
+            import certifi
+            _SSL = ssl.create_default_context(cafile=certifi.where())
+        except Exception:
+            _SSL = ssl.create_default_context()
+    return _SSL
+
+
+def ortho_image(source, x0, y0, x1, y1, w, h):
+    """One picture from a municipal orthophoto service: a Web Mercator box in metres, w x h pixels. BGR array."""
+    o = ORTHO[source]
+    if o["kind"] == "wms":
+        q = dict(SERVICE="WMS", REQUEST="GetMap", VERSION="1.1.1", LAYERS=o["layer"], STYLES="", SRS="EPSG:3857",
+                 FORMAT="image/jpeg", WIDTH=w, HEIGHT=h, BBOX=f"{x0},{y0},{x1},{y1}")
+    else:
+        q = dict(bbox=f"{x0},{y0},{x1},{y1}", bboxSR=3857, imageSR=3857, size=f"{w},{h}", format="jpg", f="image")
+    req = urllib.request.Request(o["url"] + "?" + urllib.parse.urlencode(q), headers=UA)
+    for attempt in range(2):   # fail soon: a scan falls back to Esri when the city's server does not answer
+        try:
+            with urllib.request.urlopen(req, timeout=25, context=_ssl_ctx()) as r:
+                data = r.read()
+            break
+        except Exception:
+            if attempt == 1:
+                raise
+            time.sleep(2)
+    im = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if im is None:
+        raise RuntimeError(f"{source}: the service did not return an image")
+    return im, data
+
+
+def merc_m(lat, lon):
+    """Web Mercator metres of a point."""
+    return lon / 360 * M_WORLD, math.asinh(math.tan(math.radians(lat))) / (2 * math.pi) * M_WORLD
+
+
+def ortho_chunk(source, z, cx, cy):
+    """Path of one cached request: ORTHO_CHUNK zoom-z tiles a side, at twice the pixels (the zoom z+1 grid).
+    Fetched once. Everything shown later (mosaic, close-ups, detail tiles) is cut from these files, so a scan
+    costs the city's server about 25 requests and looking at it costs none."""
+    n, c = 2 ** z, ORTHO_CHUNK
+    p = CACHE / f"{source}{z}" / f"{cx}_{cy}.jpg"
+    if not p.exists():
+        with _CHUNK_LOCK:
+            if not p.exists():
+                p.parent.mkdir(parents=True, exist_ok=True)
+                x0, x1 = cx * c / n * M_WORLD - M_WORLD / 2, (cx + 1) * c / n * M_WORLD - M_WORLD / 2
+                y1, y0 = M_WORLD / 2 - cy * c / n * M_WORLD, M_WORLD / 2 - (cy + 1) * c / n * M_WORLD
+                _, data = ortho_image(source, x0, y0, x1, y1, 512 * c, 512 * c)
+                tmp = p.with_suffix(".tmp")
+                tmp.write_bytes(data)
+                tmp.replace(p)
+                time.sleep(0.3)   # unhurried: these are public municipal servers
+    return p
+
+
+_CHUNK_LOCK = threading.Lock()   # one request at a time to an orthophoto service
+
+
+@functools.lru_cache(maxsize=12)
+def _chunk_px(source, z, cx, cy):
+    return cv2.imread(str(ortho_chunk(source, z, cx, cy)))
+
+
+def ortho_cut(source, z, x0, y0, w, h):
+    """w x h pixels of the zoom z+1 global pixel grid, from (x0, y0), cut from the cached chunks of zoom z."""
+    side = 512 * ORTHO_CHUNK
+    out = np.zeros((h, w, 3), np.uint8)
+    for cx in range(x0 // side, (x0 + w - 1) // side + 1):
+        for cy in range(y0 // side, (y0 + h - 1) // side + 1):
+            t = _chunk_px(source, z, cx, cy)
+            if t is None:
+                continue
+            ax, ay = max(x0, cx * side), max(y0, cy * side)
+            bx, by = min(x0 + w, (cx + 1) * side), min(y0 + h, (cy + 1) * side)
+            out[ay - y0:by - y0, ax - x0:bx - x0] = t[ay - cy * side:by - cy * side, ax - cx * side:bx - cx * side]
+    return out
+
+
+def ortho_patch(source, lat, lon, half_m, z=19):
+    """A close-up from the cached chunks at their own pixel size (half the zoom-z one): (2 * half_m) m of ground."""
+    gx, gy = global_px(lat, lon, z + 1)
+    r = int(half_m / (156543.03392 * math.cos(math.radians(lat)) / 2 ** (z + 1)))
+    im = ortho_cut(source, z, int(gx) - r, int(gy) - r, 2 * r, 2 * r)
+    # The services resample by nearest neighbour, which leaves stair-steps on every edge: a very light blur
+    # (0.6 px) hides them before the close-up is enlarged. It removes no detail a 14 cm pixel holds.
+    if im.size:
+        im = cv2.GaussianBlur(im, (0, 0), 0.6)
+    return im
+
+
+def ortho_mosaic(source, tx0, ty0, tx1, ty1, z):
+    """The zoom-z tile range from an orthophoto service, on the same pixel grid as the Esri mosaic. Each request
+    is ORTHO_CHUNK tiles a side, asked at twice the pixels and area-averaged here (the services resample by
+    nearest neighbour). Raises ValueError when the service has no picture for part of the range."""
+    c, side = ORTHO_CHUNK, 256 * ORTHO_CHUNK
+    chunks = [(cx, cy) for cx in range(tx0 // c, tx1 // c + 1) for cy in range(ty0 // c, ty1 // c + 1)]
+    cx0, cy0 = tx0 // c, ty0 // c
+    big = np.zeros(((ty1 // c - cy0 + 1) * side, (tx1 // c - cx0 + 1) * side, 3), np.uint8)
+    mid, flat = ((tx0 + tx1) // 2 // c, (ty0 + ty1) // 2 // c), 0
+    for cx, cy in chunks:
+        t = cv2.imread(str(ortho_chunk(source, z, cx, cy)))
+        if t is None or float(t.std()) < 3:   # a flat picture: outside the survey, or open sea
+            flat += 1
+            if (cx, cy) == mid or flat > len(chunks) // 2:
+                raise ValueError(f"{source}: no coverage here")
+            continue
+        big[(cy - cy0) * side:(cy - cy0 + 1) * side, (cx - cx0) * side:(cx - cx0 + 1) * side] = \
+            cv2.resize(t, (side, side), interpolation=cv2.INTER_AREA)
+    ox, oy = (tx0 - cx0 * c) * 256, (ty0 - cy0 * c) * 256
+    return big[oy:oy + (ty1 - ty0 + 1) * 256, ox:ox + (tx1 - tx0 + 1) * 256].copy(), len(chunks)
+
+
+def mosaic(lat, lon, r, z, source=None):
+    """source: None or "esri" for Esri tiles, or a key of ORTHO."""
     s, w, n, e = bbox(lat, lon, r + 40)  # margin for gallery crops at the edge
     gx0, gy0 = global_px(n, w, z)
     gx1, gy1 = global_px(s, e, z)
     tx0, ty0, tx1, ty1 = int(gx0 // 256), int(gy0 // 256), int(gx1 // 256), int(gy1 // 256)
+    if source in ORTHO:
+        im, nreq = ortho_mosaic(source, tx0, ty0, tx1, ty1, z)
+        return im, tx0 * 256, ty0 * 256, nreq
     d = CACHE / f"esri{z}"
     d.mkdir(parents=True, exist_ok=True)
 
@@ -706,13 +866,28 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
             on_sites(source, near)
         except Exception as ex:
             log(f"on_sites failed: {ex!r}")
-    esri = esri_metadata(lat, lon)
-    z = int(zoom) if zoom != "auto" else (19 if (esri.get("max_level") or 18) >= 19 else 18)
-    mpp = 156543.03392 * math.cos(math.radians(lat)) / 2 ** z
-    meta["imagery"] = dict(esri, zoom=z, m_per_px=round(mpp, 3))
-    log(f"imagery: zoom {z} ({mpp:.2f} m/px), captured {esri.get('date')} by {esri.get('provider')}")
-
-    im, ox, oy, nt = mosaic(lat, lon, radius, z)
+    # A municipal orthophoto where one covers the point (zoom auto only), else Esri.
+    src, got = (ortho_source(lat, lon) if zoom == "auto" else None), None
+    if src:
+        try:
+            got = mosaic(lat, lon, radius, 19, source=src)
+        except Exception as ex:
+            log(f"imagery: {src} not used ({ex!r}); Esri instead")
+            src = None
+    if src:
+        o, z = ORTHO[src], 19
+        mpp = 156543.03392 * math.cos(math.radians(lat)) / 2 ** z
+        meta["imagery"] = dict(date=o["date"], source_res_m=o["res_m"], provider=o["label"], max_level=z, source=src,
+                               credit=o["credit"], zoom=z, m_per_px=round(mpp, 3))
+        log(f"imagery: {src} ({o['res_m']} m/px source, read at {mpp:.2f} m/px), captured {o['date']}")
+        im, ox, oy, nt = got
+    else:
+        esri = esri_metadata(lat, lon)
+        z = int(zoom) if zoom != "auto" else (19 if (esri.get("max_level") or 18) >= 19 else 18)
+        mpp = 156543.03392 * math.cos(math.radians(lat)) / 2 ** z
+        meta["imagery"] = dict(esri, source="esri", zoom=z, m_per_px=round(mpp, 3))
+        log(f"imagery: zoom {z} ({mpp:.2f} m/px), captured {esri.get('date')} by {esri.get('provider')}")
+        im, ox, oy, nt = mosaic(lat, lon, radius, z)
     log(f"mosaic {im.shape[1]}x{im.shape[0]} from {nt} tiles")
     if on_mosaic is not None:
         try:
@@ -726,7 +901,7 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
     tarps_all = dedupe([o for o in blobs if o["kind"] == "tarp" and o["area_m2"] <= 150], 8)
     tarps = [o for o in tarps_all if o["v_mean"] >= 100]
     meta["tarps_dropped_dark"] = len(tarps_all) - len(tarps)
-    meta["credits"] = []
+    meta["credits"] = [meta["imagery"]["credit"]] if meta["imagery"].get("credit") else []
     det_hits = None
     if use_detector:
         det_hits, meta["detector"] = run_detector(im, ox, oy, z, mpp, log)
@@ -839,7 +1014,7 @@ def scan(lat, lon, radius=500, zoom="auto", out=None, use_s2=True, use_osm=True,
     sites = [o for o in sites if o["dist_m"] <= radius]
     for o in sites:
         o.update(priority=KINDS[o["kind"]]["prio"], rotulo=KINDS[o["kind"]]["rotulo"], checar=KINDS[o["kind"]]["checar"],
-                 source=o.get("source") or ("osm" if "osm" in o else ("sentinel-2" if o["kind"] == "pond" else "esri-imagery")),
+                 source=o.get("source") or ("osm" if "osm" in o else ("sentinel-2" if o["kind"] == "pond" else (meta["imagery"].get("source") or "esri") + "-imagery")),
                  google_maps=f"https://www.google.com/maps?q={o['lat']},{o['lon']}&t=k")
         for k in ("px", "py"):
             o.pop(k, None)
