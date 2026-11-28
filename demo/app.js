@@ -163,8 +163,27 @@
     routeOrder.forEach(function (id, i) {
       var s = byId[id], p = i ? byId[routeOrder[i - 1]] : YOU, L = rlegs && rlegs[i];
       var d = L ? L.distance_m : Math.hypot(s.mx - p.mx, s.my - p.my);
+      var path = L && L.path ? L.path.map(function (q) { return toWorld(q[0], q[1]); }) : null;
+      // The scanner routes from the rounded point (up to ~80 m from the spot, which stays in this page), so the
+      // first leg's path can start on another street. Start it where it passes closest to the spot instead,
+      // and measure the walk from there.
+      if (!i && path && path.length) {
+        // nearest point on the path's segments, not only its vertices (a long straight street has none near the spot)
+        var k = 0, best = Math.hypot(path[0].x - YOU.x, path[0].y - YOU.y), foot = path[0];
+        for (var j0 = 1; j0 < path.length; j0++) {
+          var a = path[j0 - 1], b2 = path[j0], vx = b2.x - a.x, vy = b2.y - a.y, vv = vx * vx + vy * vy;
+          var t = vv ? Math.max(0, Math.min(1, ((YOU.x - a.x) * vx + (YOU.y - a.y) * vy) / vv)) : 0;
+          var f = { x: a.x + t * vx, y: a.y + t * vy }, e = Math.hypot(f.x - YOU.x, f.y - YOU.y);
+          if (e < best) { best = e; k = j0; foot = f; }
+        }
+        path = [foot].concat(path.slice(k));
+        var len = best;
+        for (var j = 1; j < path.length; j++) len += Math.hypot(path[j].x - path[j - 1].x, path[j].y - path[j - 1].y);
+        len += Math.hypot(s.x - path[path.length - 1].x, s.y - path[path.length - 1].y);
+        d = len * SIDE;
+      }
       legs[id] = { n: i + 1, d: d, b: bearing(s.mx - p.mx, s.my - p.my), prev: i ? routeOrder[i - 1] : null };
-      if (L && L.path) routePaths[id] = L.path.map(function (q) { return toWorld(q[0], q[1]); });
+      if (path) routePaths[id] = path;
       routeLen += d;
     });
     roundMin = Math.round(routeLen / 75 + sites.length * 5);
@@ -1887,7 +1906,7 @@
     var rows = '';
     if (c.dengue) {
       var g = c.dengue;
-      rows += '<li><span class="ctx-k">Dengue em ' + esc(g.city) + '</span><span class="ctx-v">' +
+      rows += '<li><span class="ctx-k">Dengue · ' + esc(g.city) + '</span><span class="ctx-v">' +
         (g.level ? 'Nível ' + g.level + ' de 4' + (INFODENGUE_COR[g.level] ? ' (' + INFODENGUE_COR[g.level] + ')' : '') : 'Sem nível') +
         (g.cases != null ? ' · ' + g.cases + (g.cases === 1 ? ' caso notificado' : ' casos notificados') + ' na semana' : '') + '</span>' +
         '<span class="ctx-s">InfoDengue (Fiocruz e FGV), semana epidemiológica ' + esc(g.week) + '. Dado da cidade inteira, não deste bairro. <a href="https://info.dengue.mat.br/" target="_blank" rel="noopener">info.dengue.mat.br</a></span></li>';
@@ -2272,7 +2291,7 @@
       return head + '<li><button class="wl' + (id === cur ? ' is-current' : '') + (d ? ' is-done' : '') + '" data-id="' + id + '">' +
         '<span class="wl-n">' + leg.n + '</span>' +
         '<span class="wl-img" style="background-image:url(' + BASE + s.crop + ')"></span>' +
-        '<span class="wl-txt"><b>' + s.label + '</b><small>Imóvel ' + leg.prop + ' · ' + leg.line + ' m ' + dirName(leg.b) + (nearOf(s) ? ' · ' + esc(nearOf(s)) : '') + (s.priority === 1 ? ' · checar primeiro' : '') + '</small></span>' +
+        '<span class="wl-txt"><b>' + s.label + '</b><small>Imóvel ' + leg.prop + ' · ' + leg.line + ' m ' + dirName(leg.b) + (leg.prev ? ' da anterior' : ' da partida') + (nearOf(s) ? ' · ' + esc(nearOf(s)) : '') + (s.priority === 1 ? ' · checar primeiro' : '') + '</small></span>' +
         '<span class="wl-st' + (d ? ' st-' + d : '') + '">' + (d ? icon(def(d, 'agent').icon) + STATUS_TXT[d] : (id === cur ? 'Próxima' : '')) + '</span>' +
         '</button></li>';
     }).join('');
@@ -2580,7 +2599,8 @@
     'São Paulo|SP': 'Em São Paulo: telefone 156, Portal SP156 ou o atendimento SP156 no WhatsApp (opção "Foco de dengue").',
     'Porto Alegre|RS': 'Em Porto Alegre: telefone 156, o site do 156 ou o aplicativo 156+POA.',
     'Belo Horizonte|MG': 'Em Belo Horizonte: telefone 156, o aplicativo BHSIM ou o portal de serviços. A denúncia pode ser anônima.',
-    'Vitória|ES': 'Em Vitória: telefone 156.'
+    'Vitória|ES': 'Em Vitória: telefone 156.',
+    'Rio de Janeiro|RJ': 'No Rio de Janeiro: Central 1746, por telefone, site ou aplicativo.'
   };
   function channelLine() {
     var p = D && D.place, k = p ? p.city + '|' + p.state : '';
