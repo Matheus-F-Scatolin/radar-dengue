@@ -937,3 +937,25 @@ to a golden-hour render, low FPV camera), "high fidelity, but using Rio de Janei
 - **Known wrong.** Heights without a tag are a guess. GLO-30 is a surface model, lowered under dense flat
   footprints only. Trees near the camera read as stylised. The statue is lofted forms with no face, shown from behind. Wings are three
   fixed fans, not motion blur. Not checked on a phone.
+
+## "A tampa" as a film (28 Nov 2026)
+
+The owner asked for the landing page as a running video, very close to it, with one change: the cards must not
+scroll past, since nobody can read a moving card in a video. They hold still; the next one rises from below and
+pushes the last one out, quickly, so each card is still for almost all of its time on screen.
+
+- **Same scene, a clock instead of the scroll.** `prototypes/7-tampa/filme.html` loads the page's own `app.js`;
+  `filme.js` sets `window.TAMPA_FILM` first, and `app.js` then reads T (screens scrolled) from a timeline in seconds
+  (`KEYS`, monotone cubic, so the camera never stops dead at a key) and skips its scroll smoothing. Without
+  `TAMPA_FILM` the page behaves as before. The film always uses the high-quality city and ignores reduced motion.
+- **Cards.** The copy is index.html's, without the scroll hint and the CTA's two links, sized for a 1920x1080 frame
+  (`filme.css`, one design pixel = `--u`). `CARDS` gives each card's in and out in seconds; when one card's in is
+  the last one's out, it pushes it: both move together by half of each height plus a gap, in 0.7 s (cubic in-out).
+  A card on its own slides 70 px and fades. Each card holds 4 to 9 s, about the time to read it.
+- **The drop plays at its own speed.** Around it the timeline follows `DROP_KEYS` and `DROP_K`, so the drop forms,
+  falls and splashes in real time.
+- **96 s at 30 fps.** `record.cjs` serves the repo, opens the film in headless Chromium, holds the clock at each
+  frame and draws exactly one frame per screenshot (`TAMPA_FILM.manual`), then ffmpeg makes `filme.mp4` (H.264,
+  CRF 18). Frames go to `frames/` (gitignored) and a stopped run resumes. In a cloud container with no GPU it took
+  about 1 s a frame with three browsers.
+- **Credits.** The mosquito model is CC BY 4.0, so the last seconds carry a short credit line under the CTA.

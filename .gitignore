@@ -42,3 +42,6 @@ prototypes/11-rio/data/mask.png
 
 # Scan speed experiments: saved mosaics (Esri pixels), exported models and timings stay local
 scanner/speed/out/
+
+# Film of the landing page: the rendered frames stay local
+prototypes/7-tampa/frames/
