@@ -10,17 +10,21 @@ optional callbacks, `on_mosaic` and `on_sites`, that feed the live progress belo
 .venv/bin/python -I api/server.py            # --port 8765 by default
 ```
 
-Open <http://localhost:8765/>. The server also serves `demo/`, so nothing else needs to run. The same folder is
-at `/demo/`, and `/prototypes/` serves the landing page prototypes: the landing page is
-<http://localhost:8765/prototypes/7-tampa/>, and its buttons open the demo on this server.
-It loads the pool and water-tank detectors at start-up (about 5 s, log line "detector models loaded"),
-so the first scan does not pay for it.
+Open <http://localhost:8765/>: it redirects to the landing page, <http://localhost:8765/prototypes/7-tampa/>,
+whose buttons open the demo on this server. The server also serves `demo/` at `/demo/`, so nothing else needs to
+run, and `/prototypes/` serves the landing page prototypes. The platform page, an unofficial alternative to the
+landing page, is <http://localhost:8765/prototypes/8-el-nino/>.
+It loads the pool and water-tank detectors at start-up (about 5 s locally, about 30 s on a cold Cloud Run
+instance; log line "detector models loaded"). A scan asked for meanwhile starts at once and waits for the
+models only when its aerial image is ready for them.
 Opening `demo/index.html` from disk still works: the example plays from `demo/shared/`, and any other
 point is sent to `http://127.0.0.1:8765` (CORS is open for that case).
 
-A new point takes about 2 minutes the first time (Esri tiles, detectors, Sentinel-2, OSM and business
-registers, about 10 Landsat scenes). Measured on 17 Nov 2026: a fresh point in São Paulo took 108 s; the
-Venda Nova example, 109 s. The aerial image shows as soon as the mosaic exists, and the places pop in as
+A new point takes under a minute the first time (Esri tiles, detectors, Sentinel-2, OSM and business
+registers, about 10 Landsat scenes). These sources run at the same time, so the scan lasts about as long as
+the slowest one, usually Overpass. Measured on 26 Nov 2026 with the scanner alone, Esri tiles already cached,
+four points at 500 m: 36–55 s (the same points scanned one stage after another: 87–351 s, the slowest
+waiting on an Overpass timeout). The aerial image shows as soon as the mosaic exists, and the places pop in as
 each source finishes (see "Live progress").
 The same point again is instant: results are cached in `api/cache/` (gitignored).
 
@@ -79,11 +83,12 @@ While a scan runs, `GET /scan` answers `202` with:
 |---|---|
 | `status`, `stage`, `elapsed_s`, `stage_s`, `key` | Job state (`queued` while another scan runs, then `running`), the current stage key (`image`, `pool`, `pond`, `osm`, `heat`, `low`, `build`), seconds since it started and since the stage started, the cache key. A stage moves on when the scanner finishes a batch (`image` → `pond`, `sentinel-2` → `osm`, `places` → `heat`), not on log text. |
 | `ahead` | Only while `queued`: how many scans started or queued before this one. |
-| `image` | `null` until the mosaic exists, then `{src: "aerial.jpg", side_m, px}`. `aerial.jpg` is already written and can be fetched from `/scans/<key>/aerial.jpg`; it is the same square the final JSON uses. |
+| `image` | `null` until the mosaic exists, then `{src: "aerial.jpg", side_m, px, zoom}`. `zoom` is the Esri zoom the scan got (19, or 18 where Esri has nothing sharper); the demo warns at once below 19, since the detectors do not run there. `aerial.jpg` is already written and can be fetched from `/scans/<key>/aerial.jpg`; it is the same square the final JSON uses. |
 | `sites` | Places found so far, each `{kind, group, priority, lat, lon, x, y, batch}`. `x`, `y` and `group` are computed as in the final JSON, so a pin sits at the same spot before and after. `batch` is the 1-based index into `batches`. Only places within the scan radius (the final list's filter). |
-| `batches` | One `{source, n}` per finished source, in order: `image` (pools, water tanks; tarps if on), `sentinel-2` (ponds), `osm`, `places` (register points OSM does not already have). A source that fails sends no batch. |
+| `batches` | One `{source, n}` per finished piece, in the order they ended: `places` (register points; without the ones OSM has when OSM was back first), `osm`, `detector` (one per detector run: pools, then water tanks), `image` (what the detector batches did not carry: tarps if on, or the colour pipeline's pools without the detector), `sentinel-2` (ponds). Each is sent as soon as it ends, so the order varies: the registers are local and end first, Overpass can take a minute, the detectors take about two minutes on Cloud Run's CPU. Batches that end before the aerial mosaic are added when it arrives. A source that fails sends no batch. |
 
-The final list can still differ a little: it is the same places, sorted and given ids. The demo matches
+The final list can still differ a little: it is the same places, sorted and given ids, less any register point
+that OSM also has within 40 m when Overpass answered after the registers. The demo matches
 partial and final pins by kind, lat and lon (6 decimals), keeps the pins it already showed, and fades out
 any the final list does not have. Partial sites are never logged.
 
@@ -135,6 +140,9 @@ any the final list does not have. Partial sites are never logged.
   places within 500 m of it; a page-made route still starts at the rounded point.
 - The request log prints the path only, never the query string. The job log prints no coordinates or
   cache keys (checked on 17 Nov 2026 after a live scan).
+- With `RADAR_MODAL_APP` set, the detectors run on Modal: the scan sends the Esri tiles of the scan area, the
+  rounded point and the radius. The container decodes the tiles in memory and writes nothing to disk. Modal
+  holds a call's inputs and result on its side for a while after the call; how long was not checked.
 - What someone types in the search box is sent to Photon (or Nominatim on the fallback) to find it, and kept
   only in memory. Only queries of 3 or more characters are sent.
 

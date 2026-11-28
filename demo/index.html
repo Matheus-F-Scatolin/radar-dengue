@@ -18,7 +18,7 @@
 
   <header class="topbar">
     <button class="icon-btn back" id="backBtn" aria-label="Voltar" hidden></button>
-    <a class="brand" id="homeLink" href="../prototypes/8-el-nino/index.html" aria-label="Radar Dengue, voltar à página inicial">
+    <a class="brand" id="homeLink" href="../prototypes/7-tampa/index.html" aria-label="Radar Dengue, voltar à página inicial">
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-name">Radar Dengue</span>
     </a>
@@ -255,6 +255,18 @@
       <div class="sheet-grip" aria-hidden="true"></div>
       <button class="icon-btn sheet-x" data-close aria-label="Fechar"><span class="ic-slot" data-icon="close"></span></button>
       <div class="sheet-body" id="sheetBody"></div>
+    </div>
+  </div>
+
+  <div class="lowres" id="lowRes" hidden>
+    <div class="lowres-card" role="alertdialog" aria-modal="true" aria-labelledby="lowResTitle" aria-describedby="lowResMsg">
+      <h2 id="lowResTitle">Sem imagem de alta resolução aqui</h2>
+      <p id="lowResMsg">A demo não tem acesso a imagens de satélite de alta resolução para esta região. Sem elas, as piscinas são procuradas só pela cor e as caixas-d'água quase não aparecem.</p>
+      <p class="muted">O exemplo, em Venda Nova (Belo Horizonte), mostra o scan completo.</p>
+      <div class="row-btns">
+        <button class="btn btn-outline grow" id="lowResGo">Seguir mesmo assim</button>
+        <button class="btn btn-primary grow" id="lowResDemo">Ver o exemplo</button>
+      </div>
     </div>
   </div>
 

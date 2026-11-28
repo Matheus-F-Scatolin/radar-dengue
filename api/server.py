@@ -1,8 +1,8 @@
 """Local backend for the Radar Dengue demo: scan any point, walking route by street, place names.
 
 Run:  .venv/bin/python -I api/server.py [--port 8765]
-Then open http://localhost:8765/ (the demo is served from demo/), or the landing page at
-http://localhost:8765/prototypes/7-tampa/ (its buttons open the demo at /demo/, on this same server).
+Then open http://localhost:8765/: it redirects to the landing page, prototypes/7-tampa/, whose buttons open the
+demo at /demo/ on this same server. The platform page, an unofficial alternative, is at /prototypes/8-el-nino/.
 
 Endpoints
   GET  /scan?lat=&lon=&radius=500   202 + progress while the scan runs, 200 + the demo JSON when done
@@ -44,14 +44,15 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scanner"))
 import scan as scanner  # noqa: E402  (scanner/scan.py; its on_mosaic and on_sites callbacks feed live progress)
-from context import RES, _grid, context  # noqa: E402
+from context import RES, _grid  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flood  # noqa: E402  (api/flood.py: terrain, waterways and streets for the flood app)
 
 DEMO = ROOT / "demo"
-CACHE = Path(__file__).resolve().parent / "cache"
-UA = {"User-Agent": "radar-dengue-prototype/0.1 (hackathon demo; local)"}
+# RADAR_CACHE moves the scan cache, e.g. to a Cloud Storage mount on Cloud Run (deploy/README.md).
+CACHE = Path(os.environ.get("RADAR_CACHE") or Path(__file__).resolve().parent / "cache")
+UA = {"User-Agent": "radar-dengue-prototype/0.1 (hackathon demo)"}
 ROUND = 3            # decimals kept from a shared point (~110 m)
 AERIAL_PX = 4096     # the scan square at about the zoom-19 pixel size (0.3 m): nothing the mosaic has is thrown away
 CROP_PX = 720        # close-ups; from a municipal orthophoto they are cut at its own resolution (10-15 cm)
@@ -105,10 +106,10 @@ STRATEGIC_SRC = {
     "pbh-atividade-economica": ("Prefeitura de Belo Horizonte", "Consta no cadastro de atividades econômicas da prefeitura"),
     "overture": ("Overture Maps", "Consta no Overture Maps Places"),
 }
-DATA_V = 6           # 6: municipal orthophotos, 4096 px aerial, 720 px close-ups, image.tiles.
-                     # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
+DATA_V = 7           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
                      # reflectance; 4: no colour tarps without the detector, sentinel2_note, detector reason;
-                     # 5: copy in Portuguese)
+                     # 5: copy in Portuguese; 6: fp16 detector, which moves a few water-tank hits;
+                     # 7: municipal orthophotos, 4096 px aerial, 720 px close-ups, image.tiles)
 STAGES = ["image", "pool", "tarp", "pond", "osm", "heat", "low", "build"]
 
 
@@ -175,7 +176,6 @@ def http_json(url, throttle, timeout=30):
 # now, so the app says so next to the list.
 
 CARE_R = 3000
-CARE_OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 CARE_T = Throttle(2.0)
 _care_cache = {}
 _CARE_KINDS = [   # first match wins
@@ -208,18 +208,11 @@ def care_units(lat, lon):
     # exact tags, not a regex: the public Overpass servers answer this in under a minute, a regex often times out
     tags = ("amenity=hospital", "amenity=clinic", "amenity=doctors", "healthcare=hospital", "healthcare=clinic", "healthcare=centre")
     q = "[out:json][timeout:60];(" + "".join(f"nwr{a}[{t}];" for t in tags) + ");out center tags 400;"
-    data, err = None, None
-    for url in CARE_OVERPASS:
-        try:
-            CARE_T.wait()
-            req = urllib.request.Request(url, data=urllib.parse.urlencode(dict(data=q)).encode(), headers=UA)
-            with urllib.request.urlopen(req, timeout=90) as r:
-                data = json.loads(r.read())
-            break
-        except Exception as e:   # the main instance often answers 502/504 under load
-            err = e
-    if data is None:
-        raise RuntimeError(f"overpass: {type(err).__name__}")
+    CARE_T.wait()
+    try:   # scanner's policy: a fast 502/504 is tried once more, a timeout is not
+        data = json.loads(scanner.overpass(urllib.parse.urlencode(dict(data=q)).encode()))
+    except Exception as e:
+        raise RuntimeError(f"overpass: {type(e).__name__}") from None
     units, seen = [], set()
     for el in data.get("elements", []):
         tags = el.get("tags") or {}
@@ -667,7 +660,7 @@ def drop_scan(lat, lon, r):
 
 # ---------- scan jobs ----------
 
-JOBS, JOBS_LOCK = {}, threading.Lock()
+JOBS, JOBS_LOCK = {}, threading.RLock()   # re-entrant: scan_status calls job.progress() while holding it
 SCAN_LOCK = threading.Lock()   # one scan at a time: Esri, Planetary Computer and Overpass stay unhurried
 
 
@@ -679,6 +672,9 @@ class Job:
         # Live progress: the aerial square once the mosaic exists, and the places each source found so far.
         # Lists are replaced, never changed in place, so a progress reply never sees half an update.
         self.out, self.square, self.image, self.partial, self.batches = None, None, None, [], []
+        self.mosaic = None   # (im, ox, oy, z) from on_mosaic: build_scan reuses it instead of reading the tiles again
+        # Batches that end before the mosaic (OSM and the registers often do) wait here: x, y need its square.
+        self.early, self.sites_lock = [], threading.Lock()
 
     def set_stage(self, s):
         self.stage, self.stage_t = s, time.monotonic()
@@ -687,6 +683,8 @@ class Job:
         """scan() and context() progress lines -> stage keys. Nothing is printed. The image stage ends with its
         batch (on_sites), not with a log line: "detector not used" comes before the pools are found."""
         m = str(msg)
+        if m.startswith(("detector:", "modal ")):  # where the detectors ran and how long; counts only, no places
+            log(m)
         if m.startswith("mosaic"):
             self.set_stage("pool")
         elif m.startswith("sentinel-2"):   # done or failed
@@ -699,18 +697,30 @@ class Job:
     def on_mosaic(self, im, ox, oy, z, mpp):
         """Write aerial.jpg as soon as the mosaic exists, so the page can show it while the scan goes on."""
         # meta["imagery"]["m_per_px"] is rounded to 3 decimals and build_scan uses that: same here, same square
+        self.mosaic = (im, ox, oy, z)
         sq = aerial_square(im, ox, oy, z, round(mpp, 3), self.lat, self.lon, self.r)
         write_aerial(self.out, im, sq)
-        self.square = sq
-        self.image = dict(src="aerial.jpg", side_m=round(sq["side_m"], 1), px=AERIAL_PX)
+        with self.sites_lock:
+            self.square = sq
+            for source, pts in self.early:
+                self._add_sites(source, pts)
+            self.early = []
+            # zoom: the page warns at once when the area has no zoom-19 imagery (the detectors need it)
+            self.image = dict(src="aerial.jpg", side_m=round(sq["side_m"], 1), px=AERIAL_PX, zoom=z)
 
     def on_sites(self, source, pts):
-        """A source is final: keep its places (kind, group, lat, lon, x, y as in the demo JSON). Never logged."""
+        """A source is final: keep its places (kind, group, lat, lon, x, y as in the demo JSON). Never logged.
+        Called from the scan's source threads, one at a time; before the mosaic exists the batch waits."""
         if source == "image":
             self.set_stage("pond")
+        with self.sites_lock:
+            if self.square is None:
+                self.early.append((source, pts))
+            else:
+                self._add_sites(source, pts)
+
+    def _add_sites(self, source, pts):
         sq = self.square
-        if sq is None:
-            return
         new = []
         for s in pts:
             x, y = site_xy(s["lat"], s["lon"], sq)
@@ -736,13 +746,19 @@ class Job:
             self.set_stage("image")
             log("scan started")
             try:
-                build_scan(self)
+                build_scan(self, route=False)
                 self.status = "done"
                 log(f"scan done in {time.monotonic() - self.t0:.0f} s")
             except Exception as ex:
                 self.status, self.error = "error", repr(ex)[:200]
                 log("scan failed: " + type(ex).__name__)
                 traceback.print_exc(limit=3)
+            finally:
+                self.mosaic = None
+
+
+def write_crop(path, crop):
+    cv2.imwrite(str(path), cv2.resize(crop, (360, 360), interpolation=cv2.INTER_CUBIC), [cv2.IMWRITE_JPEG_QUALITY, 84])
 
 
 def aerial_square(im, ox, oy, z, mpp, lat, lon, r):
@@ -785,29 +801,36 @@ def detector_reason(det):
     return "detector não carregado" if det.get("error") else "detector não usado"
 
 
-def build_scan(job, out=None):
+def build_scan(job, out=None, route=True):
+    """Scan the job's point and write demo.json, aerial.jpg, the overlays and the crops in `out`. route=False leaves
+    demo.json's route empty: a live scan's page keeps only the places within 500 m of the exact spot, so it asks
+    POST /route for its own list anyway (demo/app.js setData), and the server's route only cost time."""
     lat, lon, r = job.lat, job.lon, job.r
     out = Path(out) if out else CACHE / job.key
     (out / "crops").mkdir(parents=True, exist_ok=True)
     job.out = out
     # scan.py v2 defaults: detectors on, business registers on, tarps off. The detector models stay loaded in
-    # this process between scans (scan.detector_model() keeps them).
-    res = scanner.scan(lat, lon, r, out=out, use_context=False, log=job.on_log,
-                       on_mosaic=job.on_mosaic, on_sites=job.on_sites)
+    # this process between scans (scan.detector_model() keeps them). scan() runs the area context beside the
+    # other sources and records a failure in meta["contexto"]["error"].
+    # write_files=False: none of scan()'s own files (sites.json, map.jpg, ...) is served, and on Cloud Run each
+    # file written to the cache mount costs about 80 ms.
+    res = scanner.scan(lat, lon, r, out=out, use_context=True, log=job.on_log,
+                       on_mosaic=job.on_mosaic, on_sites=job.on_sites, write_files=False)
     meta = res["meta"]
+    arrays = res.get("context_arrays")
     # Places to check: what the image shows (pools, water tanks, ponds; OSM points are skipped here) and the
     # strategic points (OSM plus business registers), which scan() lists apart under `strategic`.
     raw = [s for s in res["sites"] if s.get("source") != "osm"] + list(res.get("strategic") or [])
-    try:
-        meta["contexto"], arrays = context(lat, lon, r, out, log=job.on_log)
-    except Exception as ex:
-        meta["contexto"], arrays = dict(error=repr(ex)[:300]), None
     job.set_stage("build")
 
     img = meta["imagery"]
     z, mpp = img["zoom"], img["m_per_px"]
     ortho = img.get("source") if img.get("source") in scanner.ORTHO else None
-    im, ox, oy, _ = scanner.mosaic(lat, lon, r, z, source=ortho)   # cached by the scan: no new requests
+    mos, job.mosaic = job.mosaic, None   # a finished Job stays in JOBS: it must not keep the image (about 50 MB)
+    if mos is not None and mos[3] == z:
+        im, ox, oy, _ = mos
+    else:
+        im, ox, oy, _ = scanner.mosaic(lat, lon, r, z, source=ortho)   # tiles are cached by the scan: no new requests
     sq = aerial_square(im, ox, oy, z, mpp, lat, lon, r)
     x0, y0, half, side_m = sq["x0"], sq["y0"], sq["half"], sq["side_m"]
     if job.square != sq:   # a live job wrote the same square when the mosaic came in
@@ -828,6 +851,10 @@ def build_scan(job, out=None):
         how = "Visto por um detector na imagem aérea." if s.get("source") == "detector" else "Visto pela cor na imagem aérea."
         return how, f"{img_source}, {img_date or 'data desconhecida'}"
 
+    # Crops and overlays are written 16 at a time: on Cloud Run each file in the cache mount takes about 80 ms to
+    # upload, one by one that was 8 s for 100 crops. demo.json is written last, once they all exist.
+    writer = cf.ThreadPoolExecutor(16, thread_name_prefix="write")
+    writes = []
     sites, crop_jobs = [], []
     for s in raw:
         kind = s["kind"]
@@ -850,22 +877,23 @@ def build_scan(job, out=None):
                           lat=s["lat"], lon=s["lon"], x=round(x, 4), y=round(y, 4), bearing=round(bearing, 1),
                           crop=f"crops/{s['id']}.jpg", crop_m=2 * cm))
 
-    def write_crop(job):
-        sid, slat, slon, cm, crop = job
+    def save_crop(sid, crop):
+        if crop.shape[:2] != (CROP_PX, CROP_PX):
+            crop = cv2.resize(crop, (CROP_PX, CROP_PX), interpolation=cv2.INTER_CUBIC)
+        if ortho:   # a mild unsharp mask: edges read crisper at this enlargement, nothing is added
+            crop = cv2.addWeighted(crop, 1.5, cv2.GaussianBlur(crop, (0, 0), 3), -0.5, 0)
+        cv2.imwrite(str(out / "crops" / f"{sid}.jpg"), crop, [cv2.IMWRITE_JPEG_QUALITY, 88])
+
+    # The orthophoto patches are read one at a time (cached requests; a miss must not turn into parallel requests
+    # to a city's server); resizing and writing go to the pool.
+    for sid, slat, slon, cm, crop in crop_jobs:
         if ortho:   # twice the pixels of the mosaic the detectors read, from the same cached requests
             try:
                 crop = scanner.ortho_patch(ortho, slat, slon, cm, z)
             except Exception:
                 pass
         if crop.size:
-            if crop.shape[:2] != (CROP_PX, CROP_PX):
-                crop = cv2.resize(crop, (CROP_PX, CROP_PX), interpolation=cv2.INTER_CUBIC)
-            if ortho:   # a mild unsharp mask: edges read crisper at this enlargement, nothing is added
-                crop = cv2.addWeighted(crop, 1.5, cv2.GaussianBlur(crop, (0, 0), 3), -0.5, 0)
-            cv2.imwrite(str(out / "crops" / f"{sid}.jpg"), crop, [cv2.IMWRITE_JPEG_QUALITY, 88])
-
-    for job_ in crop_jobs:
-        write_crop(job_)
+            writes.append(writer.submit(save_crop, sid, crop))
 
     counts, groups, by_source = {}, {}, {}
     for s in sites:
@@ -877,16 +905,19 @@ def build_scan(job, out=None):
     ctx = meta.get("contexto", {})
     has_heat = arrays is not None and arrays.get("anom") is not None
     if arrays is not None:
-        draw_overlays(out, arrays, lat, lon, r, z, ox + x0, oy + y0, 2 * half)
+        writes.append(writer.submit(draw_overlays, out, arrays, lat, lon, r, z, ox + x0, oy + y0, 2 * half))
 
     try:
         place = place_name(lat, lon)
     except Exception:
         place = dict(name="Esta área", city="", state="")
-    try:
-        route = route_cached([lat, lon], [[s["lat"], s["lon"]] for s in sites])
-    except Exception as ex:
-        route = dict(source="error", error=type(ex).__name__)
+    if route:
+        try:
+            route = route_cached([lat, lon], [[s["lat"], s["lon"]] for s in sites])
+        except Exception as ex:
+            route = dict(source="error", error=type(ex).__name__)
+    else:
+        route = None
 
     s2 = meta.get("sentinel2", {})
     finder = ("Piscinas e caixas-d'água: detectores treinados" if det.get("used")
@@ -926,6 +957,11 @@ def build_scan(job, out=None):
         sites=sites,
         route=route,
     )
+    try:
+        for w in writes:
+            w.result()   # an error writing a crop or an overlay fails the scan, as before
+    finally:
+        writer.shutdown(wait=True)
     tmp = out / "demo.json.tmp"
     tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     tmp.replace(out / "demo.json")
@@ -1018,8 +1054,10 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(DEMO), **kw)
 
-    # The demo is the site root; /demo/ is the same folder (the landing page links there) and /prototypes/ serves
-    # the landing page prototypes, so one server runs both and the demo finds its API on the same origin.
+    # "/" redirects to the landing page (LANDING). The demo is at /demo/ and /prototypes/ serves the landing page
+    # prototypes, so one server runs both and the demo finds its API on the same origin. Other root paths still
+    # map to demo/, as before.
+    LANDING = "/prototypes/7-tampa/"
     MOUNTS = (("/demo/", DEMO), ("/prototypes/", ROOT / "prototypes"), ("/enchentes/", ROOT / "enchentes"))
 
     def translate_path(self, path):
@@ -1072,6 +1110,12 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path)
         qs = urllib.parse.parse_qs(u.query)
+        if u.path in ("/", "/index.html"):
+            self.send_response(302)
+            self.send_header("Location", self.LANDING)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         try:
             if u.path == "/scan":
                 lat, lon = round_point(_num(qs, "lat", -60, 60), _num(qs, "lon", -180, 180))
@@ -1196,27 +1240,46 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def warm_models():
-    """Load the detector models once at start-up (about 5 s), so the first scan does not wait for them."""
+def _warm_pysheds():
     try:
-        with SCAN_LOCK:
-            scanner.detector_model()
+        import pysheds.grid  # noqa: F401
+        log("pysheds loaded")
+    except Exception as ex:
+        log(f"pysheds not loaded ({type(ex).__name__})")
+
+
+def _warm_detector():
+    try:
+        scanner.detector_model()
         log("detector models loaded")
     except Exception as ex:
         log(f"detector models not loaded ({type(ex).__name__}); scans fall back to the colour rule")
 
 
+def warm_models():
+    """Load the detector models and pysheds at start-up, each in its own thread, so a scan seldom waits for them.
+
+    Importing pysheds compiles or loads its numba functions (about 60 s cold, about 2 s from the cache the
+    Docker image ships). The detector load (import torch, import rfdetr, build both models) takes about 30 s on a
+    cold Cloud Run instance. Neither holds SCAN_LOCK: a scan asked for meanwhile starts at once (mosaic, OSM,
+    registers, area context) and only blocks in scan.run_detector(), on detector_model()'s own lock, if the
+    models are still loading when its mosaic is ready.
+    """
+    for target in (_warm_pysheds, _warm_detector):
+        threading.Thread(target=target, daemon=True).start()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT") or 8765))   # Cloud Run sets PORT
     ap.add_argument("--host", default="127.0.0.1")
     a = ap.parse_args()
-    CACHE.mkdir(exist_ok=True)
+    CACHE.mkdir(parents=True, exist_ok=True)
     # A map view asks for 20 to 40 tiles at once (map tiles pass through here); the default backlog of 5
     # refused some of them.
     ThreadingHTTPServer.request_queue_size = 128
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
-    threading.Thread(target=warm_models, daemon=True).start()
+    warm_models()
     log(f"Radar Dengue demo on http://localhost:{a.port}/")
     try:
         srv.serve_forever()

@@ -672,6 +672,221 @@ sequence because it is one app.
 - **Untested.** A real phone, real geolocation, a screen reader, a failed refetch on a slow network. At 360 px
   the legend takes five rows and the address list opens over the main button.
 
+## "A tampa" is the default landing page; the platform page is an unofficial second option (24 Nov 2026)
+
+Owner, 24 Nov 2026: the story, `prototypes/7-tampa/`, is the default landing page, and the platform page,
+`prototypes/8-el-nino/`, stays as a second, unofficial option. This changes the navigation section above.
+
+- **`/` redirects to the landing page** (302 to `/prototypes/7-tampa/`, in `api/server.py`). Until now `/` served
+  the app; the app is at `/demo/`, where every landing page already linked. A query string on `/` is dropped.
+- **The app's "home" is the landing page.** The brand in the top bar and the link on the last screen go to
+  `7-tampa/`, labelled "Voltar à página inicial"; with `from=historia` they go to its `#cta`, as before. Only a
+  person who arrived from the platform page (`from=plataforma`, now on every link from it into the app) is sent
+  back there, labelled "Voltar à plataforma".
+- **The platform page stays reachable** from the landing page's footer line and from `prototypes/index.html`,
+  where it is marked as an unofficial alternative. Its own content is unchanged.
+
+## The scroll plays the drop (24 Nov 2026)
+
+Owner: the drop in the Earth-to-tank scene felt like a separate clip, and it glitched at times. It ran on its own
+clock: crossing T 8.62 started it, and it then played for 3.3 s whatever the scroll did. Scrolling fast skipped it,
+pausing let it run on, and the dark's lift waited on both the scroll and that clock.
+
+- **The drop's age is a function of the scroll.** `dropAge(T)` in `app.js` maps T to seconds into water.js's
+  timeline (forms 0.6 s, falls 0.7 s, hits at 1.3 s); app.js passes `dropAt = time - age`, so water.js is
+  unchanged and the ripples follow the scroll too. Scrubbing back puts the drop back in the air.
+- **The in-frame part of the fall gets the most scroll.** On wide screens the drop forms above the frame, so
+  forming takes 0.06 screens and the first half of the fall 0.08; the last 0.35 s of the fall, in frame, takes
+  0.2 screens (T 8.76 to 8.96). After the hit, 4 s of splash and ripples per screen.
+- **The dark lifts from the scroll alone**, over the T where the drop is 1.7 to 3.3 s old (T 9.06 to 9.46).
+- If the visitor stops scrolling mid-fall, the drop stops in the air, like every other beat. Reduced motion
+  still shows no drop.
+
+## Deploy on Cloud Run (26 Nov 2026)
+
+Owner: deploy the landing pages and the scan engine on the new Google Cloud project `radar-dengue-515913`.
+Details and commands in `deploy/README.md`.
+
+- **One Cloud Run service** (`radar-dengue`, São Paulo) runs `api/server.py` as it runs locally: pages, app and
+  API on one origin, so no front-end change. The server now reads `PORT` and `RADAR_CACHE` from the environment.
+- **One instance at most, CPU always on.** Scan jobs and their progress live in memory, one scan runs at a time,
+  and a scan runs in a background thread between the page's polls.
+- **Scan cache in a private Cloud Storage bucket** mounted at `RADAR_CACHE`, so finished scans survive restarts.
+  Esri tiles stay on the instance's own disk and never reach the bucket, the image or git.
+- **Detector weights and place-register extracts are baked into the image** (not into git): `.dockerignore` and
+  `.gcloudignore` let exactly those through.
+- **CPU only, 8 vCPU.** Measured live: the Venda Nova example took 381 s, 120 s in the detectors; the rest is
+  imagery and open-data downloads. Cloud Run has no GPU in São Paulo.
+- **Min instances 0** by default (cold start on the first visit after idle); one warm instance around judging.
+
+## Scans run their sources at the same time; the detector runs in float16 (26 Nov 2026)
+
+Owner: scans take too long; measure them and make them faster (`scanner/speed/RESULTS.md` has the study). A
+500 m scan took about 105 s in the API, and almost none of it was the image: Overpass about 41 s, the heat and
+low-ground context about 33 s, Sentinel-2 about 18 s, the two detectors about 7 s. The stages ran one after
+another although none needs another's result.
+
+- **The sources run concurrently.** `scan()` starts Sentinel-2, OSM, the business registers and the context
+  in threads as soon as it is called; the mosaic and the detectors run on the calling thread meanwhile.
+  Results are joined in the old order, so log lines and `on_sites` batches arrive in the same order as before
+  and the API's live stages are unchanged. The context's log lines are held and logged after the scan's own.
+  The API now asks `scan()` for the context (`use_context=True`) instead of calling `context()` after it.
+- **Inside the context and Sentinel-2, reads overlap.** Low ground (DEM) runs beside heat; Landsat scenes and
+  Sentinel-2 bands are read a few at a time (`context.read_ahead`), stopping at the same scene a one-by-one
+  loop would. The Sentinel-2 year of water history reads its months together.
+- **The detectors run in float16 on MPS** and skip tiles wholly outside the circle plus 5 m. On saved mosaics
+  of six places at two sizes (12 runs): pools identical (448 of 448), water tanks 247 of 248 kept plus 4 new,
+  3.5x faster (detectors 7.4 s to 2.1 s at 500 m). bfloat16 lost tanks and is not used. `DATA_V` is 6, so
+  scans cached by the float32 detector run again. On CPU (the Cloud Run service) the models stay in float32:
+  there only the circle skip (about 15% fewer tiles) and the concurrent sources apply.
+- **Overpass: one instance, and no long retries.** `overpass.private.coffee` never answered in the tests, and
+  three 60 s tries per instance could cost minutes. Now overpass-api.de gets one try of up to 90 s, retried once
+  after 3 s only if it failed fast. A failure still lands in `meta.osm.error` and the scan completes.
+- **Planetary Computer tokens are renewed before they expire.** The cached SAS token was kept for the process's
+  life; it now goes 5 minutes before its `msft:expiry`. A long-running API server would otherwise fail reads
+  once the first token ran out.
+- **Measured end to end** (scanner alone, Esri tiles cached, four points at 500 m, old and new run alternately):
+  36–55 s against 87–351 s. Sites, strategic points, Sentinel-2 and the context came out the same; the
+  detectors' water tanks differed by one at two points. The slowest old run waited on an Overpass timeout
+  and its fallback, so the new run there also found OSM, which the old one lost. Overpass is now the stage
+  that sets the time.
+- **Found while testing: the API could hang on a new scan.** `scan_status` called `job.progress()` while
+  holding `JOBS_LOCK`, and `progress()` takes it again while the job is still queued; with a plain `Lock` the
+  request and every later new scan waited forever. `JOBS_LOCK` is now an `RLock`. It dated from the
+  usability-test fixes and showed only when the job thread had not started yet.
+- Through the API, a fresh point took 43 s (it was about 110 s). The live stages `heat` and `low` now pass in a
+  moment at the end, since the context has run beside Overpass all along.
+- Not adopted: a smaller tank overlap (loses a third of the tanks), Core ML and ONNX (no gain over fp16 on
+  MPS, or slow to load), larger windows (lose tanks).
+
+## Live pins arrive as each source ends (26 Nov 2026)
+
+Owner, on the deployed service: a fresh scan showed no pin for about 2 minutes, then all of them at once. On
+Cloud Run's CPU the two detectors take about 2 minutes, and `scan()` still handed out its `on_sites` batches in
+the old order (image first), so the registers, OSM and Sentinel-2, done long before, waited behind the
+detectors and then came out together.
+
+- **Each batch goes when its source ends.** OSM and the registers send from their own threads (a done-callback),
+  each detector run sends its hits as source `detector` (pools, then water tanks: about half the detector time
+  sooner on CPU), and the `image` batch carries only what those did not (tarps if on, the colour pipeline's
+  pools). Sentinel-2 still waits for the image: its ponds drop any within 25 m of a pool. Log lines and the
+  API's live stages keep the old order.
+- **The registers do not wait for Overpass.** They are local and end in a moment; Overpass can take a minute.
+  When OSM is back first, register points it has are left out as before; when it is not, they all go, and the
+  final list may drop one that OSM has within 40 m. The app already fades out live pins the final list lacks.
+- **The API keeps batches that end before the mosaic** and adds them when the mosaic arrives (a pin's x, y need
+  its square). Before, a batch that came early would have been dropped.
+- Locally (Mac, Esri tiles cached), a fresh BH point: register pins with the aerial image at 4 s, pools at 6 s,
+  water tanks at 7 s; Overpass answered at 53 s, and before this the register pins would have waited for it.
+  Not checked on Cloud Run yet.
+
+## The wait after the detectors, and a cold instance's terrain (27 Nov 2026)
+
+Owner, after a scan on the deployed service: "Mapeando terreno baixo" stayed lit a long time. The terrain was
+not the cause. On Cloud Run the app mapped the API's last stage, `build`, onto the last row, so that row stayed
+lit while the API wrote the result: about 110 crops on the GCS-fuse cache mount (about 80 ms per file, one after
+another), the overlays, and an OSRM route. That tail took about 11 s. The real wait is the two detectors on CPU,
+about 85 s, under "Procurando piscinas". On a cold instance the context also took about 76 s, most of it numba
+compiling pysheds.
+
+- **The API writes the crops in parallel** (16 threads, waited on before `demo.json`), so the result still
+  never points at a missing file.
+- **A live scan no longer asks OSRM for a route.** At 500 m the route for a live scan failed the length check
+  anyway, and the app asks `POST /route` when `demo.json` has none. `api/build_example.py` still bakes the route
+  into the bundled example (`build_scan(..., route=True)`, the default).
+- **`scan()` takes `write_files=False`.** The API serves none of the CLI's files (sites.json, csv, kml, map.jpg,
+  galleries, context.png), so it no longer writes them. The API also reuses the mosaic `on_mosaic` already handed
+  it instead of building it a second time, and drops it once used: finished jobs stay in `JOBS`, and each mosaic
+  is about 50 MB at 500 m.
+- **The app shows the tail as its own row**, "Preparando o mapa e as fotos". `STAGE_EXP.pool` was 10 s, so the
+  pool row said "Ainda trabalhando…" for most of every cloud scan; it is now 90 s.
+- **The Docker image carries the numba cache.** The build imports `pysheds.grid` with `NUMBA_CPU_NAME=generic`
+  (numba keys its cache on the CPU name, and the build machine's CPU is not Cloud Run's), and the server imports
+  it at start-up beside the detector models. Locally the first import with the generic target took 23 s and the
+  next 2.3 s.
+- **Measured locally** (Mac, Esri tiles cached, the bundled example's point, old code and new run one after the
+  other): from the `build` stage to done, 1.9 s against 0.1 s. Every crop, the aerial image and both overlays came
+  out byte-identical; `demo.json` differed only in `route` (none now) and in `sources.osm_error` (Overpass gave a
+  502 in the old run only). Two live scans through the app at 375 px wide showed the seven rows, all ending
+  done. The gains on Cloud Run (the 11 s tail, the cold 76 s context) were estimated from its logs and a local
+  emulation of 80 ms per file write; not measured there yet.
+- Not adopted: CPU detector tweaks (thread count, ONNX, a model snapshot) were within noise or slower, and int8
+  is too risky for water tanks. A GPU would bring a scan to about 20 to 35 s, but Cloud Run has no GPU in São
+  Paulo (the nearest L4s are in us-east4 and us-central1) and an L4 instance costs about twice the current one
+  per hour.
+- **A scan no longer waits for the start-up warm-up.** The warm-up held `SCAN_LOCK` while it loaded the
+  detector models, so on a cold Cloud Run instance a scan asked for at +14 s logged "scan started" only at +32 s,
+  when the models were in (`import torch` about 14 s, `import rfdetr` about 12 s). The warm-up now loads pysheds
+  and the models in two threads without the scan lock, and `scan.detector_model()` has its own lock: a scan
+  starts at once (mosaic, OSM, registers, area context) and blocks only in `run_detector` if the models are still
+  loading. Measured locally (Mac): on a cold first start the scan started 20 s before "detector models loaded",
+  reached the detector after 8 s, waited 12 s for it, and found pools and water tanks with the detectors; the
+  models were built once. With a 25 s delay added to the model load to stand in for Cloud Run's imports, the
+  same point (tiles cached) took 47 s from the request with the old code and 41 s with the new. Cached tiles
+  make the mosaic take under 1 s, so locally only the context overlaps the load; on Cloud Run the mosaic took
+  about 12 s and should overlap too. One cost: the model build took about 16 s beside a running scan against
+  about 6 s alone (the scan's context work competes for the CPU), which eats part of the gain. A warm server
+  scans as before (the detector waited 0 s).
+- **On Cloud Run (revision 00007, one cold scan, 27 Nov 2026)** the scan was asked for 10 s after the process
+  came up and started 1 s later (before: 18 s idle; revision 00004 at 13:51, also asked for at +10 s, started at
+  +28 s). The aerial image and the first 24 pins showed 11 s after the request. But the models took 40 s to load
+  beside the scan, against 28 to 31 s alone, so the scan reached the detector at +22 s and waited 18 s there; the
+  detectors started at about the same moment the old flow would have started them (+40 s against about +41 s).
+  The scan ended 114 s after the request (112 s from start, 72 pools and 52 water tanks from the detectors); the
+  old cold scan at 13:51 took 127 s, but that revision also lacked the tail speed-ups above. So the change shows
+  results about 20 s sooner and barely moves the end of a cold scan. One run only.
+
+## A notice when a spot has no sharp imagery (owner, 27 Nov 2026)
+
+- Esri has only zoom 18 (about 0.55 m/px) in many places, and the detectors were trained at 0.28 m/px, so a
+  scan there falls back to the colour rule: pools by colour, almost no water tanks. Before, the page said so only
+  in the stage list while the scan ran ("Regra de cor (sem detector neste zoom)") and in each card's source line;
+  after the scan, nothing showed it. On 27 Nov 2026 a production scan of central Uberlândia (zoom 18) listed 12
+  pools and no water tanks in 35 s; Ribeirão Preto and Goiânia (zoom 19) took about 90 s with the detectors.
+- The owner asked for a notice over the whole screen: as soon as the live progress carries `image.zoom` below
+  19 (the mosaic, a few seconds in), the page says the demo has no high-resolution imagery for this region and
+  offers "Seguir mesmo assim" or "Ver o exemplo" (Venda Nova, BH). The scan keeps running underneath; a cached
+  zoom-18 scan waits for the answer before its result shows. Once per scan; a point already scanned in the
+  same visit plays back without it.
+- This is the one exception to "no caveat notes in the demo UI" (17 Nov 2026). It names a limit of the demo's
+  imagery, not a risk claim.
+
+## The detectors on a Modal GPU (27 Nov 2026)
+
+Cloud Run has no GPU in São Paulo and the L4 quota in us-east4 was denied (above), so the detectors still take
+60 to 120 s of a scan on the CPU. Owner: try Modal, measuring how long a container takes to come up, to run and
+to go away, so latency and cost can be judged. `deploy/modal_detector.py` is a Modal app (`radar-detector`) with
+both RF-DETR runs on a GPU; `scan.run_detector` calls it when `RADAR_MODAL_APP` is set and runs the detectors
+here otherwise or when the call fails.
+
+- **Bench** (Venda Nova, 500 m, the 4096 px z19 mosaic; each run its own app so billing shows each one; float32):
+
+  | GPU | Runs | Cold, asked → ready | Of which waiting for a GPU | Both detectors | Cost per scan |
+  |---|---|---|---|---|---|
+  | L4 | 4 | 21 to 102 s | 5 to 86 s | 1.5 s | about US$0.009 |
+  | A10G | 3 | 16 to 17 s | | 1.3 s | about US$0.011 |
+  | T4 | 3 | 21 to 33 s | | 4.1 to 4.7 s | about US$0.006 |
+
+  With the list `["A10G", "L4", "T4"]` (Modal takes the first one free), three runs all got an A10G: a GPU in
+  1.3 to 2.9 s, then 12.8 to 15.3 s to the result, of which 11.1 to 12.6 s was the container's start (imports,
+  model load, a first CUDA call). The container was gone 13 to 26 s after the result; US$0.010 to 0.012 a run.
+  Model loading, not the GPU, is most of a cold start; the L4's long tail was the wait for a free GPU.
+- **Tiles, not the mosaic.** A q95 JPEG of the mosaic (8 MB) found 100 of the 106 hits the raw mosaic gives. The
+  scan now sends the Esri tile JPEGs the mosaic was built from (4.7 MB for 500 m) and the container rebuilds the
+  same pixels with the same opencv: 106 of 106 hits, positions within 0.3 m, scores within 0.002.
+- **Warm-up and stop.** The scan sends a `ping` when it starts, so the container boots while the mosaic and the
+  other sources download; `scaledown_window=45` keeps it up until the detect call. The call then asks the
+  container to stop at once (`stop_fetching_inputs`), so no idle GPU time is billed after it. With
+  `max_containers=1` the next scan's warm-up waited about 15 s for the last container to finish stopping; with 2,
+  back-to-back scans got the detectors in 5.1 and 6.4 s.
+- **Measured locally** (Mac, `api/server.py` with `RADAR_MODAL_APP=radar-detector`): the detector step took 5.0 to
+  6.4 s, of which 1.2 s on the GPU and the rest the tile upload; two scans ended in 19 to 20 s and 32 to 34 s.
+  The fallback was tried with a wrong app name, a 2 s timeout and no token: each scan ran the detectors here
+  and gave the same hits. Not measured on Cloud Run yet (the upload from São Paulo to Modal's region is the
+  unknown).
+- The Modal workspace is paid with no free credit; the whole bench cost about US$0.20. The local CPU models still
+  load at start-up, so the fallback is ready.
+
 ## Rio film: the mosquito's flight rendered in Blender (27 Nov 2026)
 
 The owner asked for a new version of the mosquito visualisation in the style of a reference video (a 3D Miami built

@@ -1,0 +1,36 @@
+# Everything the image does not need. The detector weights and the place-register extracts are the
+# exceptions to .gitignore: they are not in git but the scanner needs them.
+.git
+.claude
+.venv
+**/__pycache__
+**/.DS_Store
+*.log
+research
+docs
+api/cache
+scanner/out
+scanner/eval
+scanner/eval_review
+scanner/ponds_test
+scanner/places/landuse_test
+scanner/examples
+scanner/detector/data
+scanner/detector/out
+scanner/cache/*
+!scanner/cache/places
+scanner/detector/runs/*
+!scanner/detector/runs/pools028
+!scanner/detector/runs/tanks028
+scanner/detector/runs/*/*.ckpt
+scanner/detector/runs/*/checkpoint_best_ema.pth
+scanner/detector/runs/*/last_ema.pth
+prototypes/7-tampa/source
+**/*.blend
+**/*.blend1
+deploy
+Dockerfile
+prototypes/11-rio/source
+prototypes/11-rio/frames
+prototypes/11-rio/frames_preview
+prototypes/11-rio/preview.mp4

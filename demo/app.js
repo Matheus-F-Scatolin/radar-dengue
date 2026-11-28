@@ -447,7 +447,7 @@
       b.setAttribute('data-id', s.id);
       b.setAttribute('aria-label', s.label + ', ' + s.dist_m + ' m ' + dirName(s.bearing));
       b.tabIndex = -1;
-      b.innerHTML = pinHTML(s.group);
+      b.innerHTML = '<span class="pin-ping"></span>' + pinHTML(s.group);
       b.addEventListener('click', function (e) { e.stopPropagation(); onPin(s.id); });
       pinsEl.appendChild(b);
       pinEls[s.id] = b;
@@ -484,11 +484,43 @@
     var k = (c.cover ? Math.max(m.w, m.h) : Math.min(m.w, m.h)) / (c.span * B);
     return { k: k, tx: m.w / 2 - c.cx * B * k, ty: m.h / 2 - c.cy * B * k };
   }
+  // A camera move is animated here, frame by frame, not by CSS transitions: the pins and the number badges are
+  // placed for each frame's camera, so they stay on their ground points while the map moves. (With transitions,
+  // a badge made for the new zoom appeared at once at its end point and the map slid under it.)
+  // packK: while the camera moves, the badges are grouped at one fixed zoom (the wider end of the move), so they
+  // do not merge and split on every frame; they regroup once, when the move ends
+  var camAnim = 0, packK = 0;
   function setCam(c, instant) {
+    if (camAnim) {
+      if (instant && c === S.cam) { applyCam(S.cam, 'frame'); return; }   // a re-layout mid-move: keep moving
+      cancelAnimationFrame(camAnim); camAnim = 0; packK = 0;
+    }
+    var from = S.cam && camPlace(S.cam), to = camPlace(c);
+    if (instant || reduced() || !from || !to) { applyCam(c, true); return; }
+    // Prefetch the end view's tiles, so a zoom out does not show black edges on the way
+    var cur = S.cam;
+    S.cam = c; renderTiles(); S.cam = cur;
+    var m = mapSize(), t0 = performance.now(), DUR = 700;
+    mapEl.classList.add('no-anim');
+    packK = Math.min(from.k, to.k);
+    function frame(now) {
+      var t = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - t, 3);
+      if (t >= 1) { camAnim = 0; packK = 0; applyCam(c, true); return; }
+      // the same path the old CSS transition took: translate and scale move linearly (eased) on screen
+      var k = from.k + (to.k - from.k) * e, tx = from.tx + (to.tx - from.tx) * e, ty = from.ty + (to.ty - from.ty) * e;
+      applyCam({ cx: (m.w / 2 - tx) / (B * k), cy: (m.h / 2 - ty) / (B * k), span: Math.min(m.w, m.h) / (B * k) }, 'frame');
+      camAnim = requestAnimationFrame(frame);
+    }
+    camAnim = requestAnimationFrame(frame);
+  }
+  // mode: true = jump (no transitions), 'frame' = one frame of setCam's animation (no tile requests)
+  function applyCam(c, mode) {
     S.cam = { cx: c.cx, cy: c.cy, span: c.span, cover: c.cover };
+    // Framed wider than the circle (a health unit 2 km off): show the city around it, dimmed, not black
+    app.classList.toggle('map-wide', c.span > 1.05);
     var p = camPlace(S.cam);
     if (!p) return;
-    mapEl.classList.toggle('no-anim', !!instant || reduced());
+    if (mode !== 'frame') mapEl.classList.add('no-anim');
     world.style.transform = 'translate(' + p.tx + 'px,' + p.ty + 'px) scale(' + p.k + ')';
     var place = function (el, x, y) {
       el.style.transform = 'translate(' + (p.tx + x * B * p.k) + 'px,' + (p.ty + y * B * p.k) + 'px)';
@@ -502,7 +534,8 @@
     packPins();
     // Zoomed out past the scan circle: lift the fade to black so the map around it shows (dimmed, as context).
     app.classList.toggle('wide', S.screen !== 'entry' && S.screen !== 'picker' && S.cam.span > 1.02);
-    if (instant) { void mapEl.offsetWidth; mapEl.classList.remove('no-anim'); }
+    if (mode === 'frame') return;
+    void mapEl.offsetWidth; mapEl.classList.remove('no-anim');
     scheduleTiles();
   }
   var CAM = {
@@ -770,8 +803,9 @@
 
   /* ---------- Packing: pins that would sit on top of each other show as one badge with their count ----------
      Worked out again on every camera move, in screen pixels, so zooming in unfolds a badge into its pins and
-     zooming out folds them back. A click on a badge lists its places as cards; the current card's pin and the
-     pins of a hidden group are left out. During a scan the live pins fold the same way, but cannot be opened. */
+     zooming out folds them back. A click on a badge lists its places as cards; the pins of a hidden group are left
+     out. The current card's pin stays in its group, so the badges hold still while the cards go by; it is drawn on
+     top of its badge instead of folding into it. During a scan the live pins fold the same way, but cannot be opened. */
   var packEls = {}, PACK_PX = 30, packOpen = null;
   function packGroups(items, f) {
     var out = [], left = items.slice(), r2 = PACK_PX * PACK_PX;
@@ -790,17 +824,17 @@
     if (shown && S.scanned) {
       items = sites.filter(function (s) {
         var el = pinEls[s.id];
-        return el && el.classList.contains('is-found') && !el.classList.contains('is-current') && !el.classList.contains('is-gone') &&
+        return el && el.classList.contains('is-found') && !el.classList.contains('is-gone') &&
           !app.classList.contains('hide-' + s.group);
       });
     } else if (shown && live.length) {
       items = live.map(function (k) { return { id: k, x: livePins[k].x, y: livePins[k].y, group: (livePins[k].el.className.match(/g-(\w+)/) || [])[1], live: true }; });
     }
-    var groups = shown ? packGroups(items, B * p.k) : [], packed = {}, keep = {};
+    var groups = shown ? packGroups(items, B * (packK || p.k)) : [], packed = {}, keep = {};
     groups.forEach(function (g) {
       var ids = g.map(function (s) { return s.id; }), key = ids.slice().sort().join(','), x = 0, y = 0;
       var same = g.every(function (s) { return s.group === g[0].group; }) ? g[0].group : 'mix';
-      g.forEach(function (s) { packed[s.id] = 1; x += s.x / g.length; y += s.y / g.length; });
+      g.forEach(function (s) { if (!pinEls[s.id] || !pinEls[s.id].classList.contains('is-current')) packed[s.id] = 1; x += s.x / g.length; y += s.y / g.length; });
       var el = packEls[key];
       if (!el) {
         el = packEls[key] = document.createElement('button');
@@ -955,8 +989,8 @@
   }
 
   /* ---------- Screens ---------- */
-  // Where "home" is: the platform page, or the story page when the person arrived from it (set at boot).
-  var HOME = { href: '../prototypes/8-el-nino/index.html', label: 'Voltar à página inicial' };
+  // Where "home" is: the landing page (the story), or the platform page when the person arrived from it (set at boot).
+  var HOME = { href: '../prototypes/7-tampa/index.html', label: 'Voltar à página inicial' };
   function homeLine() { return '<p class="home-line"><a href="' + HOME.href + '">' + HOME.label + '</a></p>'; }
   var BACK = { picker: 'entry', confirm: 'entry', scan: 'confirm', result: 'entry', deck: 'result', end: 'deck' };
   var backBtn = $('#backBtn');
@@ -1312,10 +1346,11 @@
     { key: 'pond', label: 'Checando lagoas na última passagem do Sentinel-2' },
     { key: 'osm', label: 'Listando borracharias, oficinas e ferros-velhos' },
     { key: 'heat', label: 'Medindo o calor da superfície' },
-    { key: 'low', label: 'Mapeando terreno baixo perto de córregos' }
+    { key: 'low', label: 'Mapeando terreno baixo perto de córregos' },
+    { key: 'build', label: 'Preparando o mapa e as fotos' }
   ];
   var STAGE_MS = { image: 1400, pool: 2800, tarp: 2600, pond: 900, osm: 900, heat: 1200, low: 1200 };
-  var STAGE_EXP = { image: 60, pool: 10, tarp: 3, pond: 25, osm: 30, heat: 70, low: 50 };   // seconds, cold scan
+  var STAGE_EXP = { image: 60, pool: 90, tarp: 3, pond: 25, osm: 30, heat: 70, low: 50, build: 5 };   // seconds, cold scan
   var REVEAL_GROUPS = { pool: ['pool', 'tank'], tarp: ['tarp'], pond: ['pond'], osm: ['strategic'] };
   var scan = null, scanReq = 0;
   function kindCounts() { var c = {}; sites.forEach(function (s) { c[s.kind] = (c[s.kind] || 0) + 1; }); return c; }
@@ -1339,7 +1374,8 @@
       return 'Nenhum por perto';
     },
     heat: function () { var h = D.context && D.context.heat_anom_c; return h == null ? 'Sem passagem limpa' : signedC(h); },
-    low: function () { var l = D.context && D.context.low_ground_share; return l == null ? 'Indisponível' : Math.round(l * 100) + '% da área construída'; }
+    low: function () { var l = D.context && D.context.low_ground_share; return l == null ? 'Indisponível' : Math.round(l * 100) + '% da área construída'; },
+    build: function () { return 'Pronto'; }
   };
   function signedC(h) { return (h > 0.05 ? '+' : h < -0.05 ? '−' : '') + dec(Math.abs(h), 1) + ' °C'; }
   // A number with a decimal comma, as written in Brazil: 1.5 -> "1,5"
@@ -1356,6 +1392,7 @@
     scanReq++;
     if (scan) { cancelAnimationFrame(scan.raf); clearTimeout(scan.poll); }
     scan = null;
+    closeLowRes();
     clearLive();
     $('#sweep').classList.remove('spin', 'on');
   }
@@ -1477,7 +1514,6 @@
     }
     function setStage(key, stageS) {
       var i = STAGES.findIndex(function (st) { return st.key === key; });
-      if (key === 'build') i = STAGES.length - 1;
       if (i < 0 || i <= cur) return;
       var lc = liveCounts();
       for (var j = Math.max(cur, 0); j < i; j++) {
@@ -1526,6 +1562,7 @@
       scan.batches = b.batches || [];
       showLive(b);
       setStage(b.stage, b.stage_s);
+      if (lowResImage(b.image)) askLowRes();
     }
     function poll() {
       fetch(API + '/scan?lat=' + c.lat.toFixed(ROUND) + '&lon=' + c.lon.toFixed(ROUND) + '&radius=' + SCAN_R)
@@ -1537,7 +1574,12 @@
           if (S.screen !== 'scan') { stopScan(); return; }
           var b = res.b;
           if (res.st === 202 && b) { progress(b); scan.poll = setTimeout(poll, 1500); return; }
-          if (res.st === 200 && b && b.sites) { landScan(b, stageEls); return; }
+          if (res.st === 200 && b && b.sites) {
+            if (lowResImage(b.image)) askLowRes();
+            // the notice is still open: the result waits until the person chooses to go on
+            if (!lowRes.hidden) { scan.lowLand = function () { if (my === scanReq) landScan(b, stageEls); }; return; }
+            landScan(b, stageEls); return;
+          }
           if (b && (b.status === 'error' || b.status === 'refused')) { failScan(b.message || 'A varredura falhou. Tente de novo em um minuto.'); return; }
           retry();   // a 5xx or a reply that is not ours: the server may be restarting
         })
@@ -1545,6 +1587,35 @@
     }
     poll();
   }
+  // No zoom-19 imagery at this spot (Esri has only zoom 18 in many places): the detectors, trained at 0.28 m/px,
+  // do not run. Say so over the whole screen as soon as the scanner knows the zoom, once per scan; the scan
+  // keeps going underneath. The person goes on with this spot or switches to the bundled example.
+  var lowRes = $('#lowRes');
+  function lowResImage(im) { return !!(im && im.zoom && im.zoom < 19); }
+  function askLowRes() {
+    if (!scan || scan.lowAsked) return;
+    scan.lowAsked = true;
+    lowRes.hidden = false;
+    void lowRes.offsetWidth;
+    lowRes.classList.add('open');
+    setTimeout(function () { $('#lowResDemo').focus({ preventScroll: true }); }, 60);
+    say($('#lowResTitle').textContent + '. ' + $('#lowResMsg').textContent);
+  }
+  function closeLowRes() { lowRes.classList.remove('open'); lowRes.hidden = true; }
+  $('#lowResGo').addEventListener('click', function () {
+    buzz(8);
+    closeLowRes();
+    if (scan && scan.lowLand) { var land = scan.lowLand; scan.lowLand = null; land(); }
+  });
+  $('#lowResDemo').addEventListener('click', function () { buzz(8); closeLowRes(); showExample(); });
+  // keep Tab between the notice's two buttons
+  lowRes.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    var a = $('#lowResGo'), b = $('#lowResDemo');
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); b.focus(); }
+    else if (!e.shiftKey && document.activeElement === b) { e.preventDefault(); a.focus(); }
+  });
+
   // While the scanner works: show its aerial square as soon as it exists, and pop each place as its source ends.
   // Places sit at the scanner's x, y in that square, as the final list will; only those within VIEW_R of you.
   function showLive(b) {
@@ -1565,7 +1636,7 @@
       el.className = 'pin p' + Math.min(s.priority || 2, 2) + ' k-' + s.kind + ' g-' + s.group;
       el.tabIndex = -1;
       el.setAttribute('aria-hidden', 'true');
-      el.innerHTML = pinHTML(s.group);
+      el.innerHTML = '<span class="pin-ping"></span>' + pinHTML(s.group);
       pinsEl.appendChild(el);
       livePins[k] = { el: el, x: s.x, y: s.y, kind: s.kind, src: bt && bt.source };
       added++;
@@ -1601,7 +1672,7 @@
       var k = siteKey(s);
       if (!shown[k]) return;
       keep[k] = true;
-      pinEls[s.id].style.animation = 'none';
+      $('.pin-dot', pinEls[s.id]).style.animation = $('.pin-ping', pinEls[s.id]).style.animation = 'none';
       pinEls[s.id].classList.add('is-found');
       addFound(s);
       kept++;
@@ -1644,7 +1715,10 @@
     say(msg);
   }
   $('#scanRetry').addEventListener('click', function () { buzz(8); startScan(); });
-  $('#scanExample').addEventListener('click', function () { buzz(8); SPOT = { lat: EXAMPLE.center.lat, lon: EXAMPLE.center.lon, example: true }; setData(EXAMPLE, 'shared/'); showPlace(); startScan(); });
+  // From the scan screen straight to the example: go('scan') again, so the camera, the map tiles and the address
+  // bar move to the example too (startScan alone played it over the old spot's frame, on a black map).
+  function showExample() { SPOT = { lat: EXAMPLE.center.lat, lon: EXAMPLE.center.lon, example: true }; setData(EXAMPLE, 'shared/'); showPlace(); go('scan'); }
+  $('#scanExample').addEventListener('click', function () { buzz(8); showExample(); });
   function addFound(s) {
     var strip = $('#foundStrip');
     var t = document.createElement('span');
@@ -2657,6 +2731,7 @@
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && S.screen === 'deck') { e.preventDefault(); undo(); }
       return;
     }
+    if (!lowRes.hidden) { if (e.key === 'Escape') $('#lowResGo').click(); return; }
     if (!sheetWrap.hidden) { if (e.key === 'Escape') closeSheet(); return; }
     var tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea') return;
@@ -2770,13 +2845,14 @@
   go('entry');
   setCam(CAM.entry, true);
 
-  /* Arriving from a landing page: ?start=locate|example, optional &as=agent, optional &from=historia */
+  /* Arriving from a landing page: ?start=locate|example, optional &as=agent, optional &from=historia|plataforma */
   var q = new URLSearchParams(location.search);
   // The way back: the brand in the top bar and the link on the last screen return to the page the person came
   // from. Kept for the tab, because the query is dropped just below and a reload must not forget it.
   var from = q.get('from');
   try { if (from) sessionStorage.setItem('rd-from', from); else from = sessionStorage.getItem('rd-from'); } catch (e) { /* private mode */ }
-  if (from === 'historia') { HOME.href = '../prototypes/7-tampa/index.html#cta'; HOME.label = 'Voltar à história'; }
+  if (from === 'historia') HOME.href = '../prototypes/7-tampa/index.html#cta';
+  else if (from === 'plataforma') { HOME.href = '../prototypes/8-el-nino/index.html'; HOME.label = 'Voltar à plataforma'; }
   $('#homeLink').href = HOME.href;
   $('#homeLink').setAttribute('aria-label', 'Radar Dengue, ' + HOME.label.toLowerCase());
   // The base entry: no query (a reload does not start again) and no hash (a scan is not resumed from it)

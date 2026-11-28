@@ -15,9 +15,11 @@ Sources (Microsoft Planetary Computer, anonymous SAS token):
   ESA WorldCover 2021 (10 m) for where the built-up area is: both measures are taken on built pixels.
 """
 import argparse
+import concurrent.futures as cf
 import datetime as dt
 import json
 import math
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -43,13 +45,49 @@ def _json(url, body=None):
         return json.load(r)
 
 
-_tok = {}
+_tok = {}  # collection -> (token, expiry)
+_tok_lock = threading.Lock()
 
 
-def _token(col):
-    if col not in _tok:
-        _tok[col] = _json(f"https://planetarycomputer.microsoft.com/api/sas/v1/token/{col}")["token"]
-    return _tok[col]
+def _token(col, margin_s=300):
+    """Planetary Computer SAS token, cached per collection until 5 minutes before its expiry (msft:expiry, under
+    an hour after issue). Cached for good, an API process failed every read with HTTP 403 an hour after its first
+    scan."""
+    now = dt.datetime.now(dt.timezone.utc)
+    with _tok_lock:
+        tok, exp = _tok.get(col, (None, None))
+        if tok and (exp - now).total_seconds() > margin_s:
+            return tok
+    js = _json(f"https://planetarycomputer.microsoft.com/api/sas/v1/token/{col}")
+    try:
+        exp = dt.datetime.fromisoformat(js["msft:expiry"].replace("Z", "+00:00"))
+    except (KeyError, ValueError):
+        exp = now + dt.timedelta(minutes=10)
+    with _tok_lock:
+        _tok[col] = (js["token"], exp)
+    return js["token"]
+
+
+def read_ahead(fn, items, workers, want=None, accept=None):
+    """[(item, fn(item))] in item order with up to `workers` calls in flight, stopping once `want` results passed
+    accept(item, result). It replaces loops that read one item at a time and stop at the same place, so the result
+    is theirs; an error for an item is raised when its turn comes, as the loop would raise it. Reads started past
+    the stop are left to finish unread."""
+    out, futs, nxt = [], {}, 0
+    ex = cf.ThreadPoolExecutor(max(1, workers), thread_name_prefix="read")
+    try:
+        for i, it in enumerate(items):
+            while nxt < len(items) and nxt < i + workers:
+                futs[nxt] = ex.submit(fn, items[nxt])
+                nxt += 1
+            res = futs.pop(i).result()
+            if accept is None or accept(it, res):
+                out.append((it, res))
+                if want is not None and len(out) >= want:
+                    break
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+    return out
 
 
 def _grid(lat, lon, half):
@@ -79,7 +117,7 @@ def _search(body):
     return _json(f"{STAC}/search", body).get("features", [])
 
 
-def heat(lat, lon, g, built_mask=None, max_scenes=10, log=print):
+def heat(lat, lon, g, built_mask=None, max_scenes=10, log=print, workers=8):
     from rasterio.enums import Resampling
     crs, tr, w, h, _ = g
     end = dt.date.today()
@@ -91,15 +129,16 @@ def heat(lat, lon, g, built_mask=None, max_scenes=10, log=print):
     hot = (10, 11, 12, 1, 2, 3) if lat < 0 else (4, 5, 6, 7, 8, 9)
     items.sort(key=lambda it: int(it["properties"]["datetime"][5:7]) not in hot)
     tok = _token("landsat-c2-l2")
-    stack, used = [], []
-    for it in items:
-        if len(stack) >= max_scenes:
-            break
+
+    def read(it):
         st = _warp(it["assets"]["lwir11"]["href"] + "?" + tok, crs, tr, w, h, Resampling.nearest, 0).astype(np.float32)
         qa = _warp(it["assets"]["qa_pixel"]["href"] + "?" + tok, crs, tr, w, h, Resampling.nearest, 1)
         bad = (st == 0) | ((qa & 0b11110) > 0) | (qa == 1)  # fill, dilated cloud, cirrus, cloud, shadow
-        if (~bad).mean() < 0.5:
-            continue
+        return st, bad
+
+    # scenes read `workers` at a time, taken in this order until max_scenes are clear (as a one-by-one loop would)
+    stack, used = [], []
+    for it, (st, bad) in read_ahead(read, items, workers, want=max_scenes, accept=lambda it, r: (~r[1]).mean() >= 0.5):
         c = st * 0.00341802 + 149.0 - 273.15
         c[bad] = np.nan
         stack.append(c - np.nanmedian(c[built_mask]) if built_mask is not None else c - np.nanmedian(c))
@@ -170,6 +209,19 @@ def context(lat, lon, radius=500, out=None, log=print):
     crs, tr, w, h, (cx, cy) = g
     yy, xx = np.mgrid[0:h, 0:w]
     circle = (xx + 0.5 - cx) ** 2 + (yy + 0.5 - cy) ** 2 <= (radius / RES) ** 2
+    # low ground needs only the DEM: it runs beside WorldCover and heat (heat needs the built mask). Its log line
+    # waits for heat's, so the lines keep their old order (the API turns them into progress stages).
+    low_log = []
+    ex = cf.ThreadPoolExecutor(1, thread_name_prefix="low-ground")
+    f_low = ex.submit(low_ground, lat, lon, g, log=low_log.append)
+    try:
+        return _context(lat, lon, radius, out, log, g, circle, f_low, low_log)
+    finally:
+        ex.shutdown(wait=True)  # an error in built() or heat() waits for low ground instead of leaving it running
+
+
+def _context(lat, lon, radius, out, log, g, circle, f_low, low_log):
+    cx, cy = g[4]
     b = built(lat, lon, g)
     inb = circle & b
     res = dict(radius_m=radius, built_cells=int(inb.sum()), grid_m=RES)
@@ -183,7 +235,9 @@ def context(lat, lon, radius=500, out=None, log=print):
         res["heat_anom_built_c"] = round(float(np.mean(v)), 2)
         res["heat_percentile"] = round(pct)
         res["heat_level"] = "mais quente que o entorno" if pct >= 60 else ("mais fresco que o entorno" if pct <= 40 else "na média do entorno")
-    hand, streams = low_ground(lat, lon, g, log=log)
+    hand, streams = f_low.result()
+    for line in low_log:
+        log(line)
     if inb.sum():
         v = float(np.mean(hand[inb] < LOW_HAND_M))
         res["low_ground_built_share"] = round(v, 3)

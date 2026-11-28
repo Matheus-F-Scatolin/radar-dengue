@@ -183,6 +183,12 @@ entry yet (its `tank` means "open tank or small pool"), so wiring it into `scan.
 .venv/bin/python -I scanner/detector/infer.py LAT LON --radius 250 --weights scanner/detector/runs/tanks028
 ```
 
+**Speed (26 Nov 2026, `scanner/speed/RESULTS.md`).** On MPS the models run in float16
+(`model.inference(dtype=torch.float16)`, `Detector(fp16="auto")`), in batches of 8 tiles through
+`predict()`. Tiles that lie wholly outside the scan circle plus 5 m are skipped, which is exact for every hit
+inside the radius. `meta.detector` records `dtype` and the tile counts per model (`windows`: grid, outside
+the circle, run). bfloat16 changed hits and is not used. On CPU or CUDA the models stay in float32.
+
 `eval_tiles.py` runs the detector on the eval set's 20 neighbourhood windows (rebuilt from files already in
 `scanner/eval/`, read-only, no fetching) and compares hits per 30 m tile with `n_water_tanks` and `n_pools`
 on tiles with `image_ok == yes`: sums, MAE, Spearman, and presence precision/recall per city. The eval labels

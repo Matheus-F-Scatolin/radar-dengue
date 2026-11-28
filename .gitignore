@@ -39,3 +39,6 @@ prototypes/11-rio/frames_preview/
 prototypes/11-rio/preview.mp4
 prototypes/11-rio/data/mask.npy
 prototypes/11-rio/data/mask.png
+
+# Scan speed experiments: saved mosaics (Esri pixels), exported models and timings stay local
+scanner/speed/out/
