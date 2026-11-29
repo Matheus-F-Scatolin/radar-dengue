@@ -1,128 +1,88 @@
 # Radar Dengue
 
-Entry for **Hack Brasil 2026**, track **Saúde & bem-estar**.
+![Uma fêmea de Aedes aegypti pousada num braço, quadro do filme do projeto](docs/img/hero.jpg)
 
-Share your location and Radar Dengue looks at the 500 m around you from above. It shows places where the
-*Aedes* mosquito could breed: pools, water tanks and ponds seen on aerial and satellite images, plus tyre
-shops, scrap yards, building sites and other places from open maps and business registers. It also reads two
-traits of the area that went with more dengue in Brazilian cities: built ground hotter than its surroundings,
-and houses on low ground near a stream. Each place is a place to check, not a focus. A health agent gets the
-same places as a walking route along the streets.
+**Compartilhe a sua localização e veja, de cima, os lugares a checar nos 500 m ao seu redor.**
 
-**Why now.** NOAA (12 Nov 2026) puts a strong to very strong El Niño through January–March 2027 above a 79%
-chance. On 4 Nov 2026 the Health Ministry told the press it expects 20% to 40% more dengue cases in 2027,
-without giving data. In Brazil's 27 state capitals, the three strong El Niño summers since 2009 came before
-seasons with 10, 13 and 23 capitals in a bad dengue year, against a median of 7 in other seasons
-(InfoDengue + NOAA ONI, 17 seasons). Three events are a pattern, not proof: immunity and the virus type also
-decide a season. The full story and its sources are in [docs/narrative.md](docs/narrative.md).
+Hack Brasil 2026 · trilha Saúde & bem-estar
 
-## Status (19 Nov 2026)
+[Abrir o Radar Dengue](https://radar-dengue-118125344609.southamerica-east1.run.app/) ·
+[Ver um exemplo](https://radar-dengue-118125344609.southamerica-east1.run.app/demo/?start=example) ·
+[Assistir ao vídeo](https://github.com/Matheus-F-Scatolin/radar-dengue/releases/tag/film-v1)
 
-| Part | State |
+## Por que agora
+
+A NOAA (12 nov 2026) dá mais de 79% de chance de um El Niño forte a muito forte entre janeiro e março de 2027.
+Nas 27 capitais, os três verões de El Niño forte desde 2009 vieram antes de temporadas com 10, 13 e 23 capitais
+em ano ruim de dengue, contra uma mediana de 7 nas outras temporadas (InfoDengue + NOAA ONI, 17 temporadas). Três
+eventos são um padrão, não uma prova: a imunidade e o sorotipo também decidem uma temporada.
+
+## O que faz
+
+- **Para quem mora ali:** piscinas, caixas d'água e lagos vistos em imagens aéreas e de satélite, mais
+  borracharias, ferros-velhos e obras de mapas abertos e cadastros de empresas. Cada um é um lugar para checar.
+- **Para o agente de saúde:** os mesmos lugares viram uma rota a pé pelas ruas.
+- **Sobre a área:** dois traços que andaram junto com mais dengue em cidades brasileiras: chão construído mais
+  quente que o entorno e casas em terreno baixo perto de um córrego.
+
+O ponto exato que a pessoa compartilha nunca sai do navegador: o servidor recebe um ponto arredondado.
+
+## Como funciona
+
+![Como as partes se encaixam: navegador, Cloud Run, Modal e os dados abertos](docs/diagrams/system.svg)
+
+Um scan lê várias fontes ao mesmo tempo, e os lugares chegam ao app conforme cada fonte termina.
+
+![Um scan: as etapas rodam ao mesmo tempo](docs/diagrams/scan.svg)
+
+Os detectores de piscinas e caixas d'água são RF-DETR treinados por nós. Para que um scan não espere minutos,
+eles rodam numa GPU da Modal, e o scan cai para a CPU do Cloud Run se algo falhar.
+
+![Os detectores: treino e quanto tempo levam em cada máquina](docs/diagrams/detectors.svg)
+
+| O que fizemos | Ganho |
 |---|---|
-| Scanner (`scanner/`) | v2 (17 Nov). Trained detectors for pools and water tanks, ponds from Sentinel-2, places from OSM, the BH business register and Overture, heat and low-ground context. Checked on an eval set in 5 cities. |
-| API (`api/`) | Works locally. Scans any point in Brazil in about 2 minutes (instant when cached), streams places as each source finishes, plans a walking route along streets. Refuses points outside Brazil or at sea. |
-| App (`demo/`) | One demo with a resident mode and a health-agent mode, running on the local API. A bundled example (Venda Nova, BH) also opens from disk. Fixes from a six-city usability test and from iOS Safari are in (19 Nov). |
-| Landing page (`landing/`) | "A tampa", in three.js (20 Nov 2026). |
-| Deploy | Cloud Run, one service for the pages and the API (`deploy/`, 26 Nov). Esri imagery and the public OSRM, Nominatim and Photon servers are for the prototype only. |
+| Inferência em float16 | 3,5x mais rápido na GPU da Apple (7,4 s para 2,1 s); piscinas idênticas, 247 de 248 caixas d'água mantidas |
+| Pular as janelas fora do círculo do scan | cerca de 13% a 15% menos janelas, mesmos achados |
+| Detectores numa GPU da Modal | 1,3 s de inferência numa A10G, contra 60 a 120 s na CPU do Cloud Run; cerca de US$ 0,01 por scan |
+| Aquecer o contêiner no início do scan | o cold start de cerca de 15 s corre junto com os downloads |
+| Enviar os tiles originais, não o mosaico | 106 de 106 achados mantidos (um mosaico recomprimido perdia 6) |
+| CPU como reserva | sem token, sem GPU livre em 60 s ou com qualquer erro, os mesmos modelos rodam na CPU |
 
-## Repository
+Medições nossas, de 26 e 27 nov 2026; o método está em [docs/decisions.md](docs/decisions.md).
 
-| Path | What |
-|---|---|
-| [`scanner/`](scanner/README.md) | `scan.py LAT LON --radius 500`: candidate breeding sites plus area context (heat, low ground). Outputs JSON, CSV, KML, a map, a gallery and a context figure. Also the detectors (`detector/`, with their training code), the crop classifier (`classifier/`) and the places lookup (`places.py`). |
-| [`api/`](api/README.md) | Local server for the demo: `/scan` with live progress, `/route`, `/suggest` (search as you type), `/place`. Also serves `demo/`. Privacy rules for the shared location are in its README. |
-| `demo/` | The app: share a location (GPS, address or map), watch the radar scan, browse the places, or get the agent's worklist and route. |
-| `landing/` | The landing page, "A tampa" (three.js), and the scripts that build its scene and data. |
-| [`research/`](research/README.md) | Index of the studies behind the claims: what each asked, what it found, the script that rebuilds it. |
-| [`research/el-nino/`](research/el-nino/README.md) | El Niño and dengue: Belo Horizonte over 17 seasons and the 27 capitals (`capitals/`), the evidence for the why-now. |
-| [`research/satellite/`](research/satellite/README.md) | What satellite imagery can and cannot say about dengue, tested in BH, São Paulo, Rio, Recife and Campinas. |
-| [`video/`](video/README.md) | The submission film: a path tracer, simulation and synthesised sound written for it (macOS, Metal), joined to the demo recording. The videos are not in git; the submission video is in the GitHub release [`film-v1`](https://github.com/Matheus-F-Scatolin/radar-dengue/releases/tag/film-v1). |
-| [`docs/narrative.md`](docs/narrative.md) | The story, the why-now sources, the Health Ministry guidance (verbatim), what the scan may claim. |
-| [`docs/decisions.md`](docs/decisions.md) | Why things are the way they are, newest last. |
+A página inicial é uma cena em three.js, sem etapa de build.
 
-## How it is built
+![Como a página inicial é feita](docs/diagrams/landing.svg)
 
-Five parts, each with its own tools. The measurements behind every number are in
-[docs/decisions.md](docs/decisions.md); the diagrams are drawn by `docs/diagrams/build.py`.
+O filme da inscrição foi renderizado por um path tracer em Metal escrito para ele, com som sintetizado.
 
-### The whole system
+![Como o filme é feito](docs/diagrams/film.svg)
 
-![How the parts fit together: browser, Cloud Run, Modal and the open data](docs/diagrams/system.svg)
-
-### One scan
-
-A scan reads several sources. None needs another's result, so they run at the same time in threads; the
-aerial mosaic and the detectors run on the main thread meanwhile. Places stream to the app as each source ends.
-
-![One scan: the stages run at the same time](docs/diagrams/scan.svg)
-
-Without the detector weights, the scan falls back to a colour pipeline with a RemoteCLIP crop classifier
-([scanner/classifier](scanner/classifier/README.md)).
-
-### The detectors: training, and making inference fast
-
-![The detectors: training, and how long they take on each machine](docs/diagrams/detectors.svg)
-
-What we did to make inference faster, and what it bought:
-
-| Technique | Where | Effect | Measured |
-|---|---|---|---|
-| **float16 inference snapshot** (rfdetr's `inference(dtype=float16)`) | Apple GPU | 3.5x faster (7.4 s to 2.1 s); pools identical (448 of 448), water tanks 247 of 248 kept plus 4 new | 12 runs, 6 places × 2 sizes, 26 Nov 2026 |
-| **Skip windows outside the scan circle** | everywhere | about 13 to 15% fewer 512 px windows, same hits | same bench |
-| **Batches of 8 windows** | everywhere | 16 and 32 moved a pool and a tank in float16, so 8 stays | same bench |
-| **The detectors on a Modal GPU** (`deploy/modal_detector.py`) | Cloud Run → Modal | 1.3 s of inference on an A10G against 60 to 120 s on Cloud Run's CPU; about US$0.01 per scan | 3 to 4 runs per GPU type, 27 Nov 2026 |
-| **Warm-up at scan start** | Modal | the scan pings the container when it starts, so the about 15 s cold start overlaps the downloads | local API with Modal: detector step 5.0 to 6.4 s |
-| **Send the tiles, not the mosaic** | Modal | 4.7 MB of original Esri JPEGs; the container rebuilds the same pixels: 106 of 106 hits (a re-encoded mosaic lost 6) | 27 Nov 2026 |
-| **First CUDA call at load, stop right after the call** | Modal | the kernel set-up is not paid inside a scan; no idle GPU time is billed after it | 27 Nov 2026 |
-| **CPU fallback** | Cloud Run | no token, no free GPU within 60 s, or any error: the same models run on the CPU with the same hits | tested with a wrong app name, a 2 s timeout and no token |
-
-Tried and not adopted: bfloat16 (lost water tanks), Core ML and ONNX (no gain over float16 on the Apple GPU, or slow
-to load), larger windows and a smaller overlap (both lost tanks). A Cloud Run GPU was not possible: none in São
-Paulo, and the L4 quota request in us-east4 was denied (27 Nov 2026).
-
-### The landing page
-
-![How the landing page is built](docs/diagrams/landing.svg)
-
-### The film
-
-![How the film is made](docs/diagrams/film.svg)
-
-## Run it
+## Rodar
 
 ```bash
 uv venv --python 3.13 .venv
-uv pip install --python .venv/bin/python -r requirements.txt
-uv pip install --python .venv/bin/python -r scanner/detector/requirements.txt
-bash scanner/detector/get_weights.sh   # detector weights, about 255 MB; needs `gh auth login`
+uv pip install --python .venv/bin/python -r requirements.txt -r scanner/detector/requirements.txt
+bash scanner/detector/get_weights.sh   # pesos dos detectores, cerca de 255 MB; precisa de `gh auth login`
+.venv/bin/python -I api/server.py      # http://localhost:8765/
 ```
 
-Without the weights the demo still runs, but live scans use the older colour pipeline.
+Sem os pesos, o app roda com o pipeline de cores antigo. Os detalhes de cada parte estão em [AGENTS.md](AGENTS.md).
 
-The demo and its backend:
+| Pasta | O quê |
+|---|---|
+| [`scanner/`](scanner/README.md) | O scan: detectores, mapas abertos, calor e terreno baixo |
+| [`api/`](api/README.md) | O servidor: scan com progresso ao vivo, rota a pé, busca de endereço |
+| `demo/` | O app |
+| `landing/` | A página inicial |
+| [`video/`](video/README.md) | O filme |
+| [`research/`](research/README.md) | Os estudos por trás de cada afirmação |
 
-```bash
-.venv/bin/python -I api/server.py
-```
+## Fontes
 
-Open <http://localhost:8765/>: it goes to the landing page, "A tampa". The app is at <http://localhost:8765/demo/>;
-"Ver um exemplo" plays the bundled scan, and any other point is scanned live.
-
-The scanner alone, from the command line:
-
-```bash
-.venv/bin/python scanner/scan.py -19.8165 -43.9555 --radius 500
-```
-
-Results go to `scanner/out/<lat>_<lon>_<radius>m/`. A cold run fetches about 250 imagery tiles and Landsat,
-Sentinel-2, DEM and WorldCover windows from Planetary Computer; expect a couple of minutes.
-
-## Data sources
-
-Esri World Imagery (prototype only; a product needs licensed imagery), the municipal orthophotos of São Paulo
-(GeoSampa 2020, CC BY-SA 4.0) and Rio (IPP Mosaico 2024, CC BY 4.0) where they cover the point, Sentinel-2 L2A, Landsat 8/9, Copernicus
-DEM GLO-30 and ESA WorldCover via Microsoft Planetary Computer, OpenStreetMap (Overpass, Nominatim, Photon, OSRM),
-Prefeitura de Belo Horizonte business register (CC-BY), Overture Places, UFMG BH-Pools and BH-WaterTanks
-(imagery © Google Earth) for detector training, InfoDengue, Open-Meteo (ERA5), NOAA Oceanic Niño Index,
-Ministério da Saúde.
+Esri World Imagery (só no protótipo), ortofotos de São Paulo (GeoSampa 2020, CC BY-SA 4.0) e do Rio (IPP 2024,
+CC BY 4.0), Sentinel-2, Landsat 8/9, Copernicus DEM e ESA WorldCover via Microsoft Planetary Computer,
+OpenStreetMap (Overpass, Nominatim, Photon, OSRM), cadastro de empresas da Prefeitura de Belo Horizonte (CC-BY),
+Overture Places, UFMG BH-Pools e BH-WaterTanks (imagens © Google Earth) para o treino dos detectores,
+InfoDengue, Open-Meteo (ERA5), NOAA Oceanic Niño Index e Ministério da Saúde.
