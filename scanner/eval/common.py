@@ -1,4 +1,5 @@
-"""Shared helpers for the detector eval set. Every city folder uses these so the outputs line up.
+"""Shared helpers for the detector eval set. bh_ufmg/build.py uses them; the five city folders that also did
+are in git history at commit ab09525.
 
 All imagery is placed on the Web Mercator pixel grid at zoom Z (default 19, ~0.28 m/px in BH), the grid the
 scanner runs on, so scan.detect() works unchanged and municipal orthophotos are compared at product resolution.

@@ -34,7 +34,7 @@
   "temp_baseline_c": 22.24,
   "main_weights": "equal_3d (brief): top-level min/median/max/analogues; by_weighting holds temp_prior (recommended, drops rain), temp_only, temp_rain",
   "corr_temp_vs_rain_across_seasons": -0.535,
-  "source": "analyses/rain-heat-lag/seasons.csv (InfoDengue + Open-Meteo ERA5)"
+  "source": "research/el-nino/rain-heat-lag/seasons.csv (InfoDengue + Open-Meteo ERA5)"
  },
  "key_cells": {
   "normal": {

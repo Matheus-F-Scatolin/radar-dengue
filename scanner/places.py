@@ -87,7 +87,7 @@ MAIN_ONLY = {"4530705", "9603301"}
 UA = {"User-Agent": "radar-dengue-prototype/0.1"}
 # Kinds the registers list but strategic_points() leaves out. Cemetery: a register row is where a funeral or
 # cemetery company is registered, not where it buries; in BH 1 of 7 register points sat on a cemetery, while
-# OSM found 64 of 66 official cemeteries in BH, SP and Rio (places/landuse_test/cemeteries/results.md).
+# OSM found 64 of 66 official cemeteries in BH, SP and Rio (land-use test, 17 Nov 2026; git history, ab09525).
 SKIP_KINDS = {"cemetery"}
 
 

@@ -25,7 +25,7 @@ Each detection is a place to check, never a focus.
 1. **Imagery.** Esri World Imagery mosaic around the point, zoom 19 (0.28 m/px) where Esri has it, else 18.
 2. **Pools and water tanks: trained detectors** (`detector/`, README there). Two RF-DETR Small models,
    `pools028` and `tanks028`, trained on UFMG's BH-Pools / BH-WaterTanks (Google Earth imagery resampled to
-   0.28 m/px), run on the mosaic in 512 px tiles, score ≥ 0.4 (as in `detector/eval_tiles.py`, not tuned).
+   0.28 m/px), run on the mosaic in 512 px tiles, score ≥ 0.4 (the threshold of the detector eval, not tuned).
    Sites get `kind` `pool` or `water_tank`, `source: "detector"`, `score`, `detector` (`rfdetr:<run>`), and
    box size `w_m`, `h_m`. `meta.detector` has the runs, threshold, hits within the radius
    (`hits_in_radius`), dtype, tiles run, seconds, how many colour pool hits inside the radius it replaced and
@@ -109,8 +109,8 @@ pool / water_tank / tarp / not_a_target. Pool, water_tank and tarp are kept (as 
 rest are dropped. The decision is the most probable class; no threshold is tuned.
 
 - Model: `classifier/model.json` (coefficients, scaler, label map, backbone id; 41 KB, no image data), trained
-  by `classifier/train.py --save` on all 649 silver-labelled candidates of the five eval cities. Inference code:
-  `classifier/stage2.py`. Evaluation, leave one city out: keep/drop precision 0.87, recall 0.94 pooled vs 0.67 /
+  on all 649 silver-labelled candidates of the five eval cities (training scripts in git history, commit
+  `ab09525`). Inference code: `classifier/stage2.py`. Evaluation, leave one city out: keep/drop precision 0.87, recall 0.94 pooled vs 0.67 /
   0.75 for the colour rule; details and the Recife failure in `classifier/README.md`.
 - Requirements: `classifier/requirements.txt` (torch, open_clip). The RemoteCLIP weights (Apache-2.0) download
   from Hugging Face on first use (~600 MB).
@@ -189,8 +189,9 @@ Read from the galleries (no labels, one look each; counts are mine and approxima
 - **Fallback** checked with the weights path broken: same 21 / 2 / 5 as `--no-detector`, reason in
   `meta.detector.error`.
 
-UFMG rule (`eval/SPEC.md`): both detectors are trained only on UFMG, so there is no "without UFMG" detector;
-the `--no-detector` column is the comparison without it.
+UFMG rule (every model or metric that uses the UFMG data is also reported without it): both detectors are
+trained only on UFMG, so there is no "without UFMG" detector; the `--no-detector` column is the comparison
+without it.
 
 OpenStreetMap returned 0 strategic points within 500 m at both BH points, and 3 within 1.5 km of Venda Nova
 (two cemeteries, one building site). Tyre shops and scrap yards are barely mapped in BH, so this layer needs

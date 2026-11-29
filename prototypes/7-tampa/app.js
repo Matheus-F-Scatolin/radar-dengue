@@ -11,7 +11,6 @@
 //  6. The ring becomes the button: "Veja os seus 500 m".
 // Models: tampa.glb (build_scene.py) and mosquito.glb (build_mosquito.py), both Blender. Data: data.js (prep.py).
 // Needs an http server (the glbs are fetched). ?dev exposes window.__dev for headless screenshots.
-// filme.html sets window.TAMPA_FILM before this module runs: a clock replaces the scroll (see filme.js).
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -20,7 +19,7 @@ import { Line2 } from "three/addons/lines/Line2.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 
-const reduce = !window.TAMPA_FILM && matchMedia("(prefers-reduced-motion: reduce)").matches;   // a film plays as cut
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const seg = (x, a, b) => clamp((x - a) / (b - a));
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -28,7 +27,6 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const $ = (id) => document.getElementById(id);
 const DATA = window.TAMPA || null;
-const film = window.TAMPA_FILM || null;
 const dev = new URLSearchParams(location.search).has("dev") ? { ready: false, T: null, time: null, drop: null } : null;
 
 /* ---------- copy from data ---------- */
@@ -112,7 +110,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 60);
 
 /* ---------- layout ---------- */
 let W = 1, H = 1, SEC = 1, mobile = false, baseFov = 30;
-const QUALITY = film ? film.quality : innerWidth < 820 || (navigator.hardwareConcurrency || 8) <= 4 ? "low" : "high";
+const QUALITY = innerWidth < 820 || (navigator.hardwareConcurrency || 8) <= 4 ? "low" : "high";
 key.shadow.mapSize.setScalar(QUALITY === "high" ? 4096 : 2048);
 function layout() {
   W = innerWidth || 1; H = innerHeight || 1; mobile = W < 820;
@@ -631,10 +629,8 @@ Promise.all([
   const loading = $("loading");
   loading.style.opacity = 0;
   setTimeout(() => loading.remove(), 900);
-  if (film) film.draw = frame;
   requestAnimationFrame(frame);
   if (dev) Promise.resolve(earth && earth.ready).catch(() => {}).then(() => { dev.ready = true; });
-  if (film) Promise.resolve(earth && earth.ready).catch(() => {}).then(() => film.ready());
 }).catch((e) => {
   $("loading").textContent = "não foi possível carregar a cena";
   document.documentElement.classList.add("nogl");
@@ -717,10 +713,10 @@ function fitShadow(center, d) {
   key.shadow.normalBias = 0.01 * Math.max(1, half / 2.5) * (2048 / key.shadow.mapSize.x);
 }
 function frame(now) {
-  const time = film ? film.time(now) : dev && dev.time != null ? dev.time : (now - t0) / 1000;
-  const T = film ? film.T(time) : dev && dev.T != null ? dev.T : scrollT();
+  const time = dev && dev.time != null ? dev.time : (now - t0) / 1000;
+  const T = dev && dev.T != null ? dev.T : scrollT();
   nowT = time;
-  Ts = reduce || film || (dev && dev.T != null) ? T : Ts + (T - Ts) * 0.1;
+  Ts = reduce || (dev && dev.T != null) ? T : Ts + (T - Ts) * 0.1;
   if (!(Math.abs(T - Ts) >= 0.0005)) Ts = T;          // also resets a NaN
 
   /* --- the mosquito: intro (time) climbs out of the gap, then scroll takes over --- */
@@ -954,8 +950,7 @@ function frame(now) {
     }
     renderer.autoClear = true;
   }
-  if (film) film.frame(time, Ts);
-  if (!(film && film.manual)) requestAnimationFrame(frame);   // the recorder draws each frame itself
+  requestAnimationFrame(frame);
 }
 
 /* ---------- headless screenshots (?dev): go(T, time, dropAge) jumps there and renders ---------- */

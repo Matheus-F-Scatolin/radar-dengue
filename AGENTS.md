@@ -16,12 +16,7 @@ low ground near streams). A health agent gets the same places as a walking route
 | Scanner (v2) | `scanner/` | Python 3.13: OpenCV, rasterio, pyproj, pysheds; RF-DETR detectors (`detector/`, PyTorch) |
 | API, local backend for the demo | `api/` | Python standard library HTTP server; OSRM, Nominatim and Photon |
 | App (the demo) | `demo/` | Plain HTML, CSS and one classic script, no build step |
-| Landing page | `prototypes/7-tampa/` (chosen; the other folders are older openings) | Plain HTML and JS; three.js 0.170 from a CDN, no build step; needs an http server |
-| Landing page as a film | `prototypes/7-tampa/filme.html` (plays in a browser), `record.cjs` renders `filme.mp4` | The page's `app.js` on a clock (`filme.js`); Playwright and ffmpeg for the render |
-| Platform page (unofficial alternative to the landing page) | `prototypes/8-el-nino/` | Plain HTML, CSS and one classic script; reads data from `7-tampa/` and `demo/shared/`; needs an http server |
-| Flood app (Radar Enchentes) | `enchentes/`, backend in `api/flood.py` | Plain HTML, CSS and one classic script; canvas map, no imagery; the route is computed in the browser; `example.js` is rebuilt by `api/flood.py --example` |
-| Flood studies, three versions | `prototypes/10-enchentes/` | Plain HTML, CSS and classic scripts; `prep.py` builds `data.js` (terrain and routes of the example); version 01 calls Open-Meteo from the browser |
-| Rio film, a Blender version of the mosquito's flight | `prototypes/11-rio/` | Blender 5.2 (EEVEE), one command: `python3 prototypes/11-rio/rio.py` (`world`, `film`, `still`, `preview`, `render`, `compose`). `sequence.py` is the film as data, `scene/` one module per part of the world, `shots/` one file per shot; `index.html` plays `rio.mp4` with the copy on top. Read `prototypes/11-rio/README.md` |
+| Landing page | `prototypes/7-tampa/` | Plain HTML and JS; three.js 0.170 from a CDN, no build step; needs an http server |
 | Submission film | `video/` | C++/Objective-C++ host, Metal path tracer, Python audio and end card; outputs in `video/out/` (gitignored); the submission video is in the GitHub release `film-v1` |
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
@@ -51,14 +46,8 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 .venv/bin/python -I api/server.py                          # http://localhost:8765/ = landing page; app at /demo/
 ```
 
-- The flood app runs on the same server at <http://localhost:8765/enchentes/>. `GET /flood` answers 202 while a place is
-  being read (about a minute: DEM, HAND, one Overpass query) and caches the result in `api/cache/flood/`
-  (terrain per 0.02 degree cell, so a nearby place is quick). Bump `V` in
-  `api/flood.py` when the result changes. No risk score and no flood forecast: HAND shows where water collects. `?still=1` gives the
-  settled frame for screenshots. Known limit: towers read as high ground (`docs/decisions.md`, 24 Nov 2026).
-
 - `/` redirects to the landing page, <http://localhost:8765/prototypes/7-tampa/>; its buttons open the demo at
-  `/demo/`. The platform page (`/prototypes/8-el-nino/`) is an unofficial second option. A plain static server shows the page, but the demo then has no API.
+  `/demo/`. A plain static server shows the page, but the demo then has no API.
 
 - Scans are cached in `api/cache/` (gitignored). Bump the data version when the scan output changes, so old
   cached scans run again.

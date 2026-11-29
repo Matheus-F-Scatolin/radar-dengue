@@ -6,7 +6,7 @@ track wealth and dengue notifications track poverty. With literacy and the share
 controls, the correlation is ρ = −0.03 (p = 0.76). Within the same regional it stays weakly negative
 (ρ ≈ −0.19), never positive. Visible foci also do not predict where the season started earlier.
 
-![pools vs incidence](foci-vs-cases-chart.svg)
+![pools vs incidence](02-foci-vs-cases-bh.svg)
 
 ## Data
 

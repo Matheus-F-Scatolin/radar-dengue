@@ -53,8 +53,8 @@ ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapSe
 STAC = "https://planetarycomputer.microsoft.com/api/stac/v1"
 # Open municipal orthophotos, used instead of Esri where a city publishes one. res_m is what the service returns,
 # measured on its pictures: Rio 15 cm; GeoSampa about 40 cm whatever is asked (the survey is 10 cm, its WMS is not),
-# and true orthophotos (a roof sits where it is; no building lean). Both are in the detector eval set
-# (eval/sp, eval/rio). bbox is south, west, north, east of the municipality; a point inside it that the
+# and true orthophotos (a roof sits where it is; no building lean). Both were in the detector eval set
+# (git history, commit ab09525). bbox is south, west, north, east of the municipality; a point inside it that the
 # service does not cover falls back to Esri. RADAR_IMAGERY=esri turns them off.
 ORTHO = {
     "geosampa": dict(
@@ -71,7 +71,7 @@ ORTHO = {
 ORTHO_CHUNK = 4      # zoom-z tiles per side of one request: 1024 px at z, asked at twice that and area-averaged
 M_WORLD = 2 * math.pi * 6378137.0
 # One instance. The fallback overpass.private.coffee never answered in the speed tests (26 Nov 2026), and the old
-# policy (3 tries x 90 s on each instance) made a failed OSM lookup cost 274 s (scanner/speed/RESULTS.md).
+# policy (3 tries x 90 s on each instance) made a failed OSM lookup cost 274 s (bench in git history, ab09525).
 OVERPASS = ["https://overpass-api.de/api/interpreter"]
 # Pool colour check: mean blue minus red on the blob core, after a gray-world white balance of the whole
 # mosaic (images from different sensors and seasons have different casts). Set on 94 hand-labelled hits
@@ -455,7 +455,7 @@ def classify_candidates(im, z, mpp, pools_all, tarps_all, log=print):
 # BH-Pools / BH-WaterTanks (Google Earth imagery resampled to 0.28 m/px). At zoom 19 they are the source of
 # pools and water tanks; the colour detector + classifier then only supplies tarps. Not used at zoom 18.
 DETECTOR_RUNS = [HERE / "detector" / "runs" / "pools028", HERE / "detector" / "runs" / "tanks028"]
-DETECTOR_THRESHOLD = 0.4  # as in detector/eval_tiles.py; not tuned
+DETECTOR_THRESHOLD = 0.4  # as in the five-city detector eval (detector/README.md); not tuned
 DETECTOR_CREDIT = "Imagens © Google Earth (dados de treino) · UFMG BH-Pools/BH-WaterTanks"
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 DETECTOR_SAME_M = 3  # a colour hit this close to a detector hit is the same object
@@ -594,7 +594,7 @@ def near_any(o, others, m):
 
 # ---------- 2. Sentinel-2 open water ----------
 
-# Pond checks set by scanner/ponds_test/ (18 Nov 2026): in high-rise areas building shadows were listed as ponds.
+# Pond checks set by a pond test (18 Nov 2026; in git history, commit ab09525): in high-rise areas building shadows were listed as ponds.
 # The index rule now runs on reflectance (see _s2_index_water) and SCL class 6 is no longer part of the water
 # mask (it called most shadows water); a pond must also be water
 # (index rule or SCL 6) on a third of its pixels in at least S2_PERSIST_MIN of the other clear scenes of the
@@ -718,7 +718,7 @@ def _sentinel_water(lat, lon, box, end, items, tok, f_hist, lookahead):
         with cf.ThreadPoolExecutor(2) as ex:
             f8, f11 = ex.submit(read, it, "B08", shape), ex.submit(read, it, "B11", shape)
             b8, b11 = f8.result()[0], f11.result()[0]
-        # index rule only: SCL 6 marks building shadows as water (ponds_test); it still counts in the history check
+        # index rule only: SCL 6 marks building shadows as water (pond test); it still counts in the history check
         water = _s2_index_water(b3, b8, b11, _s2_offset(it)).astype(np.uint8)
         # transform of the resampled grid (window transform is in the native grid of B03, 10 m)
         T = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
@@ -769,7 +769,7 @@ def _sentinel_water(lat, lon, box, end, items, tok, f_hist, lookahead):
 
 # ---------- 3. OpenStreetMap strategic points ----------
 
-# Filters set by the land-use tests in places/landuse_test/ (17 Nov 2026, BH, SP and Rio on aerial imagery).
+# Filters set by the land-use tests (17 Nov 2026, BH, SP and Rio on aerial imagery; git history, ab09525).
 # Building sites: 9 of 45 were still active; by the age of the last OSM edit <2 y 5/12, 2-5 y 3/13, >5 y 1/20.
 CONSTRUCTION_MAX_AGE_Y = 5
 # Waste sites: 4 of the 6 real landfills among 15 `landuse=landfill` were closed mounds. OSM has no closed tag,

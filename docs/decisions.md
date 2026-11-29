@@ -977,3 +977,16 @@ is an asset of the release `film-v1`, with its 720p copy and the demo recording 
 The code that builds it is in `video/`. The 150 Esri zoom-18 tiles around the example's square (3.5 MB) are
 committed in `video/assets/esri18/` so `tools/map.py` runs from a clone (owner, 29 Nov 2026); that is the second
 exception to "no Esri pixels in git", after `demo/shared/`. The demo recording's own scripts are not in git yet.
+
+## The repository keeps only the final product, for the jury (29 Nov 2026)
+
+Owner, 29 Nov 2026: delete everything but the final code and the final pages, keep the research but organise it.
+Removed from git (all of it stays in the history; the last commit with everything is `ab09525`): the older landing
+openings (`prototypes/1-pacific`, `3-flight`, `5-headlines`, `6-mergulho`, `9-radar`), the platform page
+(`prototypes/8-el-nino`), Radar Enchentes (`enchentes/`, `api/flood.py`, `prototypes/10-enchentes`), the Blender
+film (`prototypes/11-rio`), the landing page as a film (`7-tampa/filme.*`, `record.cjs`), and the scanner's
+experiments (`scanner/speed`, `eval` apart from what detector training reads, `eval_review`, `ponds_test`,
+`places/landuse_test`, `examples`, the classifier's training scripts). `prototypes/7-tampa/prep.py` now builds the
+landing page's data straight from `research/el-nino/capitals/seasons.csv` and NOAA OISST; the output is
+byte-identical. The landing page stays at `prototypes/7-tampa/` so the server and the deploy did not change.
+Entries above that name removed files describe the repo as it was.

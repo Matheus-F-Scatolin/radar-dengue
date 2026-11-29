@@ -63,8 +63,8 @@ def rect_dist(x0, y0, side, cx, cy):
 class Detector:
     """fp16 on Apple's GPU (MPS): rfdetr's inference snapshot, `inference(compile=False, dtype=float16)`, about 3x
     faster than the fp32 source model with the same pools and 2 more water tanks of 87 just over the threshold
-    (scanner/speed/RESULTS.md). fp32 elsewhere (bf16 loses tanks; fp16 on the CPU is slow). fp16=False keeps the
-    fp32 source model everywhere. Keep batch 8: 16 and 32 move a pool and a tank in fp16."""
+    (speed bench, 26 Nov 2026; git history, ab09525). fp32 elsewhere (bf16 loses tanks; fp16 on the CPU is
+    slow). fp16=False keeps the fp32 source model everywhere. Keep batch 8: 16 and 32 move a pool and a tank in fp16."""
 
     def __init__(self, runs, threshold=0.4, overlap=128, iou=0.5, batch=8, fp16="auto"):
         os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")

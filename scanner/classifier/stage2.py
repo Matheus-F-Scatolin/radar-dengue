@@ -1,7 +1,8 @@
 """Second stage for scan.py: classify each colour-detector candidate from a 24 m crop.
 
-Frozen RemoteCLIP ViT-B/32 image embedding, then the logistic regression in model.json (trained by
-train.py --save on the eval set; see README.md). Classes: pool, water_tank, tarp, not_a_target.
+Frozen RemoteCLIP ViT-B/32 image embedding, then the logistic regression in model.json (trained on the
+five-city eval set; the training scripts are in git history at ab09525; see README.md). Classes: pool,
+water_tank, tarp, not_a_target.
 
     from classifier.stage2 import load
     clf = load()                      # raises if torch, open_clip or the weights are missing

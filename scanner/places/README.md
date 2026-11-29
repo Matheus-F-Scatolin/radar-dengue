@@ -163,8 +163,8 @@ non-fixed MEI is often the owner's home.
 
 ## Land use checked on imagery (17 Nov 2026)
 
-`landuse_test/` checks OSM cemeteries, building sites and waste sites in BH, SP and Rio against official lists
-and aerial imagery. As a result, register cemeteries are dropped (`SKIP_KINDS`), and `scan.osm_points()` merges
+A test (17 Nov 2026; scripts and results in git history, commit `ab09525`) checked OSM cemeteries, building
+sites and waste sites in BH, SP and Rio against official lists and aerial imagery. As a result, register cemeteries are dropped (`SKIP_KINDS`), and `scan.osm_points()` merges
 split cemetery and waste elements, drops building sites last edited more than 5 years ago or already opened,
 and drops landfills tagged or named as closed. Details in `docs/decisions.md`.
 

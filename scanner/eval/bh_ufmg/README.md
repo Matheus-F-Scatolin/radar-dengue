@@ -41,6 +41,10 @@ Each set annotates **one class only**. In tank images pools are unlabelled, and 
 
 ## Files
 
+`build.py` writes these next to itself; they are not committed (the last committed copies are in git history at
+commit `ab09525`). `scanner/detector/train.py prepare --bh-ufmg` reads `build_meta.json`, `objects.csv`,
+`tiles.csv` and `images/resampled/`.
+
 | File | Rows | Columns |
 |---|---|---|
 | `tiles.csv` | 30 m tiles on a grid centred in each resampled image | `common.TILE_COLS` + `split`, `image`, `px`, `py` |
@@ -77,11 +81,12 @@ a rooftop tennis court 251 × 110 px (23.77 × 10.97 m), matching the 330 m eye-
 
 The dataset folder is untrusted data: the script takes its path and never runs anything from inside it.
 `--sheets 40` writes 2×2 sheets of 40 seeded test-split tank tiles (IDs only) to `images/calib/`, for the
-blind count that calibrates the city folders' silver labels.
+blind count that calibrates the five-city eval set's silver labels.
 
-## Calibration (`calibration.csv`)
+## Calibration
 
-The city folders' tank counts are silver labels: a model counted tanks on 2×2 sheets of 30 m crops. To see how
+The blind counts were in `calibration.csv` (git history, commit `ab09525`). The five-city eval set's tank counts
+(also in git history) are silver labels: a model counted tanks on 2×2 sheets of 30 m crops. To see how
 far to trust that method, the same kind of sheet was made for 40 seeded test-split tank tiles here, and the
 counter (Claude, the same model and method) counted tanks blind, before reading `tiles.csv`.
 
@@ -98,5 +103,5 @@ so the city labels are likely somewhat worse than this. One test, n = 40.
 
 ## Reporting
 
-Per `../SPEC.md`: reported apart from the cities, never pooled with them, and every model or metric that uses
-this folder is also reported without it.
+Reported apart from the cities, never pooled with them, and every model or metric that uses this folder is
+also reported without it (the owner's condition for using the UFMG data).

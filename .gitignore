@@ -13,13 +13,6 @@ scanner/out/
 # Research: raw downloads (InfoDengue, Open-Meteo) stay local
 research/*/*/raw/
 
-# Esri imagery for local prototypes only
-prototypes/shared/aerial.jpg
-
-# Detector eval set: imagery and crops stay local (Esri terms; municipal photos show private homes)
-scanner/eval/*/images/
-scanner/places/landuse_test/*/images/
-
 # Raw third-party scans: the processed model is committed, the downloads are not
 prototypes/7-tampa/source/
 
@@ -29,23 +22,15 @@ prototypes/7-tampa/source/
 # Local secrets (API keys)
 .env
 
-# Prototype 11: raw OpenStreetMap answers, the raw DEM and the render frames stay local
-prototypes/11-rio/source/
-prototypes/11-rio/frames/
-prototypes/11-rio/data/terrain_raw.npz
-prototypes/11-rio/rio.blend
-prototypes/11-rio/world.blend
-prototypes/11-rio/frames_preview/
-prototypes/11-rio/preview.mp4
-prototypes/11-rio/data/mask.npy
-prototypes/11-rio/data/mask.png
-
-# Scan speed experiments: saved mosaics (Esri pixels), exported models and timings stay local
-scanner/speed/out/
-
-# Film of the landing page: the rendered frames stay local
-prototypes/7-tampa/frames/
-
 # Path-traced film (video/): renders and intermediates stay local
 video/work/
 video/out/
+
+# Local data of experiments removed from git on 29 Nov 2026 (eval imagery, speed benches, old prototypes);
+# their code is in the history. Kept ignored so leftover folders on disk never get committed.
+scanner/eval/*/images/
+scanner/places/landuse_test/
+scanner/speed/
+prototypes/shared/
+prototypes/11-rio/
+prototypes/7-tampa/frames/
