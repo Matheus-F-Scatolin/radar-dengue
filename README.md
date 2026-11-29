@@ -1,6 +1,6 @@
 # Radar Dengue
 
-![Uma fêmea de Aedes aegypti pousada num braço, quadro do filme do projeto](docs/img/hero.jpg)
+![O Radar Dengue varrendo os 500 m em volta de um ponto](https://github.com/Matheus-F-Scatolin/radar-dengue/releases/download/film-v1/radar.gif)
 
 **Compartilhe a sua localização e veja, de cima, os lugares a checar nos 500 m ao seu redor.**
 
@@ -14,8 +14,9 @@ Hack Brasil 2026 · trilha Saúde & bem-estar
 
 A NOAA (12 nov 2026) dá mais de 79% de chance de um El Niño forte a muito forte entre janeiro e março de 2027.
 Nas 27 capitais, os três verões de El Niño forte desde 2009 vieram antes de temporadas com 10, 13 e 23 capitais
-em ano ruim de dengue, contra uma mediana de 7 nas outras temporadas (InfoDengue + NOAA ONI, 17 temporadas). Três
-eventos são um padrão, não uma prova: a imunidade e o sorotipo também decidem uma temporada.
+em ano ruim de dengue, contra uma mediana de 7 nas outras temporadas (InfoDengue + NOAA ONI, 17 temporadas).
+
+![Em quantas das 27 capitais cada temporada foi um ano ruim de dengue, com os verões de El Niño em destaque](research/el-nino/capitals/bad-years-pt.png)
 
 ## O que faz
 
@@ -25,15 +26,19 @@ eventos são um padrão, não uma prova: a imunidade e o sorotipo também decide
 - **Sobre a área:** dois traços que andaram junto com mais dengue em cidades brasileiras: chão construído mais
   quente que o entorno e casas em terreno baixo perto de um córrego.
 
-O ponto exato que a pessoa compartilha nunca sai do navegador: o servidor recebe um ponto arredondado.
-
 ## Como funciona
 
+### Arquitetura
+
 ![Como as partes se encaixam: navegador, Cloud Run, Modal e os dados abertos](docs/diagrams/system.svg)
+
+### O scanner
 
 Um scan lê várias fontes ao mesmo tempo, e os lugares chegam ao app conforme cada fonte termina.
 
 ![Um scan: as etapas rodam ao mesmo tempo](docs/diagrams/scan.svg)
+
+### Os detectores na GPU
 
 Os detectores de piscinas e caixas d'água são RF-DETR treinados por nós. Para que um scan não espere minutos,
 eles rodam numa GPU da Modal, e o scan cai para a CPU do Cloud Run se algo falhar.
@@ -46,14 +51,17 @@ eles rodam numa GPU da Modal, e o scan cai para a CPU do Cloud Run se algo falha
 | Pular as janelas fora do círculo do scan | cerca de 13% a 15% menos janelas, mesmos achados |
 | Detectores numa GPU da Modal | 1,3 s de inferência numa A10G, contra 60 a 120 s na CPU do Cloud Run; cerca de US$ 0,01 por scan |
 | Aquecer o contêiner no início do scan | o cold start de cerca de 15 s corre junto com os downloads |
-| Enviar os tiles originais, não o mosaico | 106 de 106 achados mantidos (um mosaico recomprimido perdia 6) |
 | CPU como reserva | sem token, sem GPU livre em 60 s ou com qualquer erro, os mesmos modelos rodam na CPU |
 
 Medições nossas, de 26 e 27 nov 2026; o método está em [docs/decisions.md](docs/decisions.md).
 
+### A página inicial
+
 A página inicial é uma cena em three.js, sem etapa de build.
 
 ![Como a página inicial é feita](docs/diagrams/landing.svg)
+
+### O filme
 
 O filme da inscrição foi renderizado por um path tracer em Metal escrito para ele, com som sintetizado.
 
