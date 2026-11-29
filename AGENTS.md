@@ -54,8 +54,8 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
   coordinates. Rules and endpoints: `api/README.md`.
 - `demo/shared/` holds the bundled example, rebuilt by `api/build_example.py`. Its aerial image and crops are
   Esri pixels; they are committed so a fresh clone shows the example (owner, 23 Nov 2026). The film's map tiles in
-  `video/assets/esri18/` are the second exception and the README's `docs/img/radar.gif`, cut from the demo
-  recording, is the third (owner, 29 Nov 2026). No other Esri pixels go in git.
+  `video/assets/esri18/` are the second exception and the README's `docs/img/radar.gif`, the demo's start screen
+  rendered in a loop, is the third (owner, 29 Nov 2026). No other Esri pixels go in git.
 - The detector weights are not in git. `scanner/detector/get_weights.sh` downloads them from the GitHub release
   `detector-weights-v1`; without them a scan falls back to the colour pipeline.
 
