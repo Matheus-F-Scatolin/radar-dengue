@@ -36,7 +36,7 @@ decide a season. The full story and its sources are in [docs/narrative.md](docs/
 | `prototypes/` | Landing page prototypes; `prototypes/index.html` lists them. |
 | [`research/el-nino/`](research/el-nino/README.md) | El Niño and dengue: Belo Horizonte over 17 seasons and the 27 capitals (`capitals/`), the evidence for the why-now. |
 | [`research/satellite/`](research/satellite/README.md) | What satellite imagery can and cannot say about dengue, tested in BH, São Paulo, Rio, Recife and Campinas. |
-| [`video/`](video/README.md) | The 50 s submission film: a path tracer, simulation and synthesised sound written for it (macOS, Metal). The rendered film is not in git. |
+| [`video/`](video/README.md) | The submission film: a path tracer, simulation and synthesised sound written for it (macOS, Metal), joined to the demo recording. The videos are not in git; the submission video is in the GitHub release [`film-v1`](https://github.com/Matheus-F-Scatolin/radar-dengue/releases/tag/film-v1). |
 | [`docs/narrative.md`](docs/narrative.md) | The story, the why-now sources, the Health Ministry guidance (verbatim), what the scan may claim. |
 | [`docs/storyline.md`](docs/storyline.md) | The four beats the landing page tells. |
 | [`docs/decisions.md`](docs/decisions.md) | Why things are the way they are, newest last. |

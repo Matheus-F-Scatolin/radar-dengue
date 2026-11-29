@@ -18,7 +18,7 @@ low ground near streams). A health agent gets the same places as a walking route
 | App (the demo) | `demo/` | Plain HTML, CSS and one classic script, no build step |
 | Landing page | `prototypes/7-tampa/` (chosen; the other folders are older openings) | Plain HTML and JS; three.js 0.170 from a CDN, no build step; needs an http server |
 | Platform page (unofficial alternative to the landing page) | `prototypes/8-el-nino/` | Plain HTML, CSS and one classic script; reads data from `7-tampa/` and `demo/shared/`; needs an http server |
-| Submission film | `video/` | C++/Objective-C++ host, Metal path tracer, Python audio and end card; outputs in `video/out/` (gitignored) |
+| Submission film | `video/` | C++/Objective-C++ host, Metal path tracer, Python audio and end card; outputs in `video/out/` (gitignored); the submission video is in the GitHub release `film-v1` |
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
 
@@ -55,15 +55,15 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 - The exact spot a person shares never leaves the browser; the server sees a rounded point and logs no
   coordinates. Rules and endpoints: `api/README.md`.
 - `demo/shared/` holds the bundled example, rebuilt by `api/build_example.py`. Its aerial image and crops are
-  Esri pixels; they are committed so a fresh clone shows the example (owner, 23 Nov 2026). No other Esri
-  pixels go in git.
+  Esri pixels; they are committed so a fresh clone shows the example (owner, 23 Nov 2026). The film's map tiles in
+  `video/assets/esri18/` are the second exception (owner, 29 Nov 2026). No other Esri pixels go in git.
 - The detector weights are not in git. `scanner/detector/get_weights.sh` downloads them from the GitHub release
   `detector-weights-v1`; without them a scan falls back to the colour pipeline.
 
 **Esri World Imagery.**
 - Do not bulk-download it; the terms forbid it. A single small scan that fetches a few tiles is fine.
-- Tiles are cached in `scanner/cache/` (gitignored, never committed or published). The one exception is the
-  bundled example's aerial image and crops in `demo/shared/`.
+- Tiles are cached in `scanner/cache/` (gitignored, never committed or published). The exceptions are the
+  bundled example's aerial image and crops in `demo/shared/` and the film's 150 tiles in `video/assets/esri18/`.
 - Never use Google tiles. The one exception is the UFMG BH-Pools/BH-WaterTanks dataset (Google Earth exports),
   allowed for training and the demo with credit; its images stay out of git (`docs/decisions.md`).
 - A product needs a licensed imagery source; Esri is for the prototype.

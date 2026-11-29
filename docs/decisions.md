@@ -729,3 +729,12 @@ No AI image, video or audio models and no photos or recordings, so the film is o
 160 MB a cut) and the intermediate frames are gitignored; `video/render.sh` rebuilds them in about 3 to 4 hours
 on an Apple M5. The delivered cut sits in `video/out/` of the main checkout. Method, checks and known flaws are
 in `video/README.md`.
+
+## The submission video goes in a GitHub release; the film's map tiles go in git (29 Nov 2026)
+
+The final cut is part 1 of the film (77.9 s, ending on "Agora você pode!"), a 1.2 s dissolve and the whole demo
+recording: 179 s, 1080p30, about 300 MB. That is over GitHub's 100 MB file limit, so the video stays out of git and
+is an asset of the release `film-v1`, with its 720p copy and the demo recording that `video/tools/join.sh` needs.
+The code that builds it is in `video/`. The 150 Esri zoom-18 tiles around the example's square (3.5 MB) are
+committed in `video/assets/esri18/` so `tools/map.py` runs from a clone (owner, 29 Nov 2026); that is the second
+exception to "no Esri pixels in git", after `demo/shared/`. The demo recording's own scripts are not in git yet.
