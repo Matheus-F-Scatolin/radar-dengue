@@ -30,6 +30,7 @@ video/out/
 # their code is in the history. Kept ignored so leftover folders on disk never get committed.
 scanner/eval/*/images/
 scanner/places/landuse_test/
+scanner/ponds_test/
 scanner/speed/
 prototypes/shared/
 prototypes/11-rio/
