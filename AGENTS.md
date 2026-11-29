@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Notes for coding agents working in this repository. Read these first, in order:
-1. `README.md`: what Radar Dengue is and its status.
+1. `README.md`: what Radar Dengue is, in short (in Portuguese, written for the jury).
 2. `docs/narrative.md`: the story, the why-now and its sources, and what the product may and may not claim.
 3. `docs/decisions.md`: why things are the way they are (newest section last).
 
@@ -80,7 +80,8 @@ accumulation output as a `Raster` when passing it to `compute_hand`.
 
 ## Claims and copy
 
-- UI copy is in Brazilian Portuguese (owner, 19 Nov 2026). Code, comments, docs and findings stay in English.
+- UI copy is in Brazilian Portuguese (owner, 19 Nov 2026), and so is `README.md`, which is short and written for the
+  jury (owner, 29 Nov 2026). Code, comments, the other docs and findings stay in English; run details go here.
 - A detected object is "a place to check", never "a focus". Most breeding sites are invisible from above: never
   claim that no visible sites means no risk, but the demo UI carries no caveat notes (owner, 17 Nov 2026). One exception: a
   full-screen notice when a spot has no zoom-19 imagery (owner, 27 Nov 2026).
