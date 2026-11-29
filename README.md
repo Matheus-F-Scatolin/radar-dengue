@@ -23,7 +23,7 @@ decide a season. The full story and its sources are in [docs/narrative.md](docs/
 | Scanner (`scanner/`) | v2 (17 Nov). Trained detectors for pools and water tanks, ponds from Sentinel-2, places from OSM, the BH business register and Overture, heat and low-ground context. Checked on an eval set in 5 cities. |
 | API (`api/`) | Works locally. Scans any point in Brazil in about 2 minutes (instant when cached), streams places as each source finishes, plans a walking route along streets. Refuses points outside Brazil or at sea. |
 | App (`demo/`) | One demo with a resident mode and a health-agent mode, running on the local API. A bundled example (Venda Nova, BH) also opens from disk. Fixes from a six-city usability test and from iOS Safari are in (19 Nov). |
-| Landing page (`prototypes/7-tampa/`) | "A tampa", in three.js (20 Nov 2026). |
+| Landing page (`landing/`) | "A tampa", in three.js (20 Nov 2026). |
 | Deploy | Cloud Run, one service for the pages and the API (`deploy/`, 26 Nov). Esri imagery and the public OSRM, Nominatim and Photon servers are for the prototype only. |
 
 ## Repository
@@ -33,7 +33,7 @@ decide a season. The full story and its sources are in [docs/narrative.md](docs/
 | [`scanner/`](scanner/README.md) | `scan.py LAT LON --radius 500`: candidate breeding sites plus area context (heat, low ground). Outputs JSON, CSV, KML, a map, a gallery and a context figure. Also the detectors (`detector/`, with their training code), the crop classifier (`classifier/`) and the places lookup (`places.py`). |
 | [`api/`](api/README.md) | Local server for the demo: `/scan` with live progress, `/route`, `/suggest` (search as you type), `/place`. Also serves `demo/`. Privacy rules for the shared location are in its README. |
 | `demo/` | The app: share a location (GPS, address or map), watch the radar scan, browse the places, or get the agent's worklist and route. |
-| `prototypes/7-tampa/` | The landing page, "A tampa" (three.js), and the scripts that build its scene and data. |
+| `landing/` | The landing page, "A tampa" (three.js), and the scripts that build its scene and data. |
 | [`research/`](research/README.md) | Index of the studies behind the claims: what each asked, what it found, the script that rebuilds it. |
 | [`research/el-nino/`](research/el-nino/README.md) | El Niño and dengue: Belo Horizonte over 17 seasons and the 27 capitals (`capitals/`), the evidence for the why-now. |
 | [`research/satellite/`](research/satellite/README.md) | What satellite imagery can and cannot say about dengue, tested in BH, São Paulo, Rio, Recife and Campinas. |

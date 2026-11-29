@@ -2,11 +2,11 @@
 
 Source (CC BY 4.0, credit on the page): "Aedes aegypti - Adult female - CT Scan" by etainproject,
 https://sketchfab.com/3d-models/aedes-aegypti-adult-female-ct-scan-23e2e8fc30ea43599dd1711f541394bf
-Download it from Sketchfab as glTF and unzip it into prototypes/7-tampa/source/ct/ (gitignored).
+Download it from Sketchfab as glTF and unzip it into landing/source/ct/ (gitignored).
 
 Run headless (Blender 4.2+; developed on 5.2):
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
-      --python prototypes/7-tampa/build_mosquito.py [-- --preview]
+      --python landing/build_mosquito.py [-- --preview]
 
 What it does:
 - Splits the one connected scan mesh into body, two wings and two hind legs. Wings are the thin membrane

@@ -37,18 +37,18 @@ start and into the end card.
 Rules for the copy (from `../AGENTS.md`): no risk percentages, no forecasts, every number names its source, a
 detected place is "um lugar para checar", never "um foco". Brand: background #0A0908, ink #F3EFE8, heat orange
 #E8501F / #FF8A3D, water teal #3FC1C9; type Fraunces (serif titles), Inter (sans), JetBrains Mono (labels), as in
-`../prototypes/7-tampa/style.css`. Rendering the end card in HTML with Playwright's Chromium (installed) and
+`../landing/style.css`. Rendering the end card in HTML with Playwright's Chromium (installed) and
 those Google Fonts is fine.
 
 ## Assets and rules
 
 - No AI image, video or audio models. No photos, footage, HDRIs, texture images or sound recordings.
 - Everything in the scene is procedural code, with one allowed exception: the mosquito. A real micro-CT scan of
-  a female *Aedes aegypti* is already in the repo as `../prototypes/7-tampa/mosquito.glb` (Draco-compressed,
+  a female *Aedes aegypti* is already in the repo as `../landing/mosquito.glb` (Draco-compressed,
   about 430 kB, 1 unit = head to abdomen tip, head towards +X). Objects: MosqBody, WingL, WingR, LegHindL,
   LegHindR; vertex attribute `_mark` is a signed distance to the white scale pattern (0.5 is the edge; threshold
-  it per hit for crisp bands and the lyre). See `../prototypes/7-tampa/build_mosquito.py` and how
-  `../prototypes/7-tampa/app.js` shades it. You may use Blender 5.2 headless
+  it per hit for crisp bands and the lyre). See `../landing/build_mosquito.py` and how
+  `../landing/app.js` shades it. You may use Blender 5.2 headless
   (`/Applications/Blender.app/Contents/MacOS/Blender -b`) once to convert it to an uncompressed format your
   engine reads. Credit on the end card: "Mosquito: 'Aedes aegypti - Adult female - CT Scan', etainproject,
   CC BY 4.0". Use it, or build a better one procedurally if you can; the macro shots must hold up at 1080p.

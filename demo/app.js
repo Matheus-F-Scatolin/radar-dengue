@@ -1009,7 +1009,7 @@
 
   /* ---------- Screens ---------- */
   // Where "home" is: the landing page (the story).
-  var HOME = { href: '../prototypes/7-tampa/index.html', label: 'Voltar à página inicial' };
+  var HOME = { href: '../landing/index.html', label: 'Voltar à página inicial' };
   function homeLine() { return '<p class="home-line"><a href="' + HOME.href + '">' + HOME.label + '</a></p>'; }
   var BACK = { picker: 'entry', confirm: 'entry', scan: 'confirm', result: 'entry', deck: 'result', end: 'deck' };
   var backBtn = $('#backBtn');
@@ -2871,7 +2871,7 @@
   // from. Kept for the tab, because the query is dropped just below and a reload must not forget it.
   var from = q.get('from');
   try { if (from) sessionStorage.setItem('rd-from', from); else from = sessionStorage.getItem('rd-from'); } catch (e) { /* private mode */ }
-  if (from === 'historia') HOME.href = '../prototypes/7-tampa/index.html#cta';
+  if (from === 'historia') HOME.href = '../landing/index.html#cta';
   $('#homeLink').href = HOME.href;
   $('#homeLink').setAttribute('aria-label', 'Radar Dengue, ' + HOME.label.toLowerCase());
   // The base entry: no query (a reload does not start again) and no hash (a scan is not resumed from it)

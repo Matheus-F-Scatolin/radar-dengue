@@ -10,9 +10,9 @@ optional callbacks, `on_mosaic` and `on_sites`, that feed the live progress belo
 .venv/bin/python -I api/server.py            # --port 8765 by default
 ```
 
-Open <http://localhost:8765/>: it redirects to the landing page, <http://localhost:8765/prototypes/7-tampa/>,
+Open <http://localhost:8765/>: it redirects to the landing page, <http://localhost:8765/landing/>,
 whose buttons open the demo on this server. The server also serves `demo/` at `/demo/`, so nothing else needs to
-run, and `/prototypes/` serves the landing page.
+run, and `/landing/` serves the landing page. Old links to `/prototypes/7-tampa/` redirect there.
 It loads the pool and water-tank detectors at start-up (about 5 s locally, about 30 s on a cold Cloud Run
 instance; log line "detector models loaded"). A scan asked for meanwhile starts at once and waits for the
 models only when its aerial image is ready for them.

@@ -1,4 +1,4 @@
-"""Data for the landing page: writes prototypes/7-tampa/data.js (window.TAMPA = {...}, a classic script).
+"""Data for the landing page: writes landing/data.js (window.TAMPA = {...}, a classic script).
 
 - seasons: per season, the ONI band and how many of the 27 capitals had a bad dengue year (January to June
   cases in the top quarter of that capital's 17 seasons), from research/el-nino/capitals/seasons.csv
@@ -7,8 +7,8 @@
   (PSL OPeNDAP; US government work, public domain), as an 8-bit PNG data URI (value = round((anom + 5) * 25.4),
   clipped; 255 = land or ice).
 
-Run: .venv/bin/python -I prototypes/7-tampa/prep.py RAW_DIR      (RAW_DIR: a scratch folder for the downloads)
-     .venv/bin/python -I prototypes/7-tampa/prep.py --keep-sst   (seasons only; keeps the SST already in data.js)
+Run: .venv/bin/python -I landing/prep.py RAW_DIR      (RAW_DIR: a scratch folder for the downloads)
+     .venv/bin/python -I landing/prep.py --keep-sst   (seasons only; keeps the SST already in data.js)
 """
 import base64
 import datetime as dt
@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+ROOT = HERE.parent
 OUT = HERE / "data.js"
 UA = {"User-Agent": "radar-dengue-prototype"}
 
@@ -88,6 +88,6 @@ if sys.argv[1] == "--keep-sst":
 else:
     sst_field = sst(Path(sys.argv[1]))
 data = {"sst": sst_field, "seasons": seasons()}
-OUT.write_text("// Built by prototypes/7-tampa/prep.py. Do not edit by hand.\nwindow.TAMPA = "
+OUT.write_text("// Built by landing/prep.py. Do not edit by hand.\nwindow.TAMPA = "
                + json.dumps(data, ensure_ascii=False) + ";\n")
 print("wrote", OUT, OUT.stat().st_size, "bytes")

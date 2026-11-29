@@ -990,3 +990,10 @@ experiments (`scanner/speed`, `eval` apart from what detector training reads, `e
 landing page's data straight from `research/el-nino/capitals/seasons.csv` and NOAA OISST; the output is
 byte-identical. The landing page stays at `prototypes/7-tampa/` so the server and the deploy did not change.
 Entries above that name removed files describe the repo as it was.
+
+## The landing page moves to `landing/` (29 Nov 2026)
+
+Owner, 29 Nov 2026, after testing the final version: the landing page should not live in a folder called
+prototypes. `prototypes/7-tampa/` is now `landing/` and is served at `/landing/`; `/` redirects there. Old links to
+`/prototypes/7-tampa/...` (shared or deployed before the move) get a 302 to the same file under `/landing/`. The
+`/prototypes/` mount is gone. Entries above that name `prototypes/7-tampa/` mean `landing/`.
