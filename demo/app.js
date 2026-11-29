@@ -497,10 +497,17 @@
   }
 
   function mapSize() { return { w: mapEl.clientWidth, h: mapEl.clientHeight }; }
+  // The screen length the camera's span fits into. Never under FIT_MIN px: on a phone the map's height slides to
+  // 0 when the cards come up (Começar pelo mais perto, Voltar aos cartões) and back, and a span fitted to those
+  // last few pixels zoomed the world out ~1000x, so the map asked for zoom-12 tiles thousands of px wide across
+  // a 170,000 px wide masked layer, frame after frame. On an iPhone that was enough for Safari to kill the
+  // page, which then reloaded on the start screen with the scan gone. A short map now just crops the view.
+  var FIT_MIN = 200;
+  function fitPx(m, cover) { return cover ? Math.max(m.w, m.h) : Math.min(m.w, Math.max(m.h, FIT_MIN)); }
   function camPlace(c) {
     var m = mapSize();
     if (!m.w || !m.h) return null;
-    var k = (c.cover ? Math.max(m.w, m.h) : Math.min(m.w, m.h)) / (c.span * B);
+    var k = fitPx(m, c.cover) / (c.span * B);
     return { k: k, tx: m.w / 2 - c.cx * B * k, ty: m.h / 2 - c.cy * B * k };
   }
   // A camera move is animated here, frame by frame, not by CSS transitions: the pins and the number badges are
@@ -527,7 +534,7 @@
       if (t >= 1) { camAnim = 0; packK = 0; applyCam(c, true); return; }
       // the same path the old CSS transition took: translate and scale move linearly (eased) on screen
       var k = from.k + (to.k - from.k) * e, tx = from.tx + (to.tx - from.tx) * e, ty = from.ty + (to.ty - from.ty) * e;
-      applyCam({ cx: (m.w / 2 - tx) / (B * k), cy: (m.h / 2 - ty) / (B * k), span: Math.min(m.w, m.h) / (B * k) }, 'frame');
+      applyCam({ cx: (m.w / 2 - tx) / (B * k), cy: (m.h / 2 - ty) / (B * k), span: fitPx(m) / (B * k) }, 'frame');
       camAnim = requestAnimationFrame(frame);
     }
     camAnim = requestAnimationFrame(frame);
@@ -556,6 +563,7 @@
     if (mode === 'frame') return;
     void mapEl.offsetWidth; mapEl.classList.remove('no-anim');
     scheduleTiles();
+    spanMin();
   }
   var CAM = {
     entry: { cx: 0.5, cy: 0.5, span: 0.78, cover: true },
@@ -591,7 +599,7 @@
     $('.attrib').textContent = attribText();
   }).catch(function () { /* opened from disk with no scanner: the open maps stay */ });
   var LAYERS = [
-    { el: tilesEl, url: function (z, x, y) { return ESRI_TILE + z + '/' + y + '/' + x; }, min: 3, max: 19, dpr: true,
+    { el: tilesEl, url: function (z, x, y) { return ESRI_TILE + z + '/' + y + '/' + x; }, min: 3, max: 19, dpr: true, esri: true,
       on: function () { return baseNow() === 'sat'; } },
     { el: tilesEl, cls: ' t-street', url: tileUrl(streetTpl), min: 3, max: 19,
       on: function () { return baseNow() === 'street'; } },
@@ -609,6 +617,36 @@
   var tileRaf = 0;
   function scheduleTiles() { if (!tileRaf) tileRaf = requestAnimationFrame(function () { tileRaf = 0; renderTiles(); }); }
   function tileLat(y, n) { return Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI; }
+  // Past the deepest zoom Esri has at a spot (18 in many places, 17 in some) it answers a grey "Map data not
+  // yet available" tile, not an error. Its tilemap says which tiles exist, 32 x 32 at a time: a missing tile is
+  // drawn from its nearest ancestor that exists, scaled up, so zooming in keeps the last real image.
+  var ESRI_TILEMAP = ESRI_TILE.replace(/\/tile\/$/, '/tilemap/');
+  var AV_MIN = 14, AV_N = 32, avail = {};   // 'z/row/col' of a block: its tilemap, 0 while asked, null = unknown
+  function esriHas(z, y, x) {   // true, false, or undefined while the tilemap is on its way
+    if (z < AV_MIN) return true;
+    var r0 = y - y % AV_N, c0 = x - x % AV_N, k = z + '/' + r0 + '/' + c0, a = avail[k];
+    if (a === undefined) {
+      avail[k] = 0;
+      var done = function (j) { avail[k] = j && j.data && j.location ? j : null; LAYERS[0].key = ''; scheduleTiles(); };
+      fetch(ESRI_TILEMAP + k + '/' + AV_N + '/' + AV_N).then(function (r) { return r.ok ? r.json() : null; }).then(done, function () { done(null); });
+      return undefined;
+    }
+    if (a === 0) return undefined;
+    if (a === null) return true;   // no answer: ask for the tile as before
+    var L = a.location;
+    if (y < L.top || x < L.left || y >= L.top + L.height || x >= L.left + L.width) return true;
+    return !!a.data[(y - L.top) * L.width + (x - L.left)];
+  }
+  // The tile to draw for zoom-z tile (x, y): itself or its nearest ancestor with imagery; null while unknown
+  function esriBest(z, x, y) {
+    for (var zz = z; zz > AV_MIN; zz--) {
+      var h = esriHas(zz, y, x);
+      if (h === undefined) return null;
+      if (h) return { z: zz, x: x, y: y };
+      x = Math.floor(x / 2); y = Math.floor(y / 2);
+    }
+    return { z: zz, x: x, y: y };
+  }
   function renderTiles() {
     var p = F && camPlace(S.cam), m = mapSize();
     if (!p) return;
@@ -631,27 +669,36 @@
         if (x1 <= x0 || y1 <= y0 || (tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 160) return;
         key = [z, tx0, tx1, ty0, ty1].join('/');
         if (key === L.key) return;
+        var list = [], seen = {}, wait = false;
         for (var x = tx0; x <= tx1; x++) {
           for (var y = ty0; y <= ty1; y++) {
-            var id = z + '/' + y + '/' + x, el = L.els[id];
-            want[id] = 1;
-            if (el) continue;
-            var a = toWorld(tileLat(y, n), x / n * 360 - 180), b = toWorld(tileLat(y + 1, n), (x + 1) / n * 360 - 180);
-            el = document.createElement('img');
-            el.className = 'map-tile' + (L.cls || ''); el.alt = ''; el.draggable = false; el.decoding = 'async';
-            el.style.cssText = 'left:' + (a.x * B).toFixed(2) + 'px;top:' + (a.y * B).toFixed(2) + 'px;width:' + ((b.x - a.x) * B + (L.cls === ' t-label' ? 0 : 0.4)).toFixed(2) +
-              'px;height:' + ((b.y - a.y) * B + (L.cls === ' t-label' ? 0 : 0.4)).toFixed(2) + 'px;z-index:' + z;
-            el.onerror = function () {   // one more try, then leave the gap
-              var im = this;
-              if (im.getAttribute('data-retry')) { im.style.visibility = 'hidden'; return; }
-              im.setAttribute('data-retry', '1');
-              setTimeout(function () { var u = im.src; im.src = u + (u.indexOf('?') < 0 ? '?' : '&') + 'r=1'; }, 700);
-            };
-            el.src = L.url(z, x, y);
-            L.el.appendChild(el);
-            L.els[id] = el;
+            var t = L.esri ? esriBest(z, x, y) : { z: z, x: x, y: y };
+            if (!t) { wait = true; continue; }
+            var tid = t.z + '/' + t.y + '/' + t.x;
+            if (!seen[tid]) { seen[tid] = 1; list.push(t); }
           }
         }
+        if (wait) return;   // a tilemap is on its way: keep what is drawn, draw again when it lands
+        list.forEach(function (t) {
+          var z = t.z, x = t.x, y = t.y, n = Math.pow(2, z);
+          var id = z + '/' + y + '/' + x, el = L.els[id];
+          want[id] = 1;
+          if (el) return;
+          var a = toWorld(tileLat(y, n), x / n * 360 - 180), b = toWorld(tileLat(y + 1, n), (x + 1) / n * 360 - 180);
+          el = document.createElement('img');
+          el.className = 'map-tile' + (L.cls || ''); el.alt = ''; el.draggable = false; el.decoding = 'async';
+          el.style.cssText = 'left:' + (a.x * B).toFixed(2) + 'px;top:' + (a.y * B).toFixed(2) + 'px;width:' + ((b.x - a.x) * B + (L.cls === ' t-label' ? 0 : 0.4)).toFixed(2) +
+            'px;height:' + ((b.y - a.y) * B + (L.cls === ' t-label' ? 0 : 0.4)).toFixed(2) + 'px;z-index:' + z;
+          el.onerror = function () {   // one more try, then leave the gap
+            var im = this;
+            if (im.getAttribute('data-retry')) { im.style.visibility = 'hidden'; return; }
+            im.setAttribute('data-retry', '1');
+            setTimeout(function () { var u = im.src; im.src = u + (u.indexOf('?') < 0 ? '?' : '&') + 'r=1'; }, 700);
+          };
+          el.src = L.url(z, x, y);
+          L.el.appendChild(el);
+          L.els[id] = el;
+        });
       } else if (L.key === 'off') return;
       L.key = key;
       // keep the old zoom underneath until the new tiles have had time to load (names go at once: two sizes of
@@ -730,6 +777,7 @@
     for (var i = 0; i < routeOrder.length; i++) { if (S.P.agent.dec[routeOrder[i]]) done.push(routeOrder[i]); else break; }
     $('#routeDone').setAttribute('points', done.length ? routePts(done) : '');
     packPins();   // the class names above were rewritten
+    saveSoon();
   }
 
   /* ---------- Map picking: drag to pan, tap to drop the pin, wheel or pinch to zoom ---------- */
@@ -741,13 +789,24 @@
   }
   var SPAN_MIN = 0.045, SPAN_MAX = 120;   // about 55 m to 150 km across
   var NAV = { picker: 1, confirm: 1, scan: 1, result: 1, deck: 1, end: 1 };   // screens where the map pans and zooms
+  // On the aerial image, zooming in stops one step past the deepest zoom Esri is known to have at the map's
+  // centre (as it does at zoom 19), so a spot with only zoom 17 or 18 is not blown up into a blur. The
+  // scanner's own close-up tiles go deeper. Also called after each camera move, to ask for the tilemaps early.
+  function spanMin() {
+    if (!F || !NAV[S.screen] || baseNow() !== 'sat' || (RESULT_MAP[S.screen] && D && D.image && D.image.tiles)) return SPAN_MIN;
+    var c = fromWorld(S.cam.cx, S.cam.cy), z = 19, n = Math.pow(2, z);
+    var x = Math.floor((c.lon + 180) / 360 * n), y = Math.floor((1 - merc(c.lat) / Math.PI) / 2 * n);
+    if (!(x >= 0 && x < n && y >= 0 && y < n)) return SPAN_MIN;
+    while (z > AV_MIN && esriHas(z, y, x) !== true) { z--; x = Math.floor(x / 2); y = Math.floor(y / 2); }
+    return SPAN_MIN * Math.pow(2, 19 - z);
+  }
   function zoomTo(span, sx, sy) {
-    span = clamp(span, SPAN_MIN, S.screen === 'picker' ? SPAN_MAX : 14);   // around a scan: out to about 18 km
+    span = clamp(span, Math.min(spanMin(), S.cam.span), S.screen === 'picker' ? SPAN_MAX : 14);   // around a scan: out to about 18 km
     var m = mapSize(), p = camPlace(S.cam);
     if (!p) return;
     if (sx == null) { sx = m.w / 2; sy = m.h / 2; }
     var wx = (sx - p.tx) / (B * p.k), wy = (sy - p.ty) / (B * p.k);
-    var k2 = Math.min(m.w, m.h) / (span * B);
+    var k2 = fitPx(m) / (span * B);
     setCam({ cx: wx - (sx - m.w / 2) / (B * k2), cy: wy - (sy - m.h / 2) / (B * k2), span: span }, true);
     if (S.screen === 'picker') S.pickSpan = span;
   }
@@ -2573,14 +2632,18 @@
     var rb = $('#reportBtn'); if (rb) rb.addEventListener('click', openReport);
     var sb = $('#shareBtn'); if (sb) sb.addEventListener('click', openShare);
     var sup = $('#supBtn'); if (sup) sup.addEventListener('click', openSupervisor);
-    $('#restart').addEventListener('click', function () {
-      S.P.resident = mkP(nearOrder); S.P.agent = mkP(routeOrder);
-      S.mineDone = {}; S.reported = false;
-      Object.keys(cardEls).forEach(function (k) { cardEls[k].remove(); delete cardEls[k]; });
-      setLayer('heat', false); setLayer('low', false);
-      go('entry', { back: true });
-    });
+    $('#restart').addEventListener('click', newScan);
   }
+  // Recomeçar and Novo scan: forget this scan (the saved copy too) and go back to the start screen
+  function newScan() {
+    clearSaved();
+    S.P.resident = mkP(nearOrder); S.P.agent = mkP(routeOrder);
+    S.mineDone = {}; S.reported = false;
+    Object.keys(cardEls).forEach(function (k) { cardEls[k].remove(); delete cardEls[k]; });
+    setLayer('heat', false); setLayer('low', false);
+    go('entry', { back: true });
+  }
+  $$('[data-new-scan]').forEach(function (b) { b.addEventListener('click', newScan); });
 
   /* Report to the city: a prefilled list the person copies or shares. Radar Dengue sends nothing itself. */
   function reportText(note) {
@@ -2859,6 +2922,65 @@
     requestAnimationFrame(tick);
   })();
 
+  /* ---------- The last scan, kept in this browser ---------- */
+  // A finished scan is saved in localStorage (results, the spot, the screen, the decisions), so a reload, or
+  // coming back another day, opens it again instead of the start screen. It stays on the device: nothing new
+  // is sent, the scanner still gets only the rounded point. The example never replaces a real scan.
+  var SAVE_KEY = 'rd-last-scan', SAVE_FMT = 1;
+  var SCAN_V = 7;   // DATA_V in api/server.py: a scan saved under another version is ignored (the server drops it too)
+  var SAVE_AT = { result: 1, deck: 1, end: 1 }, saveT = 0;
+  function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveScan, 250); }
+  function saveScan() {
+    clearTimeout(saveT);
+    if (!S.scanned || !SAVE_AT[S.screen] || !D || D.pending || !SPOT) return;
+    var ex = !!SPOT.example;
+    if (ex) { var old = readSaved(); if (old && !old.example) return; }
+    var rec = { fmt: SAVE_FMT, example: ex, spot: { lat: SPOT.lat, lon: SPOT.lon }, screen: S.screen, persona: S.persona,
+      P: S.P, mineDone: S.mineDone, reported: S.reported, cap: S.cap, hide: S.hide, at: Date.now() };
+    if (!ex) rec.d = D;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(rec)); } catch (e) { /* private mode or full: not kept */ }
+  }
+  function readSaved() {
+    var r = null;
+    try { r = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; }
+    if (!r || r.fmt !== SAVE_FMT || !r.spot || !isFinite(r.spot.lat) || !isFinite(r.spot.lon)) return null;
+    if (!r.example && !(r.d && r.d.v === SCAN_V && r.d.key && r.d.center && r.d.image && Array.isArray(r.d.sites))) return null;
+    return r;
+  }
+  function clearSaved() { clearTimeout(saveT); try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* private mode */ } }
+  window.addEventListener('pagehide', saveScan);
+  function restoreScan(r) {
+    SPOT = { lat: +r.spot.lat, lon: +r.spot.lon, example: !!r.example };
+    if (r.example) setData(EXAMPLE, 'shared/');
+    else setData(r.d, API + '/scans/' + encodeURIComponent(r.d.key) + '/');
+    if (r.persona === 'agent' || r.persona === 'resident') setPersona(r.persona);
+    var okP = function (p) { return p && Array.isArray(p.order) && p.dec && Array.isArray(p.hist) && p.order.every(function (id) { return byId[id]; }); };
+    if (r.P && okP(r.P.resident) && okP(r.P.agent)) S.P = r.P;
+    S.mineDone = r.mineDone || {}; S.reported = !!r.reported;
+    if (r.cap > 0) S.cap = r.cap;
+    if (r.hide) { S.hide = r.hide; renderGroupChips(); }
+    S.scanned = true;
+    app.classList.add('scan-done', 'img-ready');
+    showPlace();
+    loadCare();
+    // The server keeps scans in a cache that can be gone (a new instance): then scan the rounded point again
+    if (!r.example) {
+      var d = D, im = $('#aerial');
+      var kept = function () { im.removeEventListener('error', gone); };
+      var gone = function () {
+        im.removeEventListener('load', kept);
+        if (D !== d) return;
+        clearData(d.center);
+        go('scan');
+      };
+      im.addEventListener('error', gone, { once: true });
+      im.addEventListener('load', kept, { once: true });
+    }
+    go('result');
+    if (r.screen === 'deck' || r.screen === 'end') go('deck');
+    if (r.screen === 'end') go('end');
+  }
+
   /* ---------- Boot ---------- */
   fillIcons();
   setData(EXAMPLE, 'shared/');
@@ -2877,8 +2999,11 @@
   // The base entry: no query (a reload does not start again) and no hash (a scan is not resumed from it)
   try { history.replaceState({ screen: 'entry', d: 0 }, '', location.pathname); } catch (e) { /* file:// */ }
   if (q.get('as') === 'agent') setPersona('agent');
+  // A ?start= link (from the landing page) wins over a saved scan and keeps it saved; without one, the saved
+  // scan opens on its own screen
   if (q.get('start') === 'locate') useLoc.click();
   else if (q.get('start') === 'example') useExample();
+  else if (!q.get('start')) { var saved = readSaved(); if (saved) restoreScan(saved); }
 
   window.__triage = { S: S, go: go, decide: decide, setPersona: setPersona, undo: undo, chooseSpot: chooseSpot };
 })();
