@@ -22,7 +22,7 @@ low ground near streams). A health agent gets the same places as a walking route
 | Flood app (Radar Enchentes) | `enchentes/`, backend in `api/flood.py` | Plain HTML, CSS and one classic script; canvas map, no imagery; the route is computed in the browser; `example.js` is rebuilt by `api/flood.py --example` |
 | Flood studies, three versions | `prototypes/10-enchentes/` | Plain HTML, CSS and classic scripts; `prep.py` builds `data.js` (terrain and routes of the example); version 01 calls Open-Meteo from the browser |
 | Rio film, a Blender version of the mosquito's flight | `prototypes/11-rio/` | Blender 5.2 (EEVEE), one command: `python3 prototypes/11-rio/rio.py` (`world`, `film`, `still`, `preview`, `render`, `compose`). `sequence.py` is the film as data, `scene/` one module per part of the world, `shots/` one file per shot; `index.html` plays `rio.mp4` with the copy on top. Read `prototypes/11-rio/README.md` |
-| Path-traced film (cat, tyre, bite, hospital) | `video/` | C++/Objective-C++ host, Metal path tracer, Python audio and end card; outputs in `video/out/` (gitignored) |
+| Submission film | `video/` | C++/Objective-C++ host, Metal path tracer, Python audio and end card; outputs in `video/out/` (gitignored); the submission video is in the GitHub release `film-v1` |
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
 
@@ -65,15 +65,15 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 - The exact spot a person shares never leaves the browser; the server sees a rounded point and logs no
   coordinates. Rules and endpoints: `api/README.md`.
 - `demo/shared/` holds the bundled example, rebuilt by `api/build_example.py`. Its aerial image and crops are
-  Esri pixels; they are committed so a fresh clone shows the example (owner, 23 Nov 2026). No other Esri
-  pixels go in git.
+  Esri pixels; they are committed so a fresh clone shows the example (owner, 23 Nov 2026). The film's map tiles in
+  `video/assets/esri18/` are the second exception (owner, 29 Nov 2026). No other Esri pixels go in git.
 - The detector weights are not in git. `scanner/detector/get_weights.sh` downloads them from the GitHub release
   `detector-weights-v1`; without them a scan falls back to the colour pipeline.
 
 **Esri World Imagery.**
 - Do not bulk-download it; the terms forbid it. A single small scan that fetches a few tiles is fine.
-- Tiles are cached in `scanner/cache/` (gitignored, never committed or published). The one exception is the
-  bundled example's aerial image and crops in `demo/shared/`.
+- Tiles are cached in `scanner/cache/` (gitignored, never committed or published). The exceptions are the
+  bundled example's aerial image and crops in `demo/shared/` and the film's 150 tiles in `video/assets/esri18/`.
 - Never use Google tiles. The one exception is the UFMG BH-Pools/BH-WaterTanks dataset (Google Earth exports),
   allowed for training and the demo with credit; its images stay out of git (`docs/decisions.md`).
 - A product needs a licensed imagery source; Esri is for the prototype.

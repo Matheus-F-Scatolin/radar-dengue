@@ -10,8 +10,11 @@ static const float FLOOR_Y = 0.12f;      // varanda floor
 static const float HOSP_X = 200.0f;      // the hospital sits far away in the same scene
 static const float MOSQ_S = 0.0068f;     // metres per mosquito body length (a slightly generous female)
 static const float LINE_Z = 8.3f, LINE_Y = 1.86f;
+// the pool on the west side of the yard (last shots): water rectangle, water level, coping top, depth
+static const float PX0 = 0.9f, PX1 = 4.3f, PZ0 = 2.65f, PZ1 = 4.65f, POOL_WY = 0.012f, POOL_TOP = 0.06f, POOL_D = 0.9f, POOL_RIM = 0.2f, POOL_DECK = 0.8f;
+static const V3 POOL_C(2.6f, 0, 3.65f), POOL_M(2.95f, POOL_WY, 4.54f); // centre of the water; where the larvae hang, by the north edge
 
-struct InstRec { int geo; M34 xf; u32 mask; u32 seed; };
+struct InstRec { int geo; M34 xf; u32 mask; u32 seed; int when = 0; }; // when: 0 always, 1 only from the pool shots on, 2 only before them
 
 struct World {
   std::vector<Mesh> geo;
@@ -20,7 +23,7 @@ struct World {
   V3 pivot[5], axis[5];
   Mesh bodyRest;
   std::vector<V3> feet;                    // contact points in mosquito object space (body lengths)
-  int gLarvae = -1, gIV = -1;
+  int gLarvae = -1, gIV = -1, gPaw = -1;
   std::vector<int> gCloth; std::vector<V3> clothHang;
   M34 legXf; V3 bitePos, biteN;            // world
   V3 mosqWater;                            // where she stands on the water
@@ -228,11 +231,24 @@ static void buildLeg(World& w, Mesh& m) {
   w.bitePos = w.legXf.pt(best); w.biteN = norm(w.legXf.dir(bn));
 }
 
+static void treeMesh(Mesh& m, V3 at, float h, float R, u32 seed) {
+    Rng t(seed); std::vector<V3> pp; std::vector<float> rr; for (int k = 0; k <= 5; k++) { pp.push_back(at + V3(0.15f * sinf(k * 1.3f), h * 0.7f * k / 5.0f, 0.1f * cosf(k * 1.7f))); rr.push_back(0.22f - 0.02f * k); }
+    size_t v0 = m.p.size(); tube(m, pp, rr, 8, M_STEM, rgb8(0.35f, 0.28f, 0.2f), false); (void)v0;
+    for (int i = 0; i < 22; i++) { V3 c = at + V3(t.r(-R, R), h + t.r(-R * 0.45f, R * 0.5f), t.r(-R, R)); float r = t.r(0.5f, 1.0f) * R * 0.55f; ellipsoid(m, c, V3(r, r * 0.75f, r) * 0.72f, 10, 6, M_FOLIAGE, rgb8(0.07f, 0.13f, 0.05f));
+      for (int k = 0; k < 300; k++) { // leaves on the shell of each clump, hanging a little
+        float u = t.r(-1, 1), a = t.r(0, 2 * PI), sr = sqrtf(1 - u * u); V3 d(sr * cosf(a), u, sr * sinf(a)); V3 q = c + V3(d.x * r, d.y * r * 0.75f, d.z * r) * t.r(0.78f, 1.04f);
+        V3 ax = norm(V3(d.x + t.r(-0.6f, 0.6f), d.y - 0.9f + t.r(-0.5f, 0.5f), d.z + t.r(-0.6f, 0.6f))); V3 sd = norm(cross(ax, d + V3(0.01f, 0.02f, 0.03f))); V3 nn = cross(sd, ax); if (dot(nn, d) < 0) nn = nn * -1.0f;
+        float L = t.r(0.22f, 0.36f), wd = L * 0.16f, se = t.f(); u32 tn = rgb8(0.13f + 0.10f * t.f(), 0.27f + 0.13f * t.f(), 0.07f + 0.04f * t.f());
+        u32 a0 = m.vert(q - sd * wd, nn, -1, 0, se), a1 = m.vert(q + sd * wd, nn, 1, 0, se), a2 = m.vert(q + ax * L + sd * (wd * 0.3f), nn, 0.3f, 1, se), a3 = m.vert(q + ax * L - sd * (wd * 0.3f), nn, -0.3f, 1, se); m.quad(a0, a1, a2, a3, M_LEAF, tn); } }
+}
+
 // ---------------------------------------------------------------- the quintal
 static Mesh buildYard(World& w) {
   Mesh m; Rng g(5);
-  quadP(m, V3(-60, -0.012f, -60), V3(0, 0, 130), V3(130, 0, 0), M_SOIL, rgb8(0.5f, 0.5f, 0.5f));
-  quadP(m, V3(-0.5f, 0, -0.5f), V3(0, 0, 12), V3(13, 0, 0), M_SOIL, rgb8(0.5f, 0.5f, 0.5f));
+  auto soil = [&](float x0, float z0, float x1, float z1, float y) { // the ground, with a hole where the pool is (a lid closes it in the early shots)
+    auto q = [&](float ax, float az, float bx, float bz) { quadP(m, V3(ax, y, az), V3(0, 0, bz - az), V3(bx - ax, 0, 0), M_SOIL, rgb8(0.5f, 0.5f, 0.5f)); };
+    q(x0, z0, x1, PZ0); q(x0, PZ1, x1, z1); q(x0, PZ0, PX0, PZ1); q(PX1, PZ0, x1, PZ1); };
+  soil(-60, -60, 70, 70, -0.012f); soil(-0.5f, -0.5f, 12.5f, 11.5f, 0);
   // perimeter walls
   rbox(m, V3(-0.15f, -0.2f, -0.15f), V3(0.0f, 2.0f, 14.0f), 0.01f, M_WALL, rgb8(0.84f, 0.66f, 0.34f));       // west: ochre
   rbox(m, V3(-0.15f, -0.2f, -0.15f), V3(12.15f, 2.05f, 0.0f), 0.01f, M_WALL, rgb8(0.36f, 0.56f, 0.55f));     // south: faded teal, in its own shade
@@ -271,16 +287,7 @@ static Mesh buildYard(World& w) {
   rbox(m, V3(-9.0f, -0.2f, 2.0f), V3(-2.0f, 3.2f, 10.0f), 0.01f, M_WALL, rgb8(0.80f, 0.60f, 0.52f));
   { M34 r1 = M34::trans(V3(-5.5f, 3.2f, 6.0f)) * M34::rotZ(0.42f); rbox(m, V3(-0.2f, 0, -4.3f), V3(4.3f, 0.08f, 4.3f), 0.01f, M_ROOF, rgb8(0.62f, 0.33f, 0.2f), r1);
     M34 r2 = M34::trans(V3(-5.5f, 3.2f, 6.0f)) * M34::rotZ(PI - 0.42f); rbox(m, V3(-0.2f, -0.08f, -4.3f), V3(4.3f, 0, 4.3f), 0.01f, M_ROOF, rgb8(0.62f, 0.33f, 0.2f), r2); }
-  auto tree = [&](V3 at, float h, float R, u32 seed) {
-    Rng t(seed); std::vector<V3> pp; std::vector<float> rr; for (int k = 0; k <= 5; k++) { pp.push_back(at + V3(0.15f * sinf(k * 1.3f), h * 0.7f * k / 5.0f, 0.1f * cosf(k * 1.7f))); rr.push_back(0.22f - 0.02f * k); }
-    size_t v0 = m.p.size(); tube(m, pp, rr, 8, M_STEM, rgb8(0.35f, 0.28f, 0.2f), false); (void)v0;
-    for (int i = 0; i < 22; i++) { V3 c = at + V3(t.r(-R, R), h + t.r(-R * 0.45f, R * 0.5f), t.r(-R, R)); float r = t.r(0.5f, 1.0f) * R * 0.55f; ellipsoid(m, c, V3(r, r * 0.75f, r) * 0.72f, 10, 6, M_FOLIAGE, rgb8(0.07f, 0.13f, 0.05f));
-      for (int k = 0; k < 300; k++) { // leaves on the shell of each clump, hanging a little
-        float u = t.r(-1, 1), a = t.r(0, 2 * PI), sr = sqrtf(1 - u * u); V3 d(sr * cosf(a), u, sr * sinf(a)); V3 q = c + V3(d.x * r, d.y * r * 0.75f, d.z * r) * t.r(0.78f, 1.04f);
-        V3 ax = norm(V3(d.x + t.r(-0.6f, 0.6f), d.y - 0.9f + t.r(-0.5f, 0.5f), d.z + t.r(-0.6f, 0.6f))); V3 sd = norm(cross(ax, d + V3(0.01f, 0.02f, 0.03f))); V3 nn = cross(sd, ax); if (dot(nn, d) < 0) nn = nn * -1.0f;
-        float L = t.r(0.22f, 0.36f), wd = L * 0.16f, se = t.f(); u32 tn = rgb8(0.13f + 0.10f * t.f(), 0.27f + 0.13f * t.f(), 0.07f + 0.04f * t.f());
-        u32 a0 = m.vert(q - sd * wd, nn, -1, 0, se), a1 = m.vert(q + sd * wd, nn, 1, 0, se), a2 = m.vert(q + ax * L + sd * (wd * 0.3f), nn, 0.3f, 1, se), a3 = m.vert(q + ax * L - sd * (wd * 0.3f), nn, -0.3f, 1, se); m.quad(a0, a1, a2, a3, M_LEAF, tn); } }
-  };
+  auto tree = [&](V3 at, float h, float R, u32 seed) { treeMesh(m, at, h, R, seed); };
   tree(V3(14.5f, 0, -3.0f), 5.2f, 2.6f, 1); tree(V3(-3.5f, 0, -3.5f), 4.6f, 2.2f, 2); tree(V3(16.0f, 0, 7.0f), 6.0f, 2.8f, 3); tree(V3(11.5f, 0, -9.0f), 6.5f, 3.0f, 4); tree(V3(-1.5f, 0, -9.5f), 5.5f, 2.4f, 5);
   cyl(m, V3(13.2f, 0, 1.0f), V3(13.2f, 7.5f, 1.0f), 0.11f, 8, M_CONCRETE, rgb8(0.5f, 0.5f, 0.5f));
   rbox(m, V3(12.4f, 6.9f, 0.95f), V3(14.0f, 7.0f, 1.05f), 0.01f, M_WOOD, rgb8(0.35f, 0.3f, 0.25f));
@@ -438,6 +445,68 @@ static bool nearPolyline(const std::vector<V3>& pl, float x, float z, float r) {
     if (sqr(x - a.x - bx * t) + sqr(z - a.z - bz * t) < r * r) return true; }
   return false;
 }
+// ---------------------------------------------------------------- the last shots: a small masonry pool, and what the lift-off sees
+static Mesh buildPool() {
+  Mesh m; Rng g(77); const u32 pale = rgb8(0.80f, 0.86f, 0.84f), stone = rgb8(0.62f, 0.59f, 0.52f); float y0 = -POOL_D, c = POOL_RIM;
+  quadP(m, V3(PX0, y0, PZ0), V3(0, 0, PZ1 - PZ0), V3(PX1 - PX0, 0, 0), M_TILE, pale);
+  quadP(m, V3(PX0, y0, PZ0), V3(PX1 - PX0, 0, 0), V3(0, POOL_TOP - y0, 0), M_TILE, pale); quadP(m, V3(PX1, y0, PZ1), V3(PX0 - PX1, 0, 0), V3(0, POOL_TOP - y0, 0), M_TILE, pale);
+  quadP(m, V3(PX0, y0, PZ1), V3(0, 0, PZ0 - PZ1), V3(0, POOL_TOP - y0, 0), M_TILE, pale); quadP(m, V3(PX1, y0, PZ0), V3(0, 0, PZ1 - PZ0), V3(0, POOL_TOP - y0, 0), M_TILE, pale);
+  rbox(m, V3(PX0 - c, -0.05f, PZ0 - c), V3(PX1 + c, POOL_TOP, PZ0), 0.008f, M_TILE, stone); rbox(m, V3(PX0 - c, -0.05f, PZ1), V3(PX1 + c, POOL_TOP, PZ1 + c), 0.008f, M_TILE, stone);
+  rbox(m, V3(PX0 - c, -0.05f, PZ0), V3(PX0, POOL_TOP, PZ1), 0.008f, M_TILE, stone); rbox(m, V3(PX1, -0.05f, PZ0), V3(PX1 + c, POOL_TOP, PZ1), 0.008f, M_TILE, stone);
+  rbox(m, V3(PX1 + c, -0.05f, PZ0 - c), V3(PX1 + c + POOL_DECK, POOL_TOP - 0.012f, PZ1 + c), 0.008f, M_TILE, stone);
+  quadP(m, V3(PX0, POOL_WY, PZ0), V3(0, 0, PZ1 - PZ0), V3(PX1 - PX0, 0, 0), M_WATER, 0xffffff);
+  // fallen leaves on the water: most drift to the corners; two lie near the larvae
+  for (int i = 0; i < 48; i++) { float x = g.r(PX0 + 0.06f, PX1 - 0.06f), z = g.r(PZ0 + 0.06f, PZ1 - 0.06f); if (i < 26) { float u = g.f(); (g.f() < 0.5f ? x : z) = g.f() < 0.5f ? (g.f() < 0.5f ? PX0 + 0.05f + 0.3f * u * u : PX1 - 0.05f - 0.3f * u * u) : (g.f() < 0.5f ? PZ0 + 0.05f + 0.25f * u * u : PZ1 - 0.05f - 0.25f * u * u); }
+    float L = g.r(0.05f, 0.11f); if (i == 0) { x = POOL_M.x - 0.085f; z = POOL_M.z - 0.03f; L = 0.07f; } if (i == 1) { x = POOL_M.x + 0.07f; z = POOL_M.z - 0.11f; L = 0.09f; }
+    if (i == 46) { x = POOL_M.x - 0.016f; z = POOL_M.z - 0.058f; L = 0.030f; } if (i == 47) { x = POOL_M.x + 0.024f; z = POOL_M.z - 0.040f; L = 0.021f; } // two small ones for the close view
+    if (i > 1 && i < 46 && sqr(x - POOL_M.x) + sqr(z - POOL_M.z) < sqr(0.16f)) continue;
+    float yaw = g.r(0, 2 * PI), wd = L * g.r(0.22f, 0.32f), se = g.f(); V3 ax(cosf(yaw), 0, sinf(yaw)), sd(-sinf(yaw), 0, cosf(yaw)), q(x, POOL_WY + 0.0007f, z), nn(0, 1, 0);
+    float dry = g.f(); u32 tn = dry < 0.6f ? rgb8(0.46f + 0.2f * g.f(), 0.33f + 0.12f * g.f(), 0.10f + 0.05f * g.f()) : rgb8(0.30f + 0.12f * g.f(), 0.36f + 0.1f * g.f(), 0.08f);
+    u32 a0 = m.vert(q - ax * (L * 0.5f), nn, 0, 0, se), a1 = m.vert(q + sd * wd - ax * (L * 0.08f), nn, 1, 0.4f, se), a2 = m.vert(q + ax * (L * 0.5f), nn, 0, 1, se), a3 = m.vert(q - sd * wd - ax * (L * 0.08f), nn, -1, 0.4f, se); m.quad(a0, a1, a2, a3, M_LEAF, tn); }
+  return m;
+}
+static Mesh buildPoolLid() { Mesh m; quadP(m, V3(PX0, 0, PZ0), V3(0, 0, PZ1 - PZ0), V3(PX1 - PX0, 0, 0), M_SOIL, rgb8(0.5f, 0.5f, 0.5f)); return m; }
+// seen only from above: garden under trees past the walls, more trees, three plain roofs at the edges
+static Mesh buildAround() {
+  Mesh m; const u32 gc = rgb8(0.14f, 0.24f, 0.09f); float y = -0.006f;
+  auto q = [&](float ax, float az, float bx, float bz) { quadP(m, V3(ax, y, az), V3(0, 0, bz - az), V3(bx - ax, 0, 0), M_FOLIAGE, gc); };
+  q(-60, -60, 70, -0.3f); q(-60, 20.5f, 70, 70); q(-60, -0.3f, -0.3f, 20.5f); q(12.3f, -0.3f, 70, 20.5f);
+  struct B { float x0, z0, x1, z1, h; bool red; }; const B bs[] = {{17.5f, 8.0f, 26.5f, 17.0f, 3.2f, false}, {-13.0f, 15.5f, -4.5f, 24.0f, 3.0f, true}, {-14.0f, -16.0f, -5.5f, -8.0f, 3.0f, false}, {14.0f, -19.0f, 23.0f, -10.5f, 3.1f, true}};
+  for (const B& b : bs) { rbox(m, V3(b.x0, -0.2f, b.z0), V3(b.x1, b.h, b.z1), 0.01f, M_WALL, rgb8(0.84f, 0.78f, 0.66f));
+    if (!b.red) rbox(m, V3(b.x0 - 0.3f, b.h, b.z0 - 0.3f), V3(b.x1 + 0.3f, b.h + 0.14f, b.z1 + 0.3f), 0.01f, M_CONCRETE, rgb8(0.5f, 0.5f, 0.5f));
+    else { float cx = 0.5f * (b.x0 + b.x1), cz = 0.5f * (b.z0 + b.z1), hw = 0.5f * (b.x1 - b.x0) + 0.4f, hz = 0.5f * (b.z1 - b.z0) + 0.4f;
+      M34 r1 = M34::trans(V3(cx, b.h + 0.02f, cz)) * M34::rotZ(0.40f); rbox(m, V3(-0.2f, 0, -hz), V3(hw, 0.08f, hz), 0.01f, M_ROOF, rgb8(0.62f, 0.33f, 0.2f), r1);
+      M34 r2 = M34::trans(V3(cx, b.h + 0.02f, cz)) * M34::rotZ(PI - 0.40f); rbox(m, V3(-0.2f, -0.08f, -hz), V3(hw, 0, hz), 0.01f, M_ROOF, rgb8(0.62f, 0.33f, 0.2f), r2); } }
+  auto taken = [&](float x, float z, float R) {
+    if (x > -1.5f - R && x < 13.5f + R && z > -1.5f - R && z < 21.0f + R) return true;        // the yard and the house
+    if (x > -9.5f - R && x < -1.5f + R && z > 1.5f - R && z < 10.5f + R) return true;         // the neighbour to the west
+    if (x > 1.0f - R && x < 10.0f + R && z > -13.5f - R && z < -4.0f + R) return true;        // the neighbour to the south
+    for (const B& b : bs) if (x > b.x0 - R && x < b.x1 + R && z > b.z0 - R && z < b.z1 + R) return true;
+    return false; };
+  Rng g(404); int n = 0; std::vector<V3> done = {V3(14.5f, 2.6f, -3.0f), V3(-3.5f, 2.2f, -3.5f), V3(16.0f, 2.8f, 7.0f), V3(11.5f, 3.0f, -9.0f), V3(-1.5f, 2.4f, -9.5f)}; // the trees already there (x, R, z)
+  for (int it = 0; it < 4000 && n < 44; it++) { float x = g.r(-34, 40), z = g.r(-32, 40), Rr = g.r(2.1f, 3.3f); if (taken(x, z, Rr * 0.55f)) continue;
+    bool hit = false; for (const V3& d : done) if (sqr(x - d.x) + sqr(z - d.z) < sqr(0.8f * (Rr + d.y))) hit = true; if (hit) continue;
+    done.push_back(V3(x, Rr, z)); treeMesh(m, V3(x, 0, z), g.r(4.4f, 6.8f), Rr, 600 + n); n++; }
+  return m;
+}
+// the cat's front paw, object space: the pads touch down at the origin, toes towards -z, the foreleg rises towards +z and +x
+static Mesh buildPaw() {
+  Mesh m; Rng g(123); const u32 under = rgb8(0.36f, 0.31f, 0.26f);
+  struct E { V3 c, r; }; const E el[] = {{V3(0, 0.0125f, 0.004f), V3(0.0175f, 0.0115f, 0.020f)}, {V3(-0.0128f, 0.0085f, -0.0125f), V3(0.0064f, 0.0072f, 0.0105f)}, {V3(-0.0045f, 0.0092f, -0.0180f), V3(0.0064f, 0.0076f, 0.0110f)},
+                         {V3(0.0045f, 0.0092f, -0.0180f), V3(0.0064f, 0.0076f, 0.0110f)}, {V3(0.0128f, 0.0085f, -0.0125f), V3(0.0064f, 0.0072f, 0.0105f)}};
+  V3 A(0.001f, 0.018f, 0.014f), Bq(0.030f, 0.120f, 0.085f); V3 arm = norm(Bq - A);
+  for (const E& e : el) ellipsoid(m, e.c, e.r, 16, 10, M_DIFF, under);
+  { std::vector<V3> pp; std::vector<float> rr; for (int k = 0; k <= 8; k++) { float u = k / 8.0f; pp.push_back(lerp(A, Bq, u)); rr.push_back(lerpf(0.0150f, 0.0165f, u)); } tube(m, pp, rr, 14, M_DIFF, under, true); }
+  auto strand = [&](V3 q, V3 nrm, float tabby) { V3 lay = norm(nrm * 0.45f + V3(g.r(-0.25f, 0.25f), -0.25f, -1.0f) * 0.55f + arm * -0.25f); float L = g.r(0.0045f, 0.0085f);
+    float sh = 0.75f + 0.5f * g.f(); u32 tn = tabby > 0.5f ? rgb8(0.30f * sh, 0.25f * sh, 0.20f * sh) : rgb8(0.70f * sh, 0.62f * sh, 0.52f * sh);
+    std::vector<V3> pp = {q, q + lay * (L * 0.5f) + nrm * (L * 0.08f), q + lay * L - V3(0, L * 0.12f, 0)}; tube(m, pp, {0.00016f, 0.00013f, 0.00004f}, 3, M_HAIR, tn, false); };
+  for (int e = 0; e < 5; e++) { int n = e == 0 ? 5200 : 1500; for (int i = 0; i < n; i++) { float u = g.r(-1, 1), a = g.r(0, 2 * PI), sr = sqrtf(1 - u * u); V3 d(sr * cosf(a), u, sr * sinf(a)); if (d.y < -0.55f) continue;
+      V3 q = el[e].c + V3(d.x * el[e].r.x, d.y * el[e].r.y, d.z * el[e].r.z); V3 nn = norm(V3(d.x / el[e].r.x, d.y / el[e].r.y, d.z / el[e].r.z)); strand(q, nn, 0); } }
+  { V3 s1 = norm(cross(arm, V3(0, 1, 0))), s2 = cross(arm, s1); for (int i = 0; i < 16000; i++) { float u = g.f(), a = g.r(0, 2 * PI); V3 nn = s1 * cosf(a) + s2 * sinf(a); V3 q = lerp(A, Bq, u) + nn * lerpf(0.0150f, 0.0165f, u);
+      float band = sinf(u * 30.0f + 1.5f * sinf(a)) > 0.45f ? 1.0f : 0.0f; strand(q, nn, band); } }
+  return m;
+}
+
 static void buildWorld(World& w, const char* mosqPath, const std::vector<V3>& chasePath, const std::vector<V3>& catPath) {
   if (!loadMosquito(w, mosqPath)) { fprintf(stderr, "cannot read %s (run tools/convert_mosquito.py)\n", mosqPath); exit(1); }
   w.mosqWater = V3(TYRE_C.x - 0.040f, WATER_Y, TYRE_C.z + 0.057f);
@@ -480,4 +549,10 @@ static void buildWorld(World& w, const char* mosqPath, const std::vector<V3>& ch
   for (size_t i = 1; i + 1 < catPath.size(); i++) for (int k = 0; k < 3; k++) { V3 a = catPath[i], b = catPath[i + 1]; V3 p = lerp(a, b, g.f()); V3 t = norm(b - a), s(t.z, 0, -t.x); float off = g.r(0.10f, 0.32f) * (g.f() < 0.5f ? -1 : 1);
     float x = p.x + s.x * off, z = p.z + s.z * off; if (!tuftOK(x, z)) continue; float sc = g.r(0.8f, 1.2f); w.put(tufts[g.i(4)], M34::trans(V3(x, 0, z)) * M34::rotY(g.r(0, 2 * PI)) * M34::scale(sc), sd++); }
   for (int i = 0; i < 260; i++) { float x = g.r(0.1f, 11.9f), z = g.r(0.1f, 10.4f); if (blocked(x, z, 0.05f)) continue; float s = g.r(0.7f, 1.5f); w.put(weeds[g.i(2)], M34::trans(V3(x, 0, z)) * M34::rotY(g.r(0, 2 * PI)) * M34::scale(s), sd++); }
+  // the pool and the wider surroundings exist only in the last shots; the grass that stood on that ground, and the soil under it, only before them
+  for (InstRec& r : w.inst) { V3 t = r.xf.t; if (t.x > PX0 - POOL_RIM - 0.10f && t.x < PX1 + POOL_RIM + POOL_DECK + 0.10f && t.z > PZ0 - POOL_RIM - 0.10f && t.z < PZ1 + POOL_RIM + 0.10f) r.when = 2; }
+  w.put(w.add(buildPoolLid()), M34()); w.inst.back().when = 2;
+  w.put(w.add(buildPool()), M34()); w.inst.back().when = 1;
+  w.put(w.add(buildAround()), M34()); w.inst.back().when = 1;
+  w.gPaw = w.add(buildPaw());
 }

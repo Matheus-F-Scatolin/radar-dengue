@@ -11,7 +11,7 @@
 struct Uni {
   float camP0[4], camP1[4], camR0[4], camR1[4], camU0[4], camU1[4], camF0[4], camF1[4];
   float lens[4], lens2[4], sunDir[4], sunCol[4], misc[4], water[4], mosq[4], bite[4];
-  float dimple[8][4], ring[6][4], light[16][4], hosp[4];
+  float dimple[8][4], ring[6][4], light[16][4], hosp[4], pool[4], pool2[4], pool3[4];
   u32 counts[4], dims[4];
 };
 struct InstG { float r0[4], r1[4], r2[4]; u32 meta[4]; };
@@ -67,7 +67,7 @@ struct Engine {
       memcpy((u32*)bTm.contents + t0[g], m.tm.data(), m.tm.size() * 4); }
     blas.resize(w.geo.size()); blasArr = [NSMutableArray array];
     for (size_t g = 0; g < w.geo.size(); g++) { buildBlas((int)g); [blasArr addObject:blas[g]]; }
-    nInst = w.inst.size() + 6 + 1 + 1 + 5 * NPH;
+    nInst = w.inst.size() + 6 + 1 + 1 + 1 + 5 * NPH;
     bInst = [dev newBufferWithLength:nInst * sizeof(InstG) options:MTLResourceStorageModeShared];
     bInstDesc = [dev newBufferWithLength:nInst * sizeof(MTLAccelerationStructureInstanceDescriptor) options:MTLResourceStorageModeShared];
     bUni = [dev newBufferWithLength:sizeof(Uni) options:MTLResourceStorageModeShared];
@@ -98,7 +98,7 @@ struct Engine {
     m.recomputeNormals(); upload(w.gMosq[0]); buildBlas(w.gMosq[0]);
   }
 
-  float lastBlood = -1, lastProbe = -1;
+  float lastBlood = -1, lastProbe = -1; float murk[3] = {0.034f, 0.050f, 0.014f}; float murkK = 10.0f; float murkMac[3] = {0.040f, 0.100f, 0.012f};
   void setupFrame(const Frame& F) {
     if (F.scene < 0.5f) { Mesh lm; sim.larvaeMesh(F.t, lm); Mesh& d = w.geo[w.gLarvae]; d.p = lm.p; d.n = lm.n; upload(w.gLarvae); buildBlas(w.gLarvae); }
     if (F.blood != lastBlood || F.probe != lastProbe) { swell(F.blood, F.probe); lastBlood = F.blood; lastProbe = F.probe; }
@@ -111,7 +111,9 @@ struct Engine {
       D.transformationMatrix.columns[3] = MTLPackedFloat3Make(m.t.x, m.t.y, m.t.z);
       D.options = MTLAccelerationStructureInstanceOptionOpaque | MTLAccelerationStructureInstanceOptionDisableTriangleCulling; D.mask = mask; D.accelerationStructureIndex = (u32)g; n++; };
     const u32 ALL = 0xFFu;
-    for (const InstRec& r : w.inst) put(r.geo, r.xf, ALL, r.seed);
+    bool late = F.shot >= 5;
+    for (const InstRec& r : w.inst) { if ((r.when == 1 && !late) || (r.when == 2 && late)) { M34 x = r.xf; x.t.y -= 300; put(r.geo, x, ALL, r.seed); } else put(r.geo, r.xf, ALL, r.seed); }
+    put(w.gPaw, F.pawOn ? F.paw : M34::trans(V3(0, -100, 0)), ALL, 0);
     for (int i = 0; i < 6; i++) put(w.gCloth[i], F.cloth[i], ALL, 50 + i);
     put(w.gIV, M34::trans(V3(0, -100, 0)), ALL, 0);
     put(w.gLarvae, M34(), ALL, 0);
@@ -121,10 +123,13 @@ struct Engine {
     Uni& U = *(Uni*)bUni.contents; memset(&U, 0, sizeof(U));
     auto camSet = [&](const CamPose& c, float* P, float* R, float* Uu, float* Fw) { V3 f = norm(c.f), r = norm(cross(f, c.u)), u = cross(r, f); set4(P, c.p); set4(R, r); set4(Uu, u); set4(Fw, f); };
     camSet(F.c0, U.camP0, U.camR0, U.camU0, U.camF0); camSet(F.c1, U.camP1, U.camR1, U.camU1, U.camF1);
-    U.lens[0] = tanf(rad(F.c0.hfov) / 4); U.lens[1] = F.c0.aper; U.lens[2] = F.c0.focus; U.lens[3] = (float)H / W; U.lens2[0] = F.shot == 0 ? 0.78f : 1.0f; // the cat's pupil is a slit
+    U.lens[0] = tanf(rad(F.c0.hfov) / 4); U.lens[1] = F.c0.aper; U.lens[2] = F.c0.focus; U.lens[3] = (float)H / W; U.lens2[0] = F.shot == 0 || F.shot == 5 ? 0.78f : 1.0f; // the cat's pupil is a slit
     set4(U.sunDir, SUN_DIR, cosf(0.017f)); U.sunCol[0] = 5.0f; U.sunCol[1] = 4.5f; U.sunCol[2] = 3.7f;
     U.misc[0] = (float)F.t; U.misc[1] = F.scene > 0.5f ? 6.0f : 10.0f; U.misc[2] = F.scene; U.misc[3] = 0.6f;
-    U.water[0] = TYRE_C.x; U.water[1] = WATER_Y; U.water[2] = TYRE_C.z; U.water[3] = 0.296f;
+    // Close to the water the murk is richer and fades with depth; the wide and top-down views keep the flat look they were lit for.
+    float mac = F.shot == 5 ? sim.dLean.at((float)(F.t - T_CAT2)) : F.shot == 6 ? 1 - sstep(0.3f, 2.2f, (float)(F.t - T_UP)) : 0;
+    U.pool[0] = late ? 1 + mac : 0; for (int k = 0; k < 3; k++) U.pool[1 + k] = lerpf(murk[k], murkMac[k], mac); U.pool2[0] = PX0; U.pool2[1] = PX1; U.pool2[2] = PZ0; U.pool2[3] = PZ1; U.pool3[0] = POOL_M.x; U.pool3[1] = POOL_M.z; U.pool3[2] = murkK * mac; U.pool3[3] = POOL_WY;
+    U.water[0] = TYRE_C.x; U.water[1] = late ? POOL_WY : WATER_Y; U.water[2] = TYRE_C.z; U.water[3] = 0.296f;
     U.mosq[0] = F.blood; U.mosq[1] = F.flush; set4(U.bite, F.biteP);
     memcpy(U.dimple, F.dimple, sizeof(U.dimple)); memcpy(U.ring, F.ring, sizeof(U.ring)); memcpy(U.light, F.light, sizeof(U.light));
     U.hosp[0] = 2.7f - 0.008f; U.hosp[1] = 0.29f; U.hosp[2] = 0.59f; U.hosp[3] = HOSP_X;
@@ -204,7 +209,7 @@ static void develop(std::vector<float>& img, int W, int H, const Look& L, std::v
       u32 hsh = pcg((u32)(x + y * W) * 3u + L.seed * 7919u); float g1 = (hsh >> 8) * (1.0f / 16777216.0f), g2 = (pcg(hsh) >> 8) * (1.0f / 16777216.0f); float gn = (g1 + g2 - 1.0f);
       for (int k = 0; k < 3; k++) { float v = c[k] * m; v = lerpf(lumv * m, v, 1.06f);            // a touch of saturation before the shoulder
         v = tone(v * 0.9f); v = lerpf(v, 1.0f, sstep(0.75f, 1.0f, L.white));
-        v = oetf(v); v += gn * 0.020f * (0.35f + 0.65f * (1 - v)) * L.fade; o[((size_t)y * W + x) * 3 + k] = (uint8_t)(clampf(v, 0, 1) * 255 + 0.5f); }
+        v = oetf(v); v += gn * 0.010f * (0.35f + 0.65f * (1 - v)) * L.fade; o[((size_t)y * W + x) * 3 + k] = (uint8_t)(clampf(v, 0, 1) * 255 + 0.5f); }
     } });
 }
 
@@ -251,9 +256,10 @@ static void writePNG(const char* path, const std::vector<uint8_t>& rgb, int W, i
   CFRelease(d); CFRelease(url); CGImageRelease(im); CGDataProviderRelease(dp); CGColorSpaceRelease(cs);
 }
 
-static const int CUTS[] = {0, 600, 870, 1050, 1080, 1260};
+static const int CUTS[] = {0, 600, 870, 1050, 1080, 1260, 1440};
+static const int NF = 1950; // frames the engine can draw (through T_MAP)
 static float exposureFor(const Engine& E, int fi, const Frame& F, float selfAvg) {
-  float key = F.shot == 4 ? 0.135f : F.shot == 2 ? 0.17f : 0.155f; float avg = selfAvg;
+  float key = F.shot == 4 ? 0.135f : F.shot == 2 ? 0.225f : 0.155f; float avg = selfAvg;
   if (!E.meter.empty() && fi < (int)E.meter.size() && E.meter[fi] > 0) { // the iris lags: one-pole filter over the metered frames, restarted at each cut
     int start = 0; for (int c : CUTS) if (c <= fi) start = c; float tau = F.shot == 1 ? 0.5f : 0.9f; double a = logf(E.meter[start]); for (int f = start + 1; f <= fi; f++) { float k = 1 - expf(-1.0f / (30 * tau)); a += (logf(fmaxf(E.meter[f], 1e-4f)) - a) * k; } avg = expf((float)a); }
   return key / fmaxf(avg, 0.004f);
@@ -269,31 +275,35 @@ static void timeline(const Engine& E, const char* path) {
   for (int fi = 0; fi < 1050; fi++) { int i = fi * SUB; const CamPose& c = S.cam[i]; const MosqPose& m = S.mq[i]; V3 d = m.p - c.p; float dist = len(d); V3 r = norm(cross(norm(c.f), c.u));
     int j = std::min(i + SUB, S.N - 1); float d2 = len(S.mq[j].p - S.cam[j].p); float rv = (d2 - dist) * FPS; if (fabsf(rv) > 30) rv = 0;
     fprintf(f, "%s[%.4f,%.3f,%.3f,%d]", fi ? "," : "", dist, dot(d, r) / fmaxf(dist, 1e-5f), rv, m.wingsOn > 0.5f ? 1 : 0); }
+  fprintf(f, "],\n\"cat2\":%.3f,\"paw\":%.3f,\"up\":%.3f,\"map\":%.3f,\n\"steps2\":[", T_CAT2, T_PAW, T_UP, T_MAP);
+  for (size_t i = 0; i < S.steps2.size(); i++) fprintf(f, "%s%.3f", i ? "," : "", S.steps2[i]); fprintf(f, "],\n\"dives2\":[");
+  first = true; for (const Larva& L : S.larvae2) for (double t = T_CAT2; t < T_UP; t += 1.0 / 30) { double st; if (S.diveAmount(L, t, &st) > 0 && fabs(st - t) < 0.5 / 30 + 1e-9) { fprintf(f, "%s[%.3f,%.3f]", first ? "" : ",", st, len(L.home - S.cam[(int)(t * FPS * SUB)].p)); first = false; } }
   fprintf(f, "]\n}\n"); fclose(f);
 }
 
 int main(int argc, char** argv) {
   @autoreleasepool {
     std::string dir = "video"; int W = 960, H = 540, spp = 32, mode = 0, step = 1, dnOn = 1; double still = -1; std::string out; int fa = -1, fb = -1; bool meterPass = false, haveFree = false; float fr[7]; std::string tl, single;
-    float tipX = 0.5f, legSign = 1;
+    float tipX = 0.5f, legSign = 1, bDown = -0.30f, bHead = 1; int meterFrom = 0; bool noPaw = false, haveMurk = false; float murkK = -1; bool haveMM = false; float mm[3] = {0, 0, 0}; float murk[3] = {0, 0, 0};
     for (int i = 1; i < argc; i++) { std::string a = argv[i]; auto nx = [&]() { return i + 1 < argc ? argv[++i] : (char*)"0"; };
       if (a == "--still") { still = atof(nx()); out = nx(); } else if (a == "--size") { W = atoi(nx()); H = atoi(nx()); } else if (a == "--spp") spp = atoi(nx()); else if (a == "--dn") dnOn = atoi(nx()); else if (a == "--mode") mode = atoi(nx());
-      else if (a == "--frames") { fa = atoi(nx()); fb = atoi(nx()); } else if (a == "--step") step = atoi(nx()); else if (a == "--meter") meterPass = true; else if (a == "--dir") dir = nx();
+      else if (a == "--frames") { fa = atoi(nx()); fb = atoi(nx()); } else if (a == "--step") step = atoi(nx()); else if (a == "--meter") meterPass = true; else if (a == "--meter-from") { meterPass = true; meterFrom = atoi(nx()); } else if (a == "--nopaw") noPaw = true; else if (a == "--murk") { for (int k = 0; k < 3; k++) murk[k] = atof(nx()); haveMurk = true; } else if (a == "--murkmac") { for (int k = 0; k < 3; k++) mm[k] = atof(nx()); haveMM = true; } else if (a == "--murkk") murkK = atof(nx()); else if (a == "--dir") dir = nx();
       else if (a == "--free") { for (int k = 0; k < 7; k++) fr[k] = atof(nx()); haveFree = true; } else if (a == "--timeline") tl = nx(); else if (a == "--single") single = nx(); else if (a == "--out") out = nx();
-      else if (a == "--tip") tipX = atof(nx()); else if (a == "--legsign") legSign = atof(nx());
+      else if (a == "--tip") tipX = atof(nx()); else if (a == "--bdown") bDown = atof(nx()); else if (a == "--bhead") bHead = atof(nx()); else if (a == "--legsign") legSign = atof(nx());
       else { fprintf(stderr, "unknown argument %s\n", a.c_str()); return 1; } }
-    Engine E; E.sim.tipX = tipX; E.sim.legSign = legSign; E.init((dir + "/src/render.metal").c_str(), (dir + "/work/mosquito.bin").c_str());
+    Engine E; E.sim.tipX = tipX; E.sim.legSign = legSign; E.sim.biteDown = bDown; E.sim.biteHead = bHead; E.sim.pawEnabled = !noPaw; if (haveMurk) for (int k = 0; k < 3; k++) E.murk[k] = murk[k]; if (murkK >= 0) E.murkK = murkK; if (haveMM) for (int k = 0; k < 3; k++) E.murkMac[k] = mm[k]; E.init((dir + "/src/render.metal").c_str(), (dir + "/work/mosquito.bin").c_str());
     std::string meterPath = dir + "/work/meter.bin";
     if (!tl.empty()) timeline(E, tl.c_str());
-    if (meterPass) { E.resize(192, 108); std::vector<float> m(1260, 0), img; double t0 = now();
-      for (int fi = 0; fi < 1260; fi++) { Frame F; E.sim.frame(fi, F); if (F.shot == 3) continue; E.setupFrame(F); E.trace(6, 0, fi + 1, img); m[fi] = logAvg(img); }
-      FILE* f = fopen(meterPath.c_str(), "wb"); fwrite(m.data(), 4, m.size(), f); fclose(f); fprintf(stderr, "metered 1260 frames in %.0f s\n", now() - t0); return 0; }
-    { FILE* f = fopen(meterPath.c_str(), "rb"); if (f) { E.meter.resize(1260); if (fread(E.meter.data(), 4, 1260, f) != 1260) E.meter.clear(); fclose(f); } }
+    if (meterPass) { E.resize(192, 108); std::vector<float> m(NF, 0), img; double t0 = now(); int from = 0;
+      if (meterFrom > 0) { FILE* f = fopen(meterPath.c_str(), "rb"); if (f) { if (fread(m.data(), 4, meterFrom, f) == (size_t)meterFrom) from = meterFrom; fclose(f); } } // keep what the finished shots were exposed with
+      for (int fi = from; fi < NF; fi++) { Frame F; E.sim.frame(fi, F); if (F.shot == 3) continue; E.setupFrame(F); E.trace(6, 0, fi + 1, img); m[fi] = logAvg(img); }
+      FILE* f = fopen(meterPath.c_str(), "wb"); fwrite(m.data(), 4, m.size(), f); fclose(f); fprintf(stderr, "metered frames %d..%d in %.0f s\n", from, NF, now() - t0); return 0; }
+    { FILE* f = fopen(meterPath.c_str(), "rb"); if (f) { E.meter.assign(NF, 0); if (fread(E.meter.data(), 4, NF, f) < 1260) E.meter.clear(); fclose(f); } }
     E.resize(W, H); std::vector<float> img, hA, hB, gAlb, gNrm, trail; int trailFi = -100; std::vector<uint8_t> rgb;
     auto shoot = [&](int fi, double t) { Frame F; E.sim.frame(fi, F); (void)t;
       if (haveFree) { CamPose c; c.p = V3(fr[0], fr[1], fr[2]); V3 tg(fr[3], fr[4], fr[5]); c.f = norm(tg - c.p); c.u = fabsf(c.f.y) > 0.98f ? V3(0, 0, 1) : V3(0, 1, 0); c.hfov = fr[6]; c.focus = len(tg - c.p); c.aper = 0; F.c0 = F.c1 = c; F.lid = 1; F.fade = 1; F.white = 0; F.scene = c.p.x > 100 ? 1 : 0; if (F.scene > 0.5f) F.shot = 4; }
       E.setupFrame(F);
-      bool dn = dnOn && mode == 0 && !haveFree && fi >= 420 && fi < 1050;
+      bool dn = dnOn && mode == 0 && !haveFree;
       if (dn) { int h1 = spp / 2; E.trace(h1, 0, fi + 1, hA); E.trace(spp - h1, 0, fi + 70001, hB); E.trace(24, 1, fi + 1, gAlb); E.trace(24, 2, fi + 1, gNrm);
         img.resize(hA.size()); for (size_t i = 0; i < img.size(); i++) img[i] = (hA[i] * h1 + hB[i] * (spp - h1)) / spp; denoise(img, hA, hB, gAlb, gNrm, W, H); }
       else E.trace(spp, mode, fi + 1, img);
@@ -307,7 +317,7 @@ int main(int argc, char** argv) {
       auto enc = [&](const std::string& path, int rate) { char cmd[1024]; snprintf(cmd, sizeof(cmd), "/opt/homebrew/bin/ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgb24 -s %dx%d -r %d -i - -vf scale=out_color_matrix=bt709:out_range=tv -c:v libx264 -preset medium -crf 10 -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -f mp4 '%s'", W, H, rate, path.c_str()); return popen(cmd, "w"); };
       if (!single.empty()) { FILE* p = enc(single, 30 / step); double t0 = now(); for (int fi = fa; fi < fb; fi += step) { Frame F; E.sim.frame(fi, F); if (F.shot == 3) { rgb.assign((size_t)W * H * 3, 0); } else shoot(fi, fi / 30.0); fwrite(rgb.data(), 1, rgb.size(), p); } pclose(p); fprintf(stderr, "%s in %.0f s\n", single.c_str(), now() - t0); return 0; }
       std::string sd = out.empty() ? dir + "/work/seg" : out; mkdir(sd.c_str(), 0755);
-      for (int s = fa / 30; s * 30 < fb; s++) { if (s >= 35 && s < 36) continue; char name[512], tmp[512]; snprintf(name, sizeof(name), "%s/seg_%03d.mp4", sd.c_str(), s); snprintf(tmp, sizeof(tmp), "%s/tmp_%03d.mp4", sd.c_str(), s);
+      for (int s = fa / 30; s * 30 < fb; s++) { if ((s >= 35 && s < 36) || (s >= 42 && s < 48)) continue; char name[512], tmp[512]; snprintf(name, sizeof(name), "%s/seg_%03d.mp4", sd.c_str(), s); snprintf(tmp, sizeof(tmp), "%s/tmp_%03d.mp4", sd.c_str(), s);
         struct stat st; if (stat(name, &st) == 0 && st.st_size > 1000) continue; double t0 = now(); FILE* p = enc(tmp, 30);
         for (int fi = s * 30; fi < s * 30 + 30; fi++) { shoot(fi, fi / 30.0); fwrite(rgb.data(), 1, rgb.size(), p); }
         pclose(p); rename(tmp, name); fprintf(stderr, "segment %d done, %.1f s per frame\n", s, (now() - t0) / 30); fflush(stderr); }

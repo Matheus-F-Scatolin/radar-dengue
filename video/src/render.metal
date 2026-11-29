@@ -28,6 +28,9 @@ struct Uni {
   float4 ring[6];   // xy: centre x,z, z: start time, w: amplitude (m)
   float4 light[16]; // hospital ceiling lights: x, z centre, z: radiance, w: unused
   float4 hosp;      // x: ceiling height y, y: light half size x, z: light half size z, w: corridor centre x
+  float4 pool;      // x: 1 in the pool shots, yzw: light the green water scatters back
+  float4 pool2;     // the water rectangle: x0, x1, z0, z1
+  float4 pool3;     // xy: where the larvae hang (x, z)
   uint4 counts;     // x: seed, y: number of lights, z: samples this pass, w: number of time phases
   uint4 dims;       // x: width, y: height, z: debug mode, w: max diffuse bounces
 };
@@ -122,6 +125,7 @@ static float waterH(float2 q, constant Uni& U) {
   float t = U.misc.x; float h = 0;
   h += 0.00010f * sin(dot(q, float2(310.0f, 120.0f)) - t * 5.0f) + 0.00007f * sin(dot(q, float2(-140.0f, 420.0f)) - t * 6.3f);
   h += 0.00012f * (vnoise(float3(q * 90.0f, t * 0.8f)) - 0.5f);
+  if (U.pool.x > 1.0f) h *= 1.0f + 0.8f * (U.pool.x - 1.0f); // seen from a few centimetres, the pool's skin is livelier
   for (int i = 0; i < 6; i++) { // event rings (larvae touching the surface, the take-off)
     float4 r = U.ring[i]; float age = t - r.z; if (age < 0.0f || age > 4.0f || r.w == 0.0f) continue;
     float d = length(q - r.xy); float front = 0.03f + age * 0.22f; float x = (d - front) * 260.0f;
@@ -274,6 +278,7 @@ static Surf getSurf(thread Ctx& C, Hit h, float3 o, float3 d, constant Uni& U) {
     case M_LARVA: {
       float seg = abs(fract(x.aux.y * 9.0f) - 0.5f) * 2.0f; float3 c = tint * (0.6f + 0.5f * seg);
       x.alb = c * 0.7f; x.trans = c * float3(1.0f, 0.85f, 0.6f) * 0.7f; x.rough = 0.3f; x.f0 = 0.03f;
+      if (U.pool.x > 1.0f) x.emis = c * float3(0.9f, 1.0f, 0.6f) * U.pool3.z * (U.pool.x - 1.0f) * 0.009f * exp(-30.0f * max(U.pool3.w - x.p.y, 0.0f)); // skylight through the green water, in the close view of the pool
     } break;
     case M_TERRA: {
       float n1 = fbm(x.po * 12.0f + float(x.seed & 255u), 4), n2 = vnoise(x.po * 400.0f);
@@ -338,6 +343,15 @@ static Surf getSurf(thread Ctx& C, Hit h, float3 o, float3 d, constant Uni& U) {
     case M_ROOF: {
       float n1 = fbm(pw * 4.0f, 4), n2 = vnoise(pw * 200.0f); float3 c = tint * (0.7f + 0.5f * n1) * (0.9f + 0.2f * n2);
       float lich = smoothstep(0.6f, 0.75f, fbm(pw * 9.0f + 5.0f, 4)); c = mix(c, float3(0.16f, 0.17f, 0.13f), lich * 0.6f);
+      // From the air a clay roof is rows of tiles running down the slope, a deeper red, with older and newer patches.
+      // The detail comes in as the camera rises; the cat never sees a roof this way.
+      float hi = smoothstep(1.5f, 6.0f, U.camP0.y); float2 dn = n.xz; float sl = length(dn);
+      if (hi > 0.0f && sl > 0.05f) { float2 a = dn / sl; float across = dot(pw.xz, float2(-a.y, a.x)), along = dot(pw.xz, a);
+        float ph = across * (2.0f * PI / 0.24f); float ch = 0.5f + 0.5f * cos(ph);                      // capa e canal
+        float row = fract(along / 0.44f); float lap = smoothstep(0.0f, 0.12f, row) * (1.0f - 0.25f * row);
+        float patch = vnoise(float3(floor(across / 0.24f) * 0.37f, floor(along / 0.44f) * 0.37f, 3.0f));
+        float3 red = c * float3(0.68f, 0.38f, 0.32f) * (0.70f + 0.36f * ch) * (0.66f + 0.40f * lap) * (0.74f + 0.50f * patch);
+        c = mix(c, red, hi); n = normalize(n + hi * 0.30f * sin(ph) * float3(-a.y, 0.0f, a.x)); }
       x.alb = c; x.rough = 0.9f;
     } break;
     case M_WOOD: {
@@ -467,7 +481,7 @@ static float3 direct(thread Ctx& C, Surf x, float3 v, constant Uni& U, thread ui
       float3 sun = U.sunCol.xyz * vis;
       if (underwater > 0.0f) { // below the water: absorption along the light path, and a faint caustic network
         float depth = max(U.water.y - x.p.y, 0.0f); float pathL = depth / max(s.y, 0.2f);
-        sun *= exp(-float3(9.0f, 6.0f, 14.0f) * pathL) * 0.93f;
+        sun *= exp(-(underwater > 1.5f ? float3(4.6f, 2.3f, 5.6f) : float3(9.0f, 6.0f, 14.0f)) * pathL) * 0.93f;
         float3 w = worley(float3(x.p.xz * 55.0f + waterN(x.p, U).xz * 30.0f, U.misc.x * 0.35f)); sun *= 0.75f + 0.9f * smoothstep(0.25f, 0.02f, w.y - w.x);
       }
       if (!through) {
@@ -547,7 +561,12 @@ kernel void render(uint2 tid [[thread_position_in_grid]],
       Hit h = traceWorld(C, o, d, tmin, 1e4f, mask);
       if (!h.ok) { float3 s = sky(d, U, specChain && diff == 0 ? true : specChain); if (diff > 0) { float l = lum(s); float cl = U.misc.y * 2.0f; if (l > cl) s *= cl / l; } L += T * s; break; }
       Surf x = getSurf(C, h, o, d, U);
-      if (underwater > 0.0f) T *= exp(-float3(9.0f, 6.0f, 14.0f) * h.t);
+      if (underwater > 0.0f) {
+        if (underwater > 1.5f) { // the pool: green, cloudy water. The light it scatters back comes from above, so it fades with depth:
+          // the integral of sigma * exp(-sigma s) * exp(-k * depth(s)) along the ray
+          float3 sg = float3(4.6f, 2.3f, 5.6f); float kd = U.pool3.z; float dep0 = max(U.pool3.w - o.y, 0.0f); float3 se = sg + kd * max(-d.y, -0.9f * sg.y / max(kd, 1e-3f));
+          float3 tr = exp(-sg * h.t); L += T * U.pool.yzw * exp(-kd * dep0) * sg / se * (1.0f - exp(-se * h.t)); T *= tr; }
+        else T *= exp(-float3(9.0f, 6.0f, 14.0f) * h.t); }
       bool aov = mode == 1u || mode == 2u; // the guide passes look through the water surface and the wing membrane
       float3 v = -d;
       if (x.mat == M_WATER) {
@@ -556,12 +575,17 @@ kernel void render(uint2 tid [[thread_position_in_grid]],
         float film = smoothstep(0.60f, 0.80f, fbm(float3(x.p.xz * 28.0f + U.misc.x * 0.01f, 2.0f), 4)) * 0.55f;
         float3 w = worley(float3(x.p.xz * 420.0f, 1.0f)); film = max(film, smoothstep(0.16f, 0.08f, w.x) * step(0.82f, w.z));
         float3 n = waterN(x.p, U); if (dot(n, v) < 0.0f) n = float3(0, 1, 0);
-        if (rnd(seed) < film) { x.n = n; x.ng = float3(0, 1, 0); x.alb = float3(0.42f, 0.40f, 0.27f); x.rough = 0.7f; x.f0 = 0.03f; x.mat = M_DIFF; }
+        float3 filmC = float3(0.42f, 0.40f, 0.27f);
+        if (U.pool.x > 0.5f) { // the pool: mats of algae in the corners and in drifts, thinner where the larvae hang
+          float edge = min(min(x.p.x - U.pool2.x, U.pool2.y - x.p.x), min(x.p.z - U.pool2.z, U.pool2.w - x.p.z));
+          float mat = smoothstep(0.50f, 0.72f, fbm(float3(x.p.xz * 2.3f, 5.0f), 4) + 0.30f * smoothstep(0.5f, 0.0f, edge)) * 0.85f;
+          mat *= smoothstep(0.05f, 0.22f, length(x.p.xz - U.pool3.xy)) * step(0.0f, edge); if (mat > film) { film = mat; filmC = float3(0.16f, 0.26f, 0.06f) * (0.7f + 0.6f * vnoise(float3(x.p.xz * 60.0f, 1.0f))); } }
+        if (rnd(seed) < film) { x.n = n; x.ng = float3(0, 1, 0); x.alb = filmC; x.rough = 0.7f; x.f0 = 0.03f; x.mat = M_DIFF; }
         else {
           float cosi = max(dot(n, v), 0.0f); float F = 0.02f + 0.98f * pow(1.0f - cosi, 5.0f);
           float pr = aov ? 0.0f : clamp(F, 0.25f, 0.85f);
           if (rnd(seed) < pr) { d = reflect(d, n); if (d.y < 0.0f) d.y = -d.y; T *= F / pr; o = x.p + float3(0, 1, 0) * 1e-5f; }
-          else { float3 rd = refract(d, n, 1.0f / 1.33f); if (dot(rd, rd) < 0.5f) break; d = normalize(rd); T *= (1.0f - F) / (1.0f - pr); o = x.p - float3(0, 1, 0) * 1e-5f; underwater = 1; }
+          else { float3 rd = refract(d, n, 1.0f / 1.33f); if (dot(rd, rd) < 0.5f) break; d = normalize(rd); T *= (1.0f - F) / (1.0f - pr); o = x.p - float3(0, 1, 0) * 1e-5f; underwater = (U.pool.x > 0.5f && x.p.x > U.pool2.x && x.p.x < U.pool2.y && x.p.z > U.pool2.z && x.p.z < U.pool2.w) ? 2 : 1; } // 2: the pool, 1: the tyre
           tmin = 1e-5f; continue;
         }
       }
