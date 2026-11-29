@@ -1,6 +1,6 @@
 # Does the satellite signal hold outside BH? São Paulo, Rio, Recife, Campinas
 
-Method: [05-other-cities-method.md](05-other-cities-method.md). Table across cities: [05-other-cities.png](05-other-cities.png) (`compare.py`, in the dengue-alert repo). Each city's folder holds its scripts, `results.csv` (every test), `seasons.png`, `heat_map.png` and `findings_draft.txt` (full write-up).
+Method: [05-other-cities-method.md](05-other-cities-method.md). Table across cities: [05-other-cities.png](05-other-cities.png). Each city's folder holds its scripts, `results.csv` (every test), `seasons.png`, `heat_map.png` and `findings_draft.txt` (full write-up).
 
 Every number below is a partial Spearman ρ with dengue incidence. Each is computed at the same literacy, house share, log population and regional fixed effects. "Chronic" means the mean yearly rank across seasons. BH correction runs over all of a city's tests.
 

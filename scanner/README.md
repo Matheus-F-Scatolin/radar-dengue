@@ -1,6 +1,6 @@
 # Scanner: candidate breeding sites around any point
 
-`scan.py` generalises the Brumadinho pipeline (`analyses/standing-water-brumadinho/` in the dengue-alert repo): give it a latitude and a
+`scan.py` generalises the Brumadinho pipeline ([research/satellite/01](../research/satellite/01-detector-brumadinho.md)): give it a latitude and a
 longitude (the location a person shares) and a radius, and it lists candidate *Aedes* breeding sites inside
 that circle, ranked by priority and distance.
 

@@ -22,7 +22,7 @@ Sources checked 16 Nov 2026:
   same or next house) and Honório et al. 2003 (Mem Inst Oswaldo Cruz 98(2), up to ~800 m, known only as cited by
   Maciel-de-Freitas). Do not quote them until read.
 
-## Why now (kept from Dengue Alert)
+## Why now
 
 **A strong El Niño is under way, and strong El Niños have come before Brazil's worst dengue years.**
 
@@ -85,7 +85,7 @@ From `research/satellite/README.md`:
 | Here are N places from above worth checking: pools, open tanks, tarps, ponds, tyre shops, scrap yards. | That no visible sites means no risk. Most household foci (pots, bottles, rubbish, anything under a roof) are invisible from above. |
 | When the image was taken. | That the image shows today. Captures can be months or years old. |
 
-## Health guidance (kept from Dengue Alert)
+## Health guidance
 
 Rule: the product never gives its own medical advice. It quotes the Health Ministry verbatim, in Portuguese,
 with any English translation labelled as ours, and links to the page.
@@ -103,23 +103,19 @@ https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/d/dengue (accessed 10 Nov
 - **At home.** "Não se automedicar e procurar imediatamente o serviço de urgência em caso de sangramentos ou
   surgimento de pelo menos um sinal de alarme."
 
-Our English translations of these are in the dengue-alert repo, `shared/content.js` (`MOH_GUIDANCE`).
-
-## Principles carried over
+## Principles
 
 - Every number shown has a source the page names.
 - Limits are stated next to the claim, not hidden: imagery date, what cannot be seen, correlation not proof.
-- Colour carries meaning. The old site used two families: heat (orange, `#E8501F`) for cases, temperature and
-  risk; water (teal, `#1F8A94`) for rain, standing water and larvae; warm neutrals for the rest. A good fit for
-  this product too, but the new landing is free to choose again.
+- Colour carries meaning. Two families: heat (orange) for cases, temperature and risk; water (teal) for rain,
+  standing water and larvae; warm neutrals for the rest.
 
-## What changes from Dengue Alert
+## Product choices
 
-- **Location is now the input.** Dengue Alert promised "no location access". Radar Dengue needs a point. Open
-  decision: how it is collected (browser geolocation, typed address, or a tap on a map), whether it leaves the
+- **Location is the input.** Radar Dengue needs a point. Open decision: how it is collected (browser geolocation, typed address, or a tap on a map), whether it leaves the
   device, and what is stored. The default should be: nothing stored, nothing logged, no third party gets it
   except the imagery and map requests a scan needs.
 - **Any city, not one frozen week.** The scanner runs for any point in Brazil. The area-context reference for
   low ground is still BH's (`BH_REF` in `scanner/context.py`); heat is relative to the area around the point.
-- **The audience is the resident first.** The municipal health secretary view of Dengue Alert is not carried
-  over. A neighbourhood or community-agent view could come back later.
+- **The audience is the resident first,** with a health-agent mode that turns the same places into a walking
+  route.

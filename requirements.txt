@@ -1,5 +1,4 @@
 # Scanner (scanner/scan.py, scanner/context.py). Python 3.13.
-# Versions are the ones the scanner was last run with in the dengue-alert repo.
 numpy==2.5.5
 opencv-python-headless==5.0.0.93
 rasterio==1.5.2

@@ -1,8 +1,8 @@
 # Satellite research: what can be seen from above
 
-Copied from the dengue-alert repo (`analyses/`, 16 Nov 2026; private). Only the write-ups and two summary figures
-came over (`02-foci-vs-cases-bh.svg`, `05-other-cities.png`); the scripts, raw data and per-test CSVs stay in that
-repo. File names, scripts and charts mentioned inside the write-ups refer to that repo unless they are listed
+Write-ups of the owner's earlier studies. Only the write-ups and two summary figures are here
+(`02-foci-vs-cases-bh.svg`, `05-other-cities.png`); the scripts, raw data and per-test CSVs are not included.
+File names, scripts and charts mentioned inside the write-ups are not in this repository unless they are listed
 below. `low-ground-dsm/` is the exception: it was run here and has its own script.
 
 | File | Question | Answer |
@@ -33,6 +33,6 @@ These are the rules the product's wording has to respect.
 ## Statistics convention (if new tests are run)
 
 The unit is an area (health-centre catchment, distrito, bairro). Test: Spearman on rank residuals
-(`partial()` in the dengue-alert repo, `analyses/foci-vs-cases/analyse.py`), with literacy 15+, house share and
+(partial Spearman: Spearman on the residuals after ranking), with literacy 15+, house share and
 log population as controls, and regional fixed effects. Report raw and partial ρ, the per-season sign count and
 Benjamini–Hochberg q over every test run. Label subgroup searches as exploratory. A null is a result.

@@ -41,9 +41,6 @@ decide a season. The full story and its sources are in [docs/narrative.md](docs/
 | [`docs/narrative.md`](docs/narrative.md) | The story, the why-now sources, the Health Ministry guidance (verbatim), what the scan may claim. |
 | [`docs/decisions.md`](docs/decisions.md) | Why things are the way they are, newest last. |
 
-This repo was split from **dengue-alert** (private), which keeps the original BH data-story website and the
-full analysis code. See `docs/decisions.md`.
-
 ## How it is built
 
 Five parts, each with its own tools. The measurements behind every number are in

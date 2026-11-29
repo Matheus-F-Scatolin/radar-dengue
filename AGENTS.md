@@ -23,9 +23,8 @@ low ground near streams). A health agent gets the same places as a walking route
 
 Deploy: Cloud Run, one service for pages and API (`Dockerfile`, `deploy/README.md`).
 
-This repo was split on 16 Nov 2026 from `dengue-alert` (github.com/Matheus-F-Scatolin/dengue-alert, private,
-locally at `../dengue-alert`). That repo has the old BH data-story site and every analysis script and dataset.
-When a write-up here names a file that does not exist here, it is there. Do not copy the BH data story back.
+Some research write-ups name analysis scripts and datasets that are not in this repository; `research/README.md`
+says which.
 
 ## Scanner
 
@@ -89,7 +88,7 @@ accumulation output as a `Raster` when passing it to `compute_hand`.
   `research/el-nino/what-if-2027/`).
 - Health guidance is only the Health Ministry's text, quoted verbatim with a link (`docs/narrative.md`).
 - Every number on a page names its source. Keep the El Niño caveat next to the El Niño numbers.
-- Colours carry meaning when used for data (heat orange, water teal in the old site; see `docs/narrative.md`).
+- Colours carry meaning when used for data (heat orange, water teal; see `docs/narrative.md`).
 
 ## Research
 

@@ -1,7 +1,7 @@
 """Area context around one point: surface heat (Landsat) and houses on low ground by a stream (DEM + HAND).
 
 Both were the satellite layers linked to dengue at the same literacy and house share in BH, 2010-2019
-(see docs/evidence.md; the analysis code is in the dengue-alert repo). They describe the area, not single breeding sites.
+(see research/satellite/03-hotspot-hypotheses-bh.md). They describe the area, not single breeding sites.
 
 Used by scan.py; can also run alone:
   .venv/bin/python scanner/context.py LAT LON [--radius 500] [--out DIR]
@@ -29,7 +29,7 @@ STAC = "https://planetarycomputer.microsoft.com/api/stac/v1"
 RES = 30  # m
 LOW_HAND_M = 5  # "low ground": less than 5 m above the nearest stream
 STREAM_CELLS = 278  # 0.25 km2 / 900 m2
-# BH reference for low ground: the 152 health-centre catchments (dengue-alert repo, analyses/hypotheses/environment/features_env.csv),
+# BH reference for low ground: the 152 health-centre catchments (research/satellite/03-hotspot-hypotheses-bh.md),
 # percentiles 20/50/80. Heat is relative to the built-up area around the point instead (season and sensor change the
 # absolute contrast, so a fixed BH threshold would not carry over).
 BH_REF = {"low_ground_built_share": [0.078, 0.142, 0.217]}
