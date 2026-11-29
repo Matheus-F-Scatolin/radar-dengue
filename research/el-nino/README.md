@@ -45,6 +45,7 @@ are where it lands hardest.
 | `rain-heat-lag/` | Analysis A: lag curves (raw and deseasonalised), season table, distributed-lag model. `findings.md` has every number. Rerun: `.venv/bin/python research/el-nino/rain-heat-lag/analysis.py` (downloads InfoDengue and Open-Meteo into `raw/`, not in git). |
 | `what-if-2027/` | Analysis E: analogue seasons for a warmer 2026-27, with its no-skill test. |
 | `capitals/` | The same question for the 27 state capitals; the source of the landing page's El Niño section. See `capitals/README.md`. |
+| `national/` | Brazil per year, 2008–2025: notified cases, SUS admissions and deaths; the main README's chart. See `national/README.md`. |
 
 Sources: InfoDengue `alertcity` (geocode 3106200), Open-Meteo archive (ERA5, −19.92, −43.94), NOAA Oceanic
 Niño Index v5 (https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt, checked 11 Nov 2026).

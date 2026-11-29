@@ -13,10 +13,11 @@ Hack Brasil 2026 · trilha Saúde & bem-estar
 ## Por que agora
 
 A NOAA (12 nov 2026) dá mais de 79% de chance de um El Niño forte a muito forte entre janeiro e março de 2027.
-Nas 27 capitais, os três verões de El Niño forte desde 2009 vieram antes de temporadas com 10, 13 e 23 capitais
-em ano ruim de dengue, contra uma mediana de 7 nas outras temporadas (InfoDengue + NOAA ONI, 17 temporadas).
+O último El Niño forte, em 2023-24, veio antes do pior ano de dengue no Brasil desde 2008: em 2024 foram 10,3
+milhões de casos notificados, 167 mil internações no SUS e 6.322 mortes, recorde nas três medidas. Em 2010, depois
+de outro El Niño forte, as três também bateram recorde (Ministério da Saúde/Sinan, DATASUS/SIH/SUS, NOAA ONI).
 
-![Em quantas das 27 capitais cada temporada foi um ano ruim de dengue, com os verões de El Niño em destaque](research/el-nino/capitals/bad-years-pt.png)
+![Casos notificados, internações no SUS e mortes por dengue no Brasil por ano, 2008–2025, com os verões de El Niño em destaque](research/el-nino/national/three-measures-pt.png)
 
 ## O que faz
 
