@@ -1,7 +1,7 @@
 # deploy: Radar Dengue on Google Cloud
 
 One Cloud Run service runs everything `api/server.py` runs locally: the landing page (`/` →
-`/prototypes/7-tampa/`), the platform page (`/prototypes/8-el-nino/`), the app (`/demo/`) and the API with the
+`/prototypes/7-tampa/`), the app (`/demo/`) and the API with the
 scanner and its two detectors. Project `radar-dengue-515913`, region `southamerica-east1` (São Paulo).
 Live since 26 Nov 2026 at <https://radar-dengue-118125344609.southamerica-east1.run.app/>.
 

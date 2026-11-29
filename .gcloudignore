@@ -2,7 +2,3 @@
 # detector weights. Same list as .dockerignore, but the Dockerfile has to go up.
 #!include:.dockerignore
 !Dockerfile
-prototypes/11-rio/source
-prototypes/11-rio/frames
-prototypes/11-rio/frames_preview
-prototypes/11-rio/preview.mp4

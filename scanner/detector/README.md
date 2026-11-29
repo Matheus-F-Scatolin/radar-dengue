@@ -14,9 +14,11 @@ uses from the GitHub release `detector-weights-v1`. Credit "Imagery © Google Ea
 
 UFMG reported AP50 ≈ 0.73 for tanks at 0.10 m/px with an unpublished split; not comparable.
 
-**Five-city eval set** (`eval_tiles.py`, score threshold 0.4, one run, no tuning; 596 tiles of 30 m with
-`image_ok`; silver labels, so this is agreement, not accuracy). Baseline = the colour detector's
-candidates (`scan.detect`) counted the same way.
+**Five-city eval set** (17 Nov 2026; score threshold 0.4, one run, no tuning; 596 tiles of 30 m with
+`image_ok`; silver labels, so this is agreement, not accuracy). The detector ran on the eval set's 20
+neighbourhood windows, and its hits per 30 m tile were compared with the labelled `n_water_tanks` and `n_pools`.
+Baseline = the colour detector's candidates (`scan.detect`) counted the same way. The eval set and the script
+(`eval_tiles.py`) are in git history at commit `ab09525`.
 
 | Class | City | Labelled | Detected | Tile MAE | Spearman | Presence P | Presence R | Baseline R |
 |---|---|---|---|---|---|---|---|---|
@@ -52,11 +54,11 @@ leaves it off unless `--multi-scale`.
 > models trained on it may be used in the demo. Conditions: images, crops and weights stay out of git (the repo
 > will be public); credit "Imagery © Google Earth" and the UFMG dataset (Fernandes, Wildemberg, dos Santos,
 > WVC 2020) wherever its pixels or a model trained on it are shown; every model or metric that uses it is also
-> reported without it (`scanner/eval/SPEC.md`). Earlier the same day: "Sim, só pesquisa", then "Pode usar ele
+> reported without it. Earlier the same day: "Sim, só pesquisa", then "Pode usar ele
 > integrado no nosso dataset de treino e eval".
 
-Step 3 of the detector plan: (1) eval set in `scanner/eval/`, (2) crop classifier on the colour detector's
-candidates, (3) a trained detector that also finds rooftop water tanks (caixas d'água), which colour rules
+Step 3 of the detector plan: (1) a silver-labelled eval set in five cities, (2) crop classifier on the colour
+detector's candidates (`scanner/classifier/`), (3) a trained detector that also finds rooftop water tanks (caixas d'água), which colour rules
 cannot.
 
 ## 1. UFMG BH-Pools and BH-WaterTanks
@@ -98,22 +100,22 @@ zoom 19, ≈ 0.28 m/px, so a tank is **about 4 to 6 pixels wide**. UFMG reached 
 (tanks ≈ 10 to 15 px). Expect worse at 0.28 m/px. `train.py prepare` prints the median box side and the share
 under 6 px so this is visible before any training. Two levers: train at `--target-mpp 0.14` (the scanner
 mosaic is then upsampled 2× at inference, which adds pixels but not detail), and keep sources whose native
-resolution is finer than zoom 19. The eval set (`scanner/eval/`) will say whether tanks are even visible at
-zoom 19 in each city (`image_ok`, `n_water_tanks` per tile).
+resolution is finer than zoom 19. The five-city eval above measures, per city, how many labelled tanks the
+0.28 m/px model finds.
 
 ## 2. A clean data path
 
-Openly licensed municipal orthophotos, the same sources the eval set uses (see each
-`scanner/eval/<city>/README.md`):
+Openly licensed municipal orthophotos, the same sources the eval set used (each city's README with the
+licence text is in git history at commit `ab09525`):
 
 | City | Licence | Native resolution | Note |
 |---|---|---|---|
 | Rio de Janeiro (IPP) | CC BY 4.0 | 15 cm | Cleanest choice. |
 | São Paulo (GeoSampa) | CC BY-SA 4.0 | 10 cm | ShareAlike: trained weights may count as adapted material. Owner's call. |
-| Distrito Federal | Codeplan's answer to an e-SIC request; see `scanner/eval/df/README.md` | 24 cm | Check the terms before training. |
+| Distrito Federal | Codeplan's answer to an e-SIC request | 24 cm | Check the terms before training. |
 | Recife (PE3D) | PE3D terms, free use with attribution | 50 cm | Coarser than zoom 19: little use for tanks. |
 
-Labels: start from the eval set's silver labels (candidates labelled `pool` or `water_tank`), have a human
+Labels: start from the eval set's silver labels (git history, commit `ab09525`; candidates labelled `pool` or `water_tank`), have a human
 check them, then box tanks by hand on a few hundred tiles (CVAT or Label Studio, COCO export). Feed them with
 `--coco JSON:IMGDIR:MPP`. Labelling both classes on the same tiles avoids the one-class-per-image problem.
 
@@ -176,31 +178,18 @@ one model per class and pass both runs to `infer.py`.
 `infer.py` takes the mosaic `scan.mosaic()` builds (BGR image, `ox`, `oy`, `z`) and the mosaic's m/px,
 resamples to the model's pixel size, runs overlapping tiles, drops boxes cut by an inner tile edge, merges
 with per-class NMS, and returns dicts like `scan.detect()`: `kind`, `lat`, `lon`, `area_m2` (box area), `px`,
-`py`, plus `w_m`, `h_m`, `score`, `src`. `kind` is `pool` or `water_tank`; `scan.KINDS` has no `water_tank`
-entry yet (its `tank` means "open tank or small pool"), so wiring it into `scan.py` needs one.
+`py`, plus `w_m`, `h_m`, `score`, `src`. `kind` is `pool` or `water_tank`; `scan.KINDS` lists `water_tank`
+as its own kind (its `tank` means "open tank or small pool", from the colour detector).
 
 ```bash
 .venv/bin/python -I scanner/detector/infer.py LAT LON --radius 250 --weights scanner/detector/runs/tanks028
 ```
 
-**Speed (26 Nov 2026, `scanner/speed/RESULTS.md`).** On MPS the models run in float16
-(`model.inference(dtype=torch.float16)`, `Detector(fp16="auto")`), in batches of 8 tiles through
+**Speed (measured 26 Nov 2026; the bench scripts are in git history, commit `ab09525`).** On MPS the models
+run in float16 (`model.inference(dtype=torch.float16)`, `Detector(fp16="auto")`), in batches of 8 tiles through
 `predict()`. Tiles that lie wholly outside the scan circle plus 5 m are skipped, which is exact for every hit
 inside the radius. `meta.detector` records `dtype` and the tile counts per model (`windows`: grid, outside
 the circle, run). bfloat16 changed hits and is not used. On CPU or CUDA the models stay in float32.
-
-`eval_tiles.py` runs the detector on the eval set's 20 neighbourhood windows (rebuilt from files already in
-`scanner/eval/`, read-only, no fetching) and compares hits per 30 m tile with `n_water_tanks` and `n_pools`
-on tiles with `image_ok == yes`: sums, MAE, Spearman, and presence precision/recall per city. The eval labels
-are silver labels, so this is agreement, not accuracy. `--check` rebuilds the mosaics and maps the tiles
-without a model (checked: tile positions match the eval set's saved crops within about 1 px).
-
-```bash
-.venv/bin/python -I scanner/detector/eval_tiles.py --weights scanner/detector/runs/tanks028 --draw
-```
-
-Labelled totals on usable tiles, for scale: water tanks BH 10, DF 35, Recife 41, Rio 306, SP 98 (490 over
-596 tiles); pools 64.
 
 `data/`, `runs/`, `out/` and weights are gitignored here. Only `checkpoint_best_total.pth` and
 `detector_meta.json` of `pools028` and `tanks028` are published, as release files (`get_weights.sh`).
@@ -210,8 +199,8 @@ Labelled totals on usable tiles, for scale: water tanks BH 10, DF 35, Recife 41,
 1. **UFMG data.** Decided 17 Nov 2026: use freely for training, eval and the demo (see the top of this file).
 2. **Training data for the product.** Label our own tiles on Rio (CC BY 4.0) and/or São Paulo (CC BY-SA 4.0;
    ShareAlike may reach the weights)? How many hours of labelling?
-3. **Pixel size.** Train at 0.28 m/px (matches the scanner, tanks ≈ 5 px) or 0.14 m/px (upsampled, slower)?
-   Decide after the eval set shows whether tanks are visible at zoom 19.
+3. **Pixel size.** Both shipped models were trained at 0.28 m/px (matches the scanner, tanks ≈ 5 px);
+   0.14 m/px (upsampled, slower) remains the alternative.
 4. **Where to train.** This Mac on MPS (hours, measure one epoch first) or a cloud GPU.
 5. **Open vs closed tanks.** No dataset here separates them; the detector would say "water tank, check if it
    has a lid", not "open tank".

@@ -8,13 +8,14 @@
 *.log
 research
 docs
+video
 api/cache
 scanner/out
 scanner/eval
-scanner/eval_review
-scanner/ponds_test
 scanner/places/landuse_test
-scanner/examples
+scanner/speed
+prototypes/shared
+prototypes/7-tampa/frames
 scanner/detector/data
 scanner/detector/out
 scanner/cache/*
@@ -30,7 +31,4 @@ prototypes/7-tampa/source
 **/*.blend1
 deploy
 Dockerfile
-prototypes/11-rio/source
-prototypes/11-rio/frames
-prototypes/11-rio/frames_preview
-prototypes/11-rio/preview.mp4
+prototypes/11-rio

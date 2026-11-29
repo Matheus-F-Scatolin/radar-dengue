@@ -2,14 +2,13 @@
 
 Run:  .venv/bin/python -I api/server.py [--port 8765]
 Then open http://localhost:8765/: it redirects to the landing page, prototypes/7-tampa/, whose buttons open the
-demo at /demo/ on this same server. The platform page, an unofficial alternative, is at /prototypes/8-el-nino/.
+demo at /demo/ on this same server.
 
 Endpoints
   GET  /scan?lat=&lon=&radius=500   202 + progress while the scan runs, 200 + the demo JSON when done
   POST /route  {"start": [lat, lon], "stops": [[lat, lon], ...]}   stop order and leg paths along streets
   GET  /suggest?q=[&lat=&lon=]       search as you type: addresses and places by name (Photon, Brazil only)
   GET  /geocode?q=                  address search (Nominatim, Brazil only), the fallback when Photon fails
-  GET  /flood?lat=&lon=             202 while it is built, 200 + terrain, waterways and streets (api/flood.py)
   GET  /place?lat=&lon=             neighbourhood and city for a point (Nominatim reverse)
   GET  /scans/<key>/<file>          aerial.jpg, heat.png, low.png, crops/<id>.jpg of a finished scan
   GET  /health
@@ -45,9 +44,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scanner"))
 import scan as scanner  # noqa: E402  (scanner/scan.py; its on_mosaic and on_sites callbacks feed live progress)
 from context import RES, _grid  # noqa: E402
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import flood  # noqa: E402  (api/flood.py: terrain, waterways and streets for the flood app)
 
 DEMO = ROOT / "demo"
 # RADAR_CACHE moves the scan cache, e.g. to a Cloud Storage mount on Cloud Run (deploy/README.md).
@@ -1055,10 +1051,10 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*a, directory=str(DEMO), **kw)
 
     # "/" redirects to the landing page (LANDING). The demo is at /demo/ and /prototypes/ serves the landing page
-    # prototypes, so one server runs both and the demo finds its API on the same origin. Other root paths still
+    # (prototypes/7-tampa/), so one server runs both and the demo finds its API on the same origin. Other root paths still
     # map to demo/, as before.
     LANDING = "/prototypes/7-tampa/"
-    MOUNTS = (("/demo/", DEMO), ("/prototypes/", ROOT / "prototypes"), ("/enchentes/", ROOT / "enchentes"))
+    MOUNTS = (("/demo/", DEMO), ("/prototypes/", ROOT / "prototypes"))
 
     def translate_path(self, path):
         for prefix, folder in self.MOUNTS:
@@ -1123,9 +1119,6 @@ class Handler(SimpleHTTPRequestHandler):
                 if (qs.get("fresh") or [""])[0] == "1":
                     drop_scan(lat, lon, r)
                 return self.send_json(*scan_status(lat, lon, r))
-            if u.path == "/flood":
-                lat, lon = round_point(_num(qs, "lat", -60, 60), _num(qs, "lon", -180, 180))
-                return self.send_json(*flood.status(lat, lon, place_fn=place_name, log=log))
             if u.path == "/place":
                 lat, lon = round_point(_num(qs, "lat", -90, 90), _num(qs, "lon", -180, 180))
                 return self.send_json(200, place_name(lat, lon))

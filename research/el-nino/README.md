@@ -1,8 +1,9 @@
 # El Niño and dengue (Belo Horizonte, 2009-10 to 2025-26)
 
 The evidence behind the "why now". Copied from the dengue-alert repo on 16 Nov 2026: `rain-heat-lag/` and
-`what-if-2027/` are that repo's analyses A and E, unchanged except for paths; `build.py` and the chart are new
-here; `chart-reference/` is the old landing page's interactive version of the chart.
+`what-if-2027/` are that repo's analyses A and E, unchanged except for paths; `build.py`, the chart and
+`capitals/` are new here. Notes inside `rain-heat-lag/findings.md` and `what-if-2027/findings.md` about "the
+brief", "the scout" or "the site" refer to that repo's work and its old landing page (dengue-alert is private).
 
 ![El Niño seasons](el-nino-seasons.png)
 
@@ -44,7 +45,7 @@ are where it lands hardest.
 | `el-nino-seasons.json` | One row per season (rain, temperature anomaly, Jan–Jun cases, ONI, phase) and the summary numbers above. |
 | `rain-heat-lag/` | Analysis A: lag curves (raw and deseasonalised), season table, distributed-lag model. `findings.md` has every number. Rerun: `.venv/bin/python research/el-nino/rain-heat-lag/analysis.py` (downloads InfoDengue and Open-Meteo into `raw/`, not in git). |
 | `what-if-2027/` | Analysis E: analogue seasons for a warmer 2026-27, with its no-skill test. |
-| `chart-reference/` | `heat.js` and `heat.css` from the old landing: the accessible, hoverable bar chart. It imported `@shared/story-facts.js` and `@shared/format.js` from the old repo, so it does not run as is. |
+| `capitals/` | The same question for the 27 state capitals; the source of the landing page's El Niño section. See `capitals/README.md`. |
 
 Sources: InfoDengue `alertcity` (geocode 3106200), Open-Meteo archive (ERA5, −19.92, −43.94), NOAA Oceanic
 Niño Index v5 (https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt, checked 11 Nov 2026).

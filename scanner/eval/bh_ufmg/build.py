@@ -1,7 +1,7 @@
 """UFMG BH-Pools / BH-WaterTanks in the eval-set format, resampled to the scanner's pixel size.
 
 Google Earth exports, no dataset licence; free use for this project by the owner's decision of 17 Nov 2026.
-Images and crops stay in images/ (gitignored). Read README.md and ../SPEC.md first.
+Images and crops stay in images/ (gitignored). Read README.md first.
 
     .venv/bin/python -I scanner/eval/bh_ufmg/build.py ROOT --native-mpp 0.10 [--target-mpp 0.28]
         [--test-share 0.2] [--sheets 40]

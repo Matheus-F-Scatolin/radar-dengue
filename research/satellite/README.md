@@ -1,16 +1,17 @@
 # Satellite research: what can be seen from above
 
-Copied from the dengue-alert repo (`analyses/`, 16 Nov 2026). Only the write-ups and two summary figures came
-over; the scripts, raw data and per-test CSVs stay in that repo. File names and charts mentioned inside the
-write-ups refer to that repo unless they are listed below.
+Copied from the dengue-alert repo (`analyses/`, 16 Nov 2026; private). Only the write-ups and two summary figures
+came over (`02-foci-vs-cases-bh.svg`, `05-other-cities.png`); the scripts, raw data and per-test CSVs stay in that
+repo. File names, scripts and charts mentioned inside the write-ups refer to that repo unless they are listed
+below. `low-ground-dsm/` is the exception: it was run here and has its own script.
 
 | File | Question | Answer |
 |---|---|---|
 | [01-detector-brumadinho.md](01-detector-brumadinho.md) | Can a colour detector find pools, tarps and open water? | Yes, as a proof of concept. No case data. |
-| [02-foci-vs-cases-bh.md](02-foci-vs-cases-bh.md) | Do BH catchments with more visible pools and tarps have more dengue? | No. Pools and tarps mark wealth; with literacy and house share controlled, ρ ≈ 0. |
+| [02-foci-vs-cases-bh.md](02-foci-vs-cases-bh.md) | Do BH catchments with more visible pools and tarps have more dengue? | No. Pools and tarps mark wealth; with literacy and house share controlled, ρ ≈ 0. Figure: [02-foci-vs-cases-bh.svg](02-foci-vs-cases-bh.svg). |
 | [03-hotspot-hypotheses-bh.md](03-hotspot-hypotheses-bh.md) | What marks BH's hotspots? | They are stable and in low-rise house neighbourhoods. Case history is the best predictor. Of the satellite signals, only surface heat and low ground by a stream survive the wealth controls. |
 | [04-trees-and-streams-bh.md](04-trees-and-streams-bh.md) | Do trees and streams matter? | Woods next door go with less dengue, but that is the same gradient as heat. |
-| [05-other-cities.md](05-other-cities.md) ([method](05-other-cities-method.md)) | Does it hold in São Paulo, Rio, Recife, Campinas? | Heat repeats in 4 of 5 cities (partial ρ +0.27 to +0.47). Low ground in 3 of 5. Objects are not a general marker; grey slabs in SP and objects in house-dominated areas are the exceptions. |
+| [05-other-cities.md](05-other-cities.md) ([method](05-other-cities-method.md)) | Does it hold in São Paulo, Rio, Recife, Campinas? | Heat repeats in 4 of 5 cities (partial ρ +0.27 to +0.47). Low ground in 3 of 5. Objects are not a general marker; grey slabs in SP and objects in house-dominated areas are the exceptions. Figure: [05-other-cities.png](05-other-cities.png). |
 | [low-ground-dsm/](low-ground-dsm/README.md) | Is the high low-ground share in SP high-rise floodplains an artefact of the surface model? | No. On FABDEM (buildings removed) it goes up (Vila Olímpia 72% → 84%); SP and Rio are flatter than BH, so BH's yardstick does not transfer. |
 
 ## What this means for Radar Dengue

@@ -12,8 +12,7 @@ optional callbacks, `on_mosaic` and `on_sites`, that feed the live progress belo
 
 Open <http://localhost:8765/>: it redirects to the landing page, <http://localhost:8765/prototypes/7-tampa/>,
 whose buttons open the demo on this server. The server also serves `demo/` at `/demo/`, so nothing else needs to
-run, and `/prototypes/` serves the landing page prototypes. The platform page, an unofficial alternative to the
-landing page, is <http://localhost:8765/prototypes/8-el-nino/>.
+run, and `/prototypes/` serves the landing page.
 It loads the pool and water-tank detectors at start-up (about 5 s locally, about 30 s on a cold Cloud Run
 instance; log line "detector models loaded"). A scan asked for meanwhile starts at once and waits for the
 models only when its aerial image is ready for them.
@@ -48,7 +47,6 @@ v1 shape.
 | POST | `/route` | Body `{"start": [lat, lon], "stops": [[lat, lon], ...]}`. Returns the visiting order and each leg's path along streets. |
 | GET | `/suggest?q=[&lat=&lon=]` | Search as you type, Brazil only: streets, neighbourhoods, cities and named places (shops, malls, clinics). Up to 6 results `{lat, lon, main, sub, kind}`, `kind` one of `street`, `area`, `place`, `address`. `lat`/`lon` only rank nearby results first and are rounded to 1 decimal. |
 | GET | `/geocode?q=` | Address search, Brazil only. The demo's fallback, on Enter only, when `/suggest` fails. |
-| GET | `/flood?lat=&lon=` | For the flood app (`enchentes/`, code in `api/flood.py`). `202 {status, stage}` while the place is read, then `200` with terrain grids (elevation and height above the nearest drainage line, 25 m cells over 2,200 m), the DEM drainage lines, and OpenStreetMap waterways and walkable streets, all in metres from the rounded centre. Cached in `api/cache/flood/`. `422` outside Brazil. |
 | GET | `/place?lat=&lon=` | Neighbourhood, city and state for a point, plus `where`: `br` (a place in Brazil), `abroad` or `sea` (Nominatim names no town or district, as for open water). The demo warns and blocks the scan on the confirm screen for `abroad` and `sea`. |
 | GET | `/scans/<key>/<file>` | `aerial.jpg`, `heat.png`, `low.png` or `crops/<id>.jpg` of a finished scan. |
 | GET | `/care?lat=&lon=` | Health units within 3 km of the point (rounded like a scan): hospitals, UPAs, emergency rooms and basic health units from OpenStreetMap, nearest first, up to 20: `{units: [{name, kind, lat, lon, public, emergency}], radius_m, source}`. `kind` is one of `upa`, `ps`, `ubs`, `hospital`. Cached in `api/cache/care/`. Private clinics and unnamed places are left out. |
