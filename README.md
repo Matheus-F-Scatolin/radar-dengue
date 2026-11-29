@@ -44,6 +44,146 @@ decide a season. The full story and its sources are in [docs/narrative.md](docs/
 This repo was split from **dengue-alert** (private), which keeps the original BH data-story website and the
 full analysis code. See `docs/decisions.md`.
 
+## How it is built
+
+Five parts, each with its own tools. Every number below names where it was measured; the full records are in
+[docs/decisions.md](docs/decisions.md).
+
+### The whole system
+
+```mermaid
+flowchart TB
+  subgraph Browser["Browser"]
+    direction LR
+    L["Landing page<br/>prototypes/7-tampa<br/>three.js"] -- "Ver os meus 500 m" --> D["App<br/>demo/<br/>plain HTML, CSS, JS"]
+  end
+  subgraph CR["Google Cloud Run, São Paulo"]
+    direction LR
+    API["api/server.py<br/>Python standard library"] --> SC["scanner/scan.py<br/>OpenCV, rasterio, pysheds"]
+    API <--> GCS[("Scan cache<br/>Cloud Storage")]
+    SC -. "if Modal fails or is off" .-> CPU["RF-DETR detectors<br/>PyTorch on the CPU"]
+  end
+  subgraph MO["Modal"]
+    GPU["RF-DETR detectors<br/>PyTorch on a GPU<br/>A10G, L4 or T4"]
+  end
+  subgraph OPEN["Open data and map services"]
+    ESRI["Esri World Imagery"]
+    PC["Planetary Computer<br/>Sentinel-2, Landsat,<br/>Copernicus DEM, WorldCover"]
+    OSM["OpenStreetMap<br/>Overpass, Photon, OSRM"]
+    REG["Business registers<br/>PBH, Overture"]
+    GM["Google Maps<br/>street map, geocoding"]
+  end
+  D -- "rounded point only" --> API
+  SC -- "tiles of the scan area" --> GPU
+  CR --> OPEN
+```
+
+The exact spot a person shares never leaves the browser: the server sees a rounded point and logs no coordinates
+([api/README.md](api/README.md)).
+
+### One scan
+
+A scan reads several sources. None needs another's result, so they run at the same time in threads; the
+aerial mosaic and the detectors run on the main thread meanwhile. Places stream to the app as each source ends.
+
+```mermaid
+flowchart TB
+  P(["A point and a 500 m radius"]) --> M
+  P --> S2 & OV & PL & CX
+  subgraph Main["Main thread"]
+    M["Aerial mosaic, zoom 19<br/>Esri, or GeoSampa / IPP Rio orthophotos"] --> DET["Two RF-DETR Small detectors<br/>pools, water tanks"]
+  end
+  subgraph Threads["Threads, at the same time"]
+    S2["Ponds<br/>Sentinel-2 water index"]
+    OV["Tyre shops, scrap yards,<br/>building sites<br/>OpenStreetMap"]
+    PL["Business registers<br/>PBH, Overture"]
+    CX["Area context<br/>Landsat surface heat<br/>DEM low ground near streams (pysheds)"]
+  end
+  DET & S2 & OV & PL & CX --> J["Places to check + area traits"]
+  J --> R["Walking route for the health agent<br/>OSRM"]
+```
+
+Without the detector weights, the scan falls back to a colour pipeline with a RemoteCLIP crop classifier
+([scanner/classifier](scanner/classifier/README.md)). Running the sources together took a fresh scan through the API from about 110 s to 43 s (Mac, 26 Nov 2026).
+Overpass (OpenStreetMap) is now the stage that sets the time.
+
+### The detectors: training, and making inference fast
+
+```mermaid
+flowchart LR
+  subgraph Train["Training (once, on a Mac)"]
+    U["UFMG BH-Pools and<br/>BH-WaterTanks<br/>512 px tiles, 0.28 m/px"] --> T["RF-DETR Small<br/>PyTorch Lightning on Apple MPS<br/>one model per class"]
+  end
+  T --> W[("Weights<br/>GitHub release<br/>detector-weights-v1")]
+  W --> MAC & MOD & RUN
+  subgraph Where["Where a scan runs them"]
+    MAC["Mac, Apple GPU (MPS)<br/>float16 inference snapshot<br/>2.1 s"]
+    MOD["Modal GPU (A10G first)<br/>float32<br/>1.3 s + about 15 s cold start"]
+    RUN["Cloud Run CPU, 8 vCPU<br/>float32<br/>60 to 120 s"]
+  end
+```
+
+Times are for both detectors on a 500 m scan. Pools: AP50 0.94 on our UFMG test split; water tanks: 0.68
+([scanner/detector/README.md](scanner/detector/README.md)).
+
+What we did to make inference faster, and what it bought:
+
+| Technique | Where | Effect | Measured |
+|---|---|---|---|
+| **float16 inference snapshot** (rfdetr's `inference(dtype=float16)`) | Apple GPU | 3.5x faster (7.4 s to 2.1 s); pools identical (448 of 448), water tanks 247 of 248 kept plus 4 new | 12 runs, 6 places × 2 sizes, 26 Nov 2026 |
+| **Skip windows outside the scan circle** | everywhere | about 13 to 15% fewer 512 px windows, same hits | same bench |
+| **Batches of 8 windows** | everywhere | 16 and 32 moved a pool and a tank in float16, so 8 stays | same bench |
+| **The detectors on a Modal GPU** (`deploy/modal_detector.py`) | Cloud Run → Modal | 1.3 s of inference on an A10G against 60 to 120 s on Cloud Run's CPU; about US$0.01 per scan | 3 to 4 runs per GPU type, 27 Nov 2026 |
+| **Warm-up at scan start** | Modal | the scan pings the container when it starts, so the about 15 s cold start overlaps the downloads | local API with Modal: detector step 5.0 to 6.4 s |
+| **Send the tiles, not the mosaic** | Modal | 4.7 MB of original Esri JPEGs; the container rebuilds the same pixels: 106 of 106 hits (a re-encoded mosaic lost 6) | 27 Nov 2026 |
+| **First CUDA call at load, stop right after the call** | Modal | the kernel set-up is not paid inside a scan; no idle GPU time is billed after it | 27 Nov 2026 |
+| **CPU fallback** | Cloud Run | no token, no free GPU within 60 s, or any error: the same models run on the CPU with the same hits | tested with a wrong app name, a 2 s timeout and no token |
+
+Tried and not adopted: bfloat16 (lost water tanks), Core ML and ONNX (no gain over float16 on the Apple GPU, or slow
+to load), larger windows and a smaller overlap (both lost tanks). A Cloud Run GPU was not possible: none in São
+Paulo, and the L4 quota request in us-east4 was denied (27 Nov 2026).
+
+### The landing page
+
+```mermaid
+flowchart LR
+  subgraph Assets["3D assets (Blender, headless Python)"]
+    B1["build_scene.py<br/>water tank, lid, slab"] --> G1[("tampa.glb")]
+    B2["build_mosquito.py<br/>micro-CT scan of a female<br/>Aedes aegypti (CC BY 4.0)"] --> G2[("mosquito.glb")]
+  end
+  subgraph Data["Numbers"]
+    R["research/el-nino/capitals<br/>InfoDengue + NOAA ONI"] --> PR["prep.py"] --> DJ[("data.js")]
+    SST["NOAA OISST<br/>sea surface temperature"] --> PR
+  end
+  G1 & G2 & DJ --> APP["app.js<br/>three.js 0.170 from a CDN<br/>city.js: the neighbourhood, procedural<br/>water.js: the Earth and the water"]
+  APP --> PAGE["prototypes/7-tampa/<br/>the scroll plays the story"]
+```
+
+No build step and no framework: plain HTML, CSS and an ES module, served by the same Python server.
+
+### The film
+
+```mermaid
+flowchart LR
+  subgraph Engine["Engine written for the film (macOS)"]
+    W["world.h<br/>the yard, the house, the hospital,<br/>built in code"] --> SIM["sim.h<br/>simulation at 480 Hz<br/>cat, mosquito flight, camera"]
+    SIM --> PT["render.metal<br/>path tracer, hardware ray tracing<br/>on the Apple GPU"]
+    PT --> HOST["main.mm (Objective-C++)<br/>denoiser, camera effects"]
+  end
+  CARDS["cards.py<br/>title cards as HTML,<br/>shot with Playwright"] --> FF
+  MAP["map.py<br/>real Esri aerial image,<br/>the 500 m ring and pins"] --> FF
+  SIM -- "timeline of events" --> AUD["audio.py<br/>all sound synthesised<br/>numpy, scipy"]
+  HOST --> FF["ffmpeg"]
+  AUD --> FF
+  DEMO["Demo screen recording<br/>Playwright + Chromium,<br/>narration by ElevenLabs<br/>text-to-speech"] --> JOIN["join.sh"]
+  FF --> JOIN
+  JOIN --> REL[("Submission video<br/>GitHub release film-v1")]
+```
+
+The film's picture and sound use no AI image, video or audio models and no footage; the narration of the demo
+recording is the one AI voice. The only outside pixels are the mosquito scan and the Esri aerial image
+([video/README.md](video/README.md)).
+
 ## Run it
 
 ```bash
