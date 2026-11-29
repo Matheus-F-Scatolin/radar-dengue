@@ -452,6 +452,14 @@ h2.big { font-size: 34px; line-height: 1.05; letter-spacing: -.025em; }
 .prog-bar i { display: block; height: 100%; background: var(--ink); transform-origin: left; transform: scaleX(0); transition: transform .35s var(--ease); }
 .deck-tools { display: flex; align-items: center; gap: 2px; }
 .tally { display: flex; gap: 6px; margin: 8px 0 10px; }
+/* Novo scan: drops the saved scan and goes back to the start (result and deck screens) */
+.res-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.res-top .eyebrow { flex: 1; min-width: 0; padding-top: 2px; }
+.deck-sub { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.deck-sub .tally { min-width: 0; }
+.new-scan { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 36px; margin: -8px -10px 0 0; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+.deck-sub .new-scan { margin: 0 -10px 0 0; }
+.new-scan .ic { width: 16px; height: 16px; }
 .t { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 999px; background: var(--paper-2); font-size: 13px; color: var(--ink-2); transition: opacity .2s; }
 .t .ic { width: 15px; height: 15px; }
 .t b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }

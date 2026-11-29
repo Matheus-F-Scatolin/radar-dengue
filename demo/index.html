@@ -167,7 +167,10 @@
     <section class="screen" id="s-result" aria-labelledby="h-result">
       <div class="sc-body">
         <div class="pad">
-          <p class="eyebrow" id="resultEyebrow"></p>
+          <div class="res-top">
+            <p class="eyebrow" id="resultEyebrow"></p>
+            <button class="text-btn new-scan" data-new-scan><span class="ic-slot" data-icon="plus"></span>Novo scan</button>
+          </div>
           <h2 id="h-result" class="big" tabindex="-1"></h2>
           <p class="lede small" id="resultLede"></p>
           <div class="found-groups" id="foundGroups"></div>
@@ -226,7 +229,10 @@
             <button class="text-btn" id="finishBtn">Concluir</button>
           </div>
         </div>
-        <div class="tally" id="tally" aria-label="Decisões até agora"></div>
+        <div class="deck-sub">
+          <div class="tally" id="tally" aria-label="Decisões até agora"></div>
+          <button class="text-btn new-scan" data-new-scan><span class="ic-slot" data-icon="plus"></span>Novo scan</button>
+        </div>
 
         <div class="deck-views">
           <div class="stack" id="stack" aria-live="polite"></div>
