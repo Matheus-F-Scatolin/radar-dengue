@@ -12,7 +12,7 @@ mkdir -p $W/seg $W/cards $W/review $O/stills
 # 0. tools
 if [ ! -x $PY ]; then uv venv --python 3.13 $W/.venv && uv pip install --python $PY numpy scipy pillow playwright && $PY -m playwright install chromium; fi
 if [ ! -f $W/mosquito.bin ]; then  # one-off: the CT-scan mesh, split into body, wings and hind legs
-  blender --background --python video/tools/convert_mosquito.py -- prototypes/7-tampa/mosquito.glb $W/mosquito.bin; fi
+  blender --background --python video/tools/convert_mosquito.py -- landing/mosquito.glb $W/mosquito.bin; fi
 video/build.sh
 
 # 1. picture: metering pass (the auto-exposure reads it), then 1920x1080 frames in segments of 30.

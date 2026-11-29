@@ -14,7 +14,7 @@ scanner/out/
 research/*/*/raw/
 
 # Raw third-party scans: the processed model is committed, the downloads are not
-prototypes/7-tampa/source/
+landing/source/
 
 # Blender backups
 *.blend1
@@ -34,4 +34,3 @@ scanner/ponds_test/
 scanner/speed/
 prototypes/shared/
 prototypes/11-rio/
-prototypes/7-tampa/frames/

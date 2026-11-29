@@ -1,4 +1,4 @@
-"""Blender (headless) converts prototypes/7-tampa/mosquito.glb (Draco) to a flat binary the film engine reads.
+"""Blender (headless) converts landing/mosquito.glb (Draco) to a flat binary the film engine reads.
 
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python video/tools/convert_mosquito.py -- OUT.bin
 
@@ -15,7 +15,7 @@ import bpy
 from mathutils import Vector
 
 out = Path(sys.argv[sys.argv.index("--") + 1])
-src = Path(__file__).resolve().parents[2] / "prototypes" / "7-tampa" / "mosquito.glb"
+src = Path(__file__).resolve().parents[2] / "landing" / "mosquito.glb"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(src))
 root = bpy.data.objects["Mosquito"]

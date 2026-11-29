@@ -1,7 +1,7 @@
 """Local backend for the Radar Dengue demo: scan any point, walking route by street, place names.
 
 Run:  .venv/bin/python -I api/server.py [--port 8765]
-Then open http://localhost:8765/: it redirects to the landing page, prototypes/7-tampa/, whose buttons open the
+Then open http://localhost:8765/: it redirects to the landing page, landing/, whose buttons open the
 demo at /demo/ on this same server.
 
 Endpoints
@@ -1050,11 +1050,12 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(DEMO), **kw)
 
-    # "/" redirects to the landing page (LANDING). The demo is at /demo/ and /prototypes/ serves the landing page
-    # (prototypes/7-tampa/), so one server runs both and the demo finds its API on the same origin. Other root paths still
-    # map to demo/, as before.
-    LANDING = "/prototypes/7-tampa/"
-    MOUNTS = (("/demo/", DEMO), ("/prototypes/", ROOT / "prototypes"))
+    # "/" redirects to the landing page (LANDING, the folder landing/). The demo is at /demo/, so one server runs both and
+    # the demo finds its API on the same origin. Other root paths still map to demo/, as before. The landing page lived
+    # at /prototypes/7-tampa/ until 29 Nov 2026; links to it are redirected (OLD_LANDING).
+    LANDING = "/landing/"
+    OLD_LANDING = "/prototypes/7-tampa"
+    MOUNTS = (("/demo/", DEMO), ("/landing/", ROOT / "landing"))
 
     def translate_path(self, path):
         for prefix, folder in self.MOUNTS:
@@ -1106,9 +1107,11 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path)
         qs = urllib.parse.parse_qs(u.query)
-        if u.path in ("/", "/index.html"):
+        old = u.path == self.OLD_LANDING or u.path.startswith(self.OLD_LANDING + "/")
+        if u.path in ("/", "/index.html") or old:
+            to = self.LANDING + (u.path[len(self.OLD_LANDING):].lstrip("/") + ("?" + u.query if u.query else "") if old else "")
             self.send_response(302)
-            self.send_header("Location", self.LANDING)
+            self.send_header("Location", to)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return

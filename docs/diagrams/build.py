@@ -125,7 +125,7 @@ def system():
     legend(s, 820, 84)
     # Browser
     s.group(40, 124, 260, 456, "Browser", "code")
-    s.node(60, 166, 220, 80, "Landing page", ["prototypes/7-tampa", "three.js"])
+    s.node(60, 166, 220, 80, "Landing page", ["landing/", "three.js"])
     s.node(60, 316, 220, 80, "App", ["demo/", "HTML, CSS, one script"])
     s.arrow("M170 246 L170 312", label="Ver os meus 500 m", at=(170, 280))
     s.text(170, 440, "The exact spot never", 12, INK2, anchor="middle")

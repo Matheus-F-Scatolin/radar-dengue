@@ -16,7 +16,7 @@ low ground near streams). A health agent gets the same places as a walking route
 | Scanner (v2) | `scanner/` | Python 3.13: OpenCV, rasterio, pyproj, pysheds; RF-DETR detectors (`detector/`, PyTorch) |
 | API, local backend for the demo | `api/` | Python standard library HTTP server; OSRM, Nominatim and Photon |
 | App (the demo) | `demo/` | Plain HTML, CSS and one classic script, no build step |
-| Landing page | `prototypes/7-tampa/` | Plain HTML and JS; three.js 0.170 from a CDN, no build step; needs an http server |
+| Landing page | `landing/` | Plain HTML and JS; three.js 0.170 from a CDN, no build step; needs an http server |
 | Submission film | `video/` | C++/Objective-C++ host, Metal path tracer, Python audio and end card; outputs in `video/out/` (gitignored); the submission video is in the GitHub release `film-v1` |
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
@@ -46,7 +46,7 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 .venv/bin/python -I api/server.py                          # http://localhost:8765/ = landing page; app at /demo/
 ```
 
-- `/` redirects to the landing page, <http://localhost:8765/prototypes/7-tampa/>; its buttons open the demo at
+- `/` redirects to the landing page, <http://localhost:8765/landing/>; its buttons open the demo at
   `/demo/`. A plain static server shows the page, but the demo then has no API.
 
 - Scans are cached in `api/cache/` (gitignored). Bump the data version when the scan output changes, so old

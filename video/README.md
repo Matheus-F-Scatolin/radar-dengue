@@ -6,7 +6,7 @@ submission video, its 720p copy and the demo recording are assets of the GitHub 
 synthesis. No AI image, video or audio models, no footage, HDRIs, texture images or recordings. Two things are not
 computed here:
 
-- The CT-scan mesh of a female *Aedes aegypti* already in the repo (`prototypes/7-tampa/mosquito.glb`: "Aedes
+- The CT-scan mesh of a female *Aedes aegypti* already in the repo (`landing/mosquito.glb`: "Aedes
   aegypti - Adult female - CT Scan", etainproject, CC BY 4.0).
 - The aerial image at the end (67.5 to 77.9 s): Esri World Imagery. The files committed in `demo/shared/` (`aerial.jpg`,
   `crops/18.jpg`, positions from `data.js`) and, around that square, 150 zoom-18 tiles committed in

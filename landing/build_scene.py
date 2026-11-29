@@ -2,7 +2,7 @@
 exported as tampa.glb (and tampa.blend for hand refinement). The mosquito is separate: build_mosquito.py.
 
 Run headless (Blender 4.2+):
-  /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python prototypes/7-tampa/build_scene.py
+  /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python landing/build_scene.py
 
 Units are metres. Object names are the contract with app.js: Tank, Water, Lid, Slab, Pipe.
 """
