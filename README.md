@@ -1,6 +1,6 @@
 # Radar Dengue
 
-![O Radar Dengue varrendo os 500 m em volta de um ponto](https://github.com/Matheus-F-Scatolin/radar-dengue/releases/download/film-v1/radar.gif)
+![O Radar Dengue varrendo os 500 m em volta de um ponto](docs/img/radar.gif)
 
 **Compartilhe a sua localização e veja, de cima, os lugares a checar nos 500 m ao seu redor.**
 
