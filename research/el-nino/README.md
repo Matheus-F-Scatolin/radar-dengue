@@ -1,9 +1,8 @@
 # El Niño and dengue (Belo Horizonte, 2009-10 to 2025-26)
 
-The evidence behind the "why now". Copied from the dengue-alert repo on 16 Nov 2026: `rain-heat-lag/` and
-`what-if-2027/` are that repo's analyses A and E, unchanged except for paths; `build.py`, the chart and
-`capitals/` are new here. Notes inside `rain-heat-lag/findings.md` and `what-if-2027/findings.md` about "the
-brief", "the scout" or "the site" refer to that repo's work and its old landing page (dengue-alert is private).
+The evidence behind the "why now". `rain-heat-lag/` and `what-if-2027/` come from the
+owner's earlier work, unchanged except for paths; `build.py`, the chart and `capitals/` were made here. Notes
+inside their `findings.md` about "the brief", "the scout" or "the site" refer to that earlier work.
 
 ![El Niño seasons](el-nino-seasons.png)
 

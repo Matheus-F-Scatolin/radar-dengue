@@ -58,8 +58,8 @@ A sanity check reproduces the scanner's own `low_ground()` value for Vila Olímp
 
 ## Why the card reads "high" in São Paulo
 
-`BH_REF` comes from BH's 152 health-centre catchments. The same pipeline, run city-wide on GLO-30 in the dengue-alert
-repo (`analyses/other-cities/*/context.csv`, `features_context.csv`), gives very different distributions. All
+`BH_REF` comes from BH's 152 health-centre catchments. The same pipeline, run city-wide on GLO-30 in the other-cities
+study (`05-other-cities.md`), gives very different distributions. All
 values are built cells with HAND < 5 m, per area unit:
 
 | City (units) | p20 | p50 | p80 |
@@ -74,7 +74,7 @@ Olímpia, scores 42.9% (78th percentile of SP). Bela Vista, on the Paulista ridg
 ## Proposed fix (not applied; `scanner/context.py` unchanged)
 
 1. **Change the yardstick, not the DEM.** Use a per-city reference where one exists: BH, SP and Rio above, plus
-   Recife and Campinas, which are in the same dengue-alert outputs. Elsewhere, show the share without a
+   Recife and Campinas, which are in the same study's outputs. Elsewhere, show the share without a
    "high/low" level.
    - Another option is a level relative to the surroundings, as heat already does: the circle's percentile among
      all 500 m circles of built ground in the same 10 km box.
