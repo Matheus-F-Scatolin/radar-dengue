@@ -444,14 +444,17 @@
     toastT = setTimeout(function () { toastEl.classList.remove('show'); }, action ? 4000 : 2400);
   }
   // On a phone the deck's toast went under the header, over the tally chips and Novo scan: there it now sits
-  // just above the action buttons
+  // just above the action buttons (on a laptop the stylesheet puts it at the bottom of the map). On the summary
+  // and the plan it sat over their sticky buttons, on a phone and on a laptop: there it sits just above those.
   var PHONE = window.matchMedia('(max-width: 959px)');
   function placeToast() {
-    var a = S.screen === 'deck' && PHONE.matches && $('#actions');
+    var a = S.screen === 'deck' ? PHONE.matches && $('#actions') : $('#s-' + S.screen + ' .cta-bar');
     var r = a && a.getBoundingClientRect();
     if (r && r.height) {
-      toastEl.style.top = 'auto';
-      toastEl.style.bottom = Math.round(window.innerHeight - r.top + 14) + 'px';
+      // placed from the top: in iOS Safari innerHeight is shorter than the box fixed elements sit in, so a
+      // bottom offset worked out from it landed the toast over the buttons
+      toastEl.style.bottom = 'auto';
+      toastEl.style.top = Math.round(r.top - toastEl.offsetHeight - 14) + 'px';
     } else {
       toastEl.style.top = ''; toastEl.style.bottom = '';
     }
@@ -2420,7 +2423,8 @@
         (d ? '<span class="det-st">' + icon(def(d).icon) + def(d).done + '</span>' : '') + '</div>' +
       '<div class="det-block"><h4>Checar</h4><p><b>' + s.q + '</b> ' + s.why + '</p></div>' +
       '<div class="det-block"><h4>Fazer</h4><p>' + s.fix + '</p></div>' +
-      (s.src ? '<div class="det-block"><h4>Fonte</h4><p>' + esc(s.how || '') + ' ' + esc(s.src) + (s.source === 'detector' && credit ? '. Dados de treino do detector: ' + esc(credit) : '') + '.</p></div>' : '') +
+      // a listed place already says how it is known under Checar (see the site mapping), so Fonte gives only the source
+      (s.src ? '<div class="det-block"><h4>Fonte</h4><p>' + (s.group === 'strategic' ? '' : esc(s.how || '') + ' ') + esc(s.src) + (s.source === 'detector' && credit ? '. Dados de treino do detector: ' + esc(credit) : '') + '.</p></div>' : '') +
       '<p class="street" data-addr="' + s.id + '"' + (streetOf(s) ? '' : ' hidden') + '>' + icon('pin') + '<span class="addr-txt">' + esc(streetOf(s)) + '</span></p>' +
       '<a class="go-maps" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=' + s.lat.toFixed(6) + ',' + s.lon.toFixed(6) + '">' + icon('route') + 'Abrir o caminho no Google Maps</a>' +
       '<p class="coords">' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5) + (s.priority === 1 ? ' · checar primeiro' : '') + '</p>' +
