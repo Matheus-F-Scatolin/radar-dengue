@@ -134,18 +134,35 @@
         <a class="btn ghost" href="../demo/index.html?start=example&amp;from=historia">Ver um exemplo</a>
         <a class="btn ghost" href="https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/d/dengue" target="_blank" rel="noopener">Sintomas: Ministério da Saúde</a>
       </div>
+      <p class="credits-line">Hack Brasil 2026 · <button type="button" id="creditsBtn" aria-controls="foot" aria-expanded="false">Créditos</button></p>
     </div>
   </section>
 </main>
 
-<footer class="foot">
+<footer class="foot" id="foot">
   <div class="foot-in">
+    <button type="button" class="foot-close" id="footClose" aria-label="Fechar os créditos">×</button>
     <div class="brand"><i></i>RADAR DENGUE</div>
     <p>Hack Brasil 2026 · Saúde &amp; bem-estar. Nada aqui é um modelo de risco nem uma previsão para a sua rua.</p>
     <p class="src" id="footSrc">Mosquito: modelo <a href="https://sketchfab.com/3d-models/aedes-aegypti-adult-female-ct-scan-23e2e8fc30ea43599dd1711f541394bf" target="_blank" rel="noopener">“Aedes aegypti - Adult female - CT Scan”</a>, de <a href="https://sketchfab.com/etainproject" target="_blank" rel="noopener">etainproject</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>; adaptado (marcas brancas, pernas e asas separadas). Globo: Terra de NASA Visible Earth, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/" target="_blank" rel="noopener">Blue Marble</a> (domínio público); anomalia da temperatura do mar NOAA OISST v2.1 (domínio público). Cidade, caixa-d'água e larvas: modelos nossos, ilustrativos.</p>
   </div>
 </footer>
 
+<script>
+// Phones: the page ends on the last card and the footer opens from its "Créditos" link as a sheet (style.css)
+(() => {
+  const foot = document.getElementById("foot"), open = document.getElementById("creditsBtn"), close = document.getElementById("footClose");
+  const set = (on) => {
+    foot.classList.toggle("open", on);
+    open.setAttribute("aria-expanded", String(on));
+    (on ? close : open).focus({ preventScroll: true });
+  };
+  open.addEventListener("click", (e) => { e.stopPropagation(); set(!foot.classList.contains("open")); });
+  close.addEventListener("click", () => set(false));
+  document.addEventListener("click", (e) => { if (foot.classList.contains("open") && !foot.contains(e.target)) set(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && foot.classList.contains("open")) set(false); });
+})();
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

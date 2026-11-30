@@ -712,7 +712,49 @@ function fitShadow(center, d) {
   sc.updateProjectionMatrix();
   key.shadow.normalBias = 0.01 * Math.max(1, half / 2.5) * (2048 / key.shadow.mapSize.x);
 }
+
+// Leaving the page (the demo opens in this tab) gives back the GPU memory and stops the loop. A page kept for
+// "back" would otherwise hold the WebGL context, the Earth and the city textures: on an iPhone the demo then
+// started about 55 MB heavier and the smaller phones crashed. Coming back from that cache reloads the page.
+let alive = true;
+addEventListener("pagehide", () => {
+  if (!alive) return;
+  alive = false;
+  const free = (o) => {
+    if (o.geometry) o.geometry.dispose();
+    for (const m of [].concat(o.material || [])) {
+      for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose();
+      if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k].value; if (v && v.isTexture) v.dispose(); }
+      m.dispose();
+    }
+  };
+  try {
+    scene.traverse(free);
+    overlay.traverse(free);
+    if (scene.environment) scene.environment.dispose();
+    if (scene.background && scene.background.isTexture) scene.background.dispose();
+    if (key.shadow.map) key.shadow.map.dispose();
+    pmrem.dispose();
+    renderer.renderLists.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+    // the kept page's JavaScript heap (about 50 MB: the city, the Earth, the models) also stays in the phone's
+    // web process; dropping the references lets it be collected, and stops the Draco decoder workers
+    draco.dispose();
+    THREE.Cache.clear();
+    scene.clear();
+    overlay.clear();
+    scene.environment = scene.background = null;
+    earthQuad.material.uniforms.uTex.value = null;
+    mosq = pivot = waterMesh = slab = city = pacific = earth = places = placeBeams = cityTrail = null;
+    cityCurve = bugDot = cityPts = larvaPin = null;
+    wings = []; legs = []; placeTags = []; lineMats.length = 0;
+  } catch (e) { console.warn("release failed:", e); }
+});
+addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+
 function frame(now) {
+  if (!alive) return;
   const time = dev && dev.time != null ? dev.time : (now - t0) / 1000;
   const T = dev && dev.T != null ? dev.T : scrollT();
   nowT = time;

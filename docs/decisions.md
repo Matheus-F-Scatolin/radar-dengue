@@ -1108,3 +1108,38 @@ in `demo/app.js`); the scanner never was.
 - **Open.** At zoom 17 (1.2 m/px) only the colour rule runs, and in Picos it marked 4 places that may be roofs; it
   was tuned at 18 and 19. Central Fortaleza now scans at 19 with the detectors, a change from before, on imagery of
   the same source resolution (0.46 m) as Teresina, which already did.
+
+## Phones: the found strip loads only the close-ups it keeps; the landing lets go of its 3D on leaving (30 Nov 2026)
+
+Measured on the owner's iPhone with Safari's Web Inspector, Memory timeline only (with Screenshots on, the
+recording crashed). On iOS that chart shows JavaScript and Page for the web process; layers and WebGL textures are
+not in it. After the mask came off (entry above), layers were 35 to 55 MB on every screen.
+
+- **Found strip.** When a live scan landed, `landScan` called `addFound` for every place (about 120), and each
+  one loaded its 720 px close-up (about 2 MB decoded), though the strip keeps only the last 14. Opened directly,
+  the production demo went from about 123 MB to about 280 MB as the scan landed. On a phone only the close-ups
+  the strip ends up keeping now load: 14 requests instead of 119 in Chromium's phone emulation. On the iPhone, a
+  local scan of 75 places peaked at 186 MB with no spike as it landed (a different spot, so not an exact
+  comparison). A laptop takes the same path as before.
+- **Landing.** The landing opens the demo in the same tab, and Safari keeps it for "back": entering the demo from
+  it started at 178 MB (JS 63.7 MB) against about 123 MB (JS 12 MB) for the demo opened directly. That is the
+  likely reason the smaller iPhone crashed a second into the scan screen (entry above). On `pagehide` the landing
+  now stops its loop, disposes geometries, materials, textures and the renderer, forces the WebGL context lost,
+  stops the Draco workers and drops its references to the city, the Earth and the models; a `pageshow` from that
+  cache reloads it. Releasing only the GPU side changed nothing in the chart (172.6 MB, JS 61.7 MB); with the
+  references dropped as well, entering the demo from the landing measured 104 MB (JS 33.9 MB, Page 70.1 MB). In
+  headless Chrome at phone size, with garbage collection forced, the landing's array buffers went from 18 MB to
+  2 MB. This applies on every device: nothing changes on screen, and coming back reloads the landing.
+
+The remaining ideas, not done: small thumbnails made by the server for the strip and lists; the share card using
+the full aerial (`BASE + D.image.src`) instead of `aerialUrl`; the entry radar canvas repainting every frame.
+
+## Phones: the landing ends on its last card; the footer opens as a sheet (30 Nov 2026)
+
+On a phone the footer (the Hack Brasil line and the credits) took about 330 px below the last card. A flick's
+momentum on the iPhone carried the page to the very end, where the card had slid up over the ring button and the
+ring had left the top of the screen, so "Usar minha localização" was hard to reach (owner). Up to 820 px wide the
+footer is now a sheet fixed at the bottom, hidden until "Hack Brasil 2026 · Créditos" at the foot of the last card
+opens it; × , a tap outside or Esc closes it. The page now ends on the last card, with the ring and the card whole.
+Its script is a small classic one in `index.html`, so the sheet works when WebGL fails and `app.js` stops. A laptop
+keeps the footer where it was. The owner checked it on the iPhone.
