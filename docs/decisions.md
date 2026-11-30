@@ -1026,3 +1026,19 @@ and after leaving Safari during a scan the page came back on the start screen wi
   `sessionStorage`. A scan that lands while the page is hidden finishes at once instead of waiting for animation
   frames that a hidden tab never gets, and a finished scan is saved as soon as it finishes and whenever the page
   is hidden (`pagehide` does not fire when iOS drops a background tab).
+
+## The map loses its fade to black: the masked map layer crashed the iPhone (30 Nov 2026)
+
+After the 2048 px aerial shipped, the owner's iPhone (iPhone18,1, iOS 27.2.1) still showed the black page, now
+when a scan landed. No crash or Jetsam report was written for it. The iOS simulator did not crash and showed the
+tab at about 130 MB, with or without the ~131 crops: it draws layers with the Mac's GPU and does not count them.
+Safari's Web Inspector on the iPhone itself (Layers tab, our scan of 131 places on the result screen) showed 255
+layers and 306 MB, of which `div#world` alone took 264 MB; the pins were 0 B each.
+
+`.world` carried a radial `mask-image`, the fade to black around the 500 m circle. The masked, scaled layer seems
+to be drawn at the world's own size (1000 px plus the tiles around it, at 3x), not at the 19% it is shown at
+(an inference from the numbers, not read from WebKit). On the iPhone, from this Mac's server, the same scan
+crashed as it was, held with `.world { overflow: hidden }`, and held with no mask; the owner found the version
+without the mask the better looking. The mask is gone on every screen and width (a laptop already dropped it when
+zoomed out): the city around the circle shows under the circle's dimmed outside (`.vec .dim`). Heat and low
+ground keep their own circular mask; they are small and only on when asked for.
