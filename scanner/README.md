@@ -22,7 +22,9 @@ colour-detector hits it rejected, captioned with its label and probability, for 
 
 Each detection is a place to check, never a focus.
 
-1. **Imagery.** Esri World Imagery mosaic around the point, zoom 19 (0.28 m/px) where Esri has it, else 18.
+1. **Imagery.** Esri World Imagery mosaic around the point at the deepest zoom Esri's tilemap has for at least
+   half of the square: 19 (0.28 m/px) where it can, else 18, 17 or 16. A tile Esri has no picture for (its grey
+   "Map data not yet available" tile) is cut from the nearest level above.
 2. **Pools and water tanks: trained detectors** (`detector/`, README there). Two RF-DETR Small models,
    `pools028` and `tanks028`, trained on UFMG's BH-Pools / BH-WaterTanks (Google Earth imagery resampled to
    0.28 m/px), run on the mosaic in 512 px tiles, score ≥ 0.4 (the threshold of the detector eval, not tuned).

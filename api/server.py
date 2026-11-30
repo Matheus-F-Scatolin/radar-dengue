@@ -105,10 +105,11 @@ STRATEGIC_SRC = {
     "pbh-atividade-economica": ("Prefeitura de Belo Horizonte", "Consta no cadastro de atividades econômicas da prefeitura"),
     "overture": ("Overture Maps", "Consta no Overture Maps Places"),
 }
-DATA_V = 7           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
+DATA_V = 8           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
                      # reflectance; 4: no colour tarps without the detector, sentinel2_note, detector reason;
                      # 5: copy in Portuguese; 6: fp16 detector, which moves a few water-tank hits;
-                     # 7: municipal orthophotos, 4096 px aerial, 720 px close-ups, image.tiles)
+                     # 7: municipal orthophotos, 4096 px aerial, 720 px close-ups, image.tiles;
+                     # 8: zoom from Esri's tilemap, blank "Map data not yet available" tiles filled from above)
 STAGES = ["image", "pool", "tarp", "pond", "osm", "heat", "low", "build"]
 
 

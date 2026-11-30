@@ -4,13 +4,14 @@ Run: .venv/bin/python scanner/scan.py LAT LON [--radius 500] [--out DIR]
      [--zoom auto|18|19] [--no-s2] [--no-osm] [--no-context] [--no-classifier] [--no-detector] [--no-places]
 
 Sources, each optional except the first:
-  1. Esri World Imagery tiles (zoom 18 ~0.56 m/px, or 19 ~0.28 m/px where the source is that sharp):
+  1. Esri World Imagery tiles at the deepest zoom Esri's tilemap has for the square: 19 (~0.28 m/px) where it
+     can, else 18 (~0.56 m/px) or less; a tile Esri has no picture for is cut from the nearest level above:
      a. pools and water tanks from two trained RF-DETR detectors (detector/, trained on UFMG's
         BH-Pools / BH-WaterTanks; zoom 19 only);
      b. blue tarps, only with --tarps: colour detection, then a crop classifier (classifier/, RemoteCLIP +
         logistic regression) that keeps tarps; a tarp hit on a detector hit is dropped. Off by default:
         mostly noise in the test scans (README).
-     Without the detectors (zoom 18, --no-detector, or torch / rfdetr / weights missing) pools and open
+     Without the detectors (zoom below 19, --no-detector, or torch / rfdetr / weights missing) pools and open
      tanks come from the colour detection + classifier as before; without the classifier, from the colour
      rule alone. Capture date read from Esri's metadata.
   2. Sentinel-2 L2A, latest scene in the last 120 days with a clear sky over the circle (Microsoft
@@ -177,6 +178,80 @@ def esri_metadata(lat, lon):
     return dict(date=d, source_res_m=a.get("SRC_RES"), provider=a.get("NICE_DESC"), max_level=a.get("MaxMapLevel"))
 
 
+def tile_range(lat, lon, r, z):
+    """Zoom-z tiles (tx0, ty0, tx1, ty1, inclusive) of the mosaic around a point: r plus a 40 m margin for the
+    gallery crops at the edge."""
+    s, w, n, e = bbox(lat, lon, r + 40)
+    gx0, gy0 = global_px(n, w, z)
+    gx1, gy1 = global_px(s, e, z)
+    return int(gx0 // 256), int(gy0 // 256), int(gx1 // 256), int(gy1 // 256)
+
+
+def esri_tilemap(z, tx0, ty0, tx1, ty1):
+    """Which zoom-z tiles of the range Esri has a picture for: a (rows, cols) bool array, or None when the tilemap
+    does not answer. For the others the tile service sends its grey "Map data not yet available" tile. The demo's
+    map reads the same tilemap (demo/app.js, esriHas)."""
+    h, w = ty1 - ty0 + 1, tx1 - tx0 + 1
+    try:
+        j = get_json(f"{ESRI}/tilemap/{z}/{ty0}/{tx0}/{h}/{w}")
+        L, data = j["location"], j["data"]
+        got = np.array(data, bool).reshape(L["height"], L["width"])
+    except Exception:
+        return None
+    a = np.ones((h, w), bool)   # a tile outside the window it answers for: assumed present, as the app does
+    r0, c0 = L["top"] - ty0, L["left"] - tx0
+    ra, rb, ca, cb = max(r0, 0), min(r0 + got.shape[0], h), max(c0, 0), min(c0 + got.shape[1], w)
+    if ra < rb and ca < cb:
+        a[ra:rb, ca:cb] = got[ra - r0:rb - r0, ca - c0:cb - c0]
+    return a
+
+
+def esri_zoom(lat, lon, r, top=19, bottom=16):
+    """(zoom, share): the deepest zoom from `top` down at which Esri's tilemap has a picture for at least half of
+    the scan's tiles, and that share; `bottom` if none does. (None, None) when the tilemap does not answer.
+    Esri's metadata (MaxMapLevel) is not used for this: it is missing in parts of the Northeast where zoom 18 and
+    19 exist, and where neither does, and it said 18 over central Fortaleza, which has 19 (30 Nov 2026)."""
+    for z in range(top, bottom - 1, -1):
+        m = esri_tilemap(z, *tile_range(lat, lon, r, z))
+        if m is None:
+            return None, None
+        if m.mean() >= 0.5 or z == bottom:
+            return z, round(float(m.mean()), 3)
+
+
+def esri_blank(t):
+    """Esri's "Map data not yet available" tile: flat light grey (about 205 in each channel, std about 5) with
+    faint text. A cloud is brighter; real ground is not that flat and neutral."""
+    if t is None:
+        return False
+    m = t.reshape(-1, 3).mean(0)
+    return float(t.std()) < 8 and 195 < float(m.mean()) < 215 and float(np.ptp(m)) < 2
+
+
+def esri_tile(z, x, y):
+    """Path of one Esri tile, fetched once into scanner/cache/esri<z>/."""
+    p = CACHE / f"esri{z}" / f"{x}_{y}.jpg"
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(f".{threading.get_ident()}.tmp")
+        tmp.write_bytes(get(f"{ESRI}/tile/{z}/{y}/{x}"))
+        tmp.replace(p)
+    return p
+
+
+def esri_fill(z, x, y, up=3):
+    """Zoom-z tile (x, y) cut from the nearest of the `up` levels above that has a picture there, enlarged to
+    256 px; None if none has. Each parent is one cached tile shared by its children."""
+    for k in range(1, up + 1):
+        t = cv2.imread(str(esri_tile(z - k, x >> k, y >> k)))
+        if t is None or esri_blank(t):
+            continue
+        s = 256 >> k
+        cx, cy = (x - ((x >> k) << k)) * s, (y - ((y >> k) << k)) * s
+        return cv2.resize(t[cy:cy + s, cx:cx + s], (256, 256), interpolation=cv2.INTER_CUBIC)
+    return None
+
+
 def ortho_source(lat, lon):
     """The municipal orthophoto that may cover this point, or None (Esri)."""
     if os.environ.get("RADAR_IMAGERY", "auto").lower() == "esri":
@@ -310,30 +385,23 @@ def ortho_mosaic(source, tx0, ty0, tx1, ty1, z):
 
 
 def mosaic(lat, lon, r, z, source=None):
-    """source: None or "esri" for Esri tiles, or a key of ORTHO."""
-    s, w, n, e = bbox(lat, lon, r + 40)  # margin for gallery crops at the edge
-    gx0, gy0 = global_px(n, w, z)
-    gx1, gy1 = global_px(s, e, z)
-    tx0, ty0, tx1, ty1 = int(gx0 // 256), int(gy0 // 256), int(gx1 // 256), int(gy1 // 256)
+    """source: None or "esri" for Esri tiles, or a key of ORTHO. An Esri tile with no picture (the grey "Map
+    data not yet available" tile) is cut from the nearest level above (esri_fill), or left black."""
+    tx0, ty0, tx1, ty1 = tile_range(lat, lon, r, z)
     if source in ORTHO:
         im, nreq = ortho_mosaic(source, tx0, ty0, tx1, ty1, z)
         return im, tx0 * 256, ty0 * 256, nreq
-    d = CACHE / f"esri{z}"
-    d.mkdir(parents=True, exist_ok=True)
 
     def fetch(t):
         x, y = t
-        p = d / f"{x}_{y}.jpg"
-        if not p.exists():
-            p.write_bytes(get(f"{ESRI}/tile/{z}/{y}/{x}"))
-        return t
+        im = cv2.imread(str(esri_tile(z, x, y)))
+        return esri_fill(z, x, y) if esri_blank(im) else im
 
     tiles = [(x, y) for x in range(tx0, tx1 + 1) for y in range(ty0, ty1 + 1)]
     with cf.ThreadPoolExecutor(12) as ex:
-        list(ex.map(fetch, tiles))
+        got = list(ex.map(fetch, tiles))
     im = np.zeros(((ty1 - ty0 + 1) * 256, (tx1 - tx0 + 1) * 256, 3), np.uint8)
-    for x, y in tiles:
-        t = cv2.imread(str(d / f"{x}_{y}.jpg"))
+    for (x, y), t in zip(tiles, got):
         if t is not None:
             im[(y - ty0) * 256:(y - ty0 + 1) * 256, (x - tx0) * 256:(x - tx0 + 1) * 256] = t
     return im, tx0 * 256, ty0 * 256, len(tiles)
@@ -515,7 +583,8 @@ def modal_warm(log=print):
 
 
 def _modal_detect(im, ox, oy, z, mpp, center, radius):
-    """The remote detect(): sends the cached Esri tiles the mosaic was built from (scan.mosaic), not the mosaic.
+    """The remote detect(): sends the cached Esri tiles the mosaic was built from (scan.mosaic), not the mosaic;
+    a blank tile, which the mosaic filled from a level above (esri_fill), goes as that block of the mosaic.
     Raises when a tile is missing from the cache or Modal fails or is too slow."""
     tx0, ty0 = ox // 256, oy // 256
     tiles = []
@@ -525,7 +594,11 @@ def _modal_detect(im, ox, oy, z, mpp, center, radius):
             p = d / f"{tx0 + col}_{ty0 + row}.jpg"
             if not p.exists():
                 raise FileNotFoundError(f"tile {p.name} not in the cache")
-            tiles.append((col, row, p.read_bytes()))
+            data = p.read_bytes()
+            if esri_blank(cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)):
+                data = cv2.imencode(".jpg", im[row * 256:(row + 1) * 256, col * 256:(col + 1) * 256],
+                                    [cv2.IMWRITE_JPEG_QUALITY, 95])[1].tobytes()
+            tiles.append((col, row, data))
     call = _modal_detector().detect.spawn(tiles, list(im.shape), ox, oy, z, mpp, center=center, radius=radius,
                                           stop_after=True)
     try:
@@ -1098,10 +1171,14 @@ def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_d
         im, ox, oy, nt = got
     else:
         esri = esri_metadata(lat, lon)
-        z = int(zoom) if zoom != "auto" else (19 if (esri.get("max_level") or 18) >= 19 else 18)
+        z, share = esri_zoom(lat, lon, radius) if zoom == "auto" else (int(zoom), None)
+        if z is None:   # no tilemap: the metadata's level, as before (a blank tile is still filled from above)
+            z = 19 if (esri.get("max_level") or 18) >= 19 else 18
         mpp = 156543.03392 * math.cos(math.radians(lat)) / 2 ** z
         meta["imagery"] = dict(esri, source="esri", zoom=z, m_per_px=round(mpp, 3))
-        log(f"imagery: zoom {z} ({mpp:.2f} m/px), captured {esri.get('date')} by {esri.get('provider')}")
+        log(f"imagery: zoom {z} ({mpp:.2f} m/px"
+            + (f", Esri has {share:.0%} of the tiles" if share is not None else "")
+            + f"), captured {esri.get('date')} by {esri.get('provider')}")
         im, ox, oy, nt = mosaic(lat, lon, radius, z)
     log(f"mosaic {im.shape[1]}x{im.shape[0]} from {nt} tiles")
     if on_mosaic is not None:

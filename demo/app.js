@@ -3319,7 +3319,7 @@
   // coming back another day, opens it again instead of the start screen. It stays on the device: nothing new
   // is sent, the scanner still gets only the rounded point. The example never replaces a real scan.
   var SAVE_KEY = 'rd-last-scan', SAVE_FMT = 1;
-  var SCAN_V = 7;   // DATA_V in api/server.py: a scan saved under another version is ignored (the server drops it too)
+  var SCAN_V = 8;   // DATA_V in api/server.py: a scan saved under another version is ignored (the server drops it too)
   var SAVE_AT = { scan: 1, result: 1, deck: 1, end: 1 }, saveT = 0;   // scan: once it has finished (S.scanned)
   function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveScan, 250); }
   function saveScan() {
