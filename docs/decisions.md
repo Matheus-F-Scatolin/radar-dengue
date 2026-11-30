@@ -1205,3 +1205,11 @@ Safari answers `PERMISSION_DENIED` at once and shows no prompt; with it on, Safa
   screen.
 - **Checked** in the browser pane on desktop and at phone width, with a local server throttled to about 20 KB/s and
   without throttling (revealed at about 0.65 s). Not checked on a real phone.
+
+## Demo: no strip of close-ups during the scan (30 Nov 2026)
+
+The owner asked to remove the row of close-ups that filled the bottom-left corner of the map while a scan ran
+(`#foundStrip`, `addFound` in `demo/app.js`). The count at the top left and the pins popping on the map stay.
+The scan screen no longer loads any close-up, so the phone memory fix for that strip (14 crops instead of about
+120) is moot. Checked with the bundled example in the browser pane: the scan runs to the result with no errors.
+A live scan was not run (no local API).

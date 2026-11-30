@@ -382,12 +382,6 @@ h2.big { font-size: 34px; line-height: 1.05; letter-spacing: -.025em; }
   border-radius: 14px; background: rgba(22, 19, 15, .78); color: rgba(255, 255, 255, .85); font-size: 13.5px; font-weight: 500;
 }
 .found-count b { font: 700 24px/1 var(--display); color: #fff; font-variant-numeric: tabular-nums; min-width: 1.2ch; }
-.found-strip {
-  /* right: clear of the zoom buttons, which sat on top of the last crops */
-  position: absolute; left: 10px; right: 66px; bottom: 28px; display: flex; gap: 6px; height: 46px; overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, #000 70%, transparent); mask-image: linear-gradient(90deg, #000 70%, transparent);
-}
-.found-thumb { width: 46px; height: 46px; flex: none; border-radius: 10px; background-size: cover; background-position: center; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); animation: thumbIn .3s var(--spring); }
 .legend {
   position: absolute; left: 50%; bottom: calc(84px + var(--safe-b)); transform: translateX(-50%); display: none; gap: 12px; white-space: nowrap;
   padding: 7px 12px; border-radius: 999px; background: rgba(250, 248, 244, .94); font-size: 12px; font-weight: 600; color: var(--ink-2);
@@ -399,7 +393,6 @@ h2.big { font-size: 34px; line-height: 1.05; letter-spacing: -.025em; }
 .lg-p2 { border: 3px solid var(--water); background: #fff; }
 .lg-done { background: var(--ink-2); }
 .app.map-open[data-screen="deck"] .legend { display: flex; }
-@keyframes thumbIn { from { transform: scale(.3); opacity: 0; } }
 .app.scan-done .found-count b { animation: bump .4s var(--spring); }
 
 /* result */
@@ -959,8 +952,6 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 @media (max-width: 959px) { .app[data-screen="picker"] .attrib { top: 6px; bottom: auto; left: 8px; right: auto; } }
 /* the sheet overlaps the map's last 18 px on a phone: keep the credit line above it, not over the sheet's text */
 @media (max-width: 959px) { .app:is([data-screen="confirm"], [data-screen="scan"], [data-screen="result"]) .attrib { bottom: 22px; } }
-/* ... and the strip of found crops sits above the credit line, which takes two lines on a phone */
-@media (max-width: 959px) { .found-strip { bottom: 54px; } }
 
 /* =====================================================================
    scan.py v2: pools, water tanks and listed places as their own layers
