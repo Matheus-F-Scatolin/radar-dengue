@@ -19,6 +19,31 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
+<script>
+// The opening is the waiting screen until the 3D scene is ready: scroll stays locked and the hint shows the
+// progress (app.js removes the class). The story starts from the top, so the browser does not restore a scroll.
+document.documentElement.classList.add("is-loading");
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+</script>
+<!-- Fetch the whole module graph, the models and the Draco decoder at once, instead of discovering them one
+     import after another (keep in sync with the imports in app.js, city.js and water.js) -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/DRACOLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/lines/Line2.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/lines/LineSegments2.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/lines/LineSegmentsGeometry.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/lines/LineGeometry.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/lines/LineMaterial.js">
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="city.js">
+<link rel="modulepreload" href="water.js">
+<link rel="preload" href="tampa.glb" as="fetch" crossorigin>
+<link rel="preload" href="mosquito.glb" as="fetch" crossorigin>
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js" as="fetch" crossorigin>
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/draco_decoder.wasm" as="fetch" crossorigin>
 <script src="data.js"></script>
 </head>
 <body>
@@ -30,7 +55,7 @@
   <div class="hud">
     <div class="brand"><i></i>RADAR DENGUE</div>
   </div>
-  <div class="loading" id="loading">carregando a cena…</div>
+  <div class="loading" id="loading"></div>
 </div>
 
 <!-- Straight to the app, for whoever does not want the story: fixed over the scene for the whole scroll -->
@@ -43,7 +68,9 @@
     <div class="card bare">
       <p class="eyebrow">Dengue</p>
       <h1>Ela nasceu aqui.</h1>
-      <p class="hint">Role para ver <i>↓</i></p>
+      <p class="hint"><span class="go">Role para ver <i>↓</i></span><span class="wait" role="status">Carregando a cena<span id="waitN"></span></span></p>
+      <div class="wait-bar" aria-hidden="true"><i id="waitBar"></i></div>
+      <p class="wait-slow">Está demorando? <a href="../demo/index.html?from=historia">Abra a demo direto</a> →</p>
     </div>
   </section>
 
@@ -163,6 +190,19 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && foot.classList.contains("open")) set(false); });
 })();
 </script>
-<script type="module" src="app.js"></script>
+<script>
+// While the scene loads: after 8 s, suggest the way straight to the demo. sceneFail() is for app.js and for a
+// module graph that never arrives (the CDN down): it unlocks the page and shows the story without the scene.
+(() => {
+  const html = document.documentElement;
+  window.sceneFail = (msg) => {
+    html.classList.remove("is-loading", "slow");
+    html.classList.add("nogl");
+    document.getElementById("loading").textContent = msg;
+  };
+  setTimeout(() => { if (html.classList.contains("is-loading")) html.classList.add("slow"); }, 8000);
+})();
+</script>
+<script type="module" src="app.js" onerror="sceneFail('não foi possível carregar a cena')"></script>
 </body>
 </html>

@@ -29,6 +29,29 @@ const $ = (id) => document.getElementById(id);
 const DATA = window.TAMPA || null;
 const dev = new URLSearchParams(location.search).has("dev") ? { ready: false, T: null, time: null, drop: null } : null;
 
+/* ---------- the opening waits for the scene (index.html, style.css) ---------- */
+// Real progress only: five parts, each counted when it has arrived. The engine (three.js and its addons) is
+// already here when this module runs; the models also fill their part of the line as their bytes come in.
+const wait = (() => {
+  const html = document.documentElement, part = { engine: 1, tampa: 0, mosquito: 0, city: 0, water: 0 };
+  const keys = Object.keys(part), MIN_MS = 400;          // shown at least this long, so a cached load does not flash
+  if (dev) html.classList.add("nofade");
+  const show = () => {
+    const done = keys.filter((k) => part[k] >= 1).length, sum = keys.reduce((a, k) => a + part[k], 0);
+    $("waitN").textContent = done + " de " + keys.length;
+    $("waitBar").style.transform = "scaleX(" + (sum / keys.length).toFixed(3) + ")";
+  };
+  show();
+  return {
+    set(k, v) { part[k] = Math.max(part[k], v); show(); },
+    // after the first frame has drawn (and compiled its shaders), fade the scene in and unlock the scroll
+    reveal() {
+      setTimeout(() => html.classList.remove("is-loading", "slow"), dev ? 0 : Math.max(0, MIN_MS - performance.now()));
+    },
+  };
+})();
+const settle = (k, p) => p.finally(() => wait.set(k, 1));
+
 /* ---------- copy from data ---------- */
 const nf = (v, d = 1) => v.toFixed(d).replace(".", ",");
 const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -74,8 +97,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 } catch (e) {
-  document.documentElement.classList.add("nogl");
-  $("loading").textContent = "sem WebGL neste navegador";
+  window.sceneFail("sem WebGL neste navegador");
   throw e;
 }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -466,7 +488,10 @@ const loader = new GLTFLoader();
 const draco = new DRACOLoader();
 draco.setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/");
 loader.setDRACOLoader(draco);
-const load = (url) => new Promise((ok, fail) => loader.load(url, ok, undefined, fail));
+const load = (url, k) => settle(k, new Promise((ok, fail) => loader.load(url, ok, (e) => {
+  // a gzipped response can report more bytes than its length: keep the part short of full until it is parsed
+  if (e.lengthComputable && e.total) wait.set(k, Math.min(0.95, e.loaded / e.total));
+}, fail)));
 const optional = (p, what) => p.catch((e) => { console.warn(what + " unavailable:", e); return null; });
 
 // Body: near-black chitin with a clearcoat. The white scales come from the model's `_mark` attribute
@@ -497,8 +522,8 @@ function bodyMaterial() {
 const PLACE_LABEL = { pool: "piscina", tank: "caixa-d'água aberta", tarp: "lona", pond: "lagoa", listed: "borracharia ou ferro-velho" };
 
 Promise.all([
-  load("tampa.glb"), load("mosquito.glb"),
-  optional(import("./city.js"), "city.js"), optional(import("./water.js"), "water.js"),
+  load("tampa.glb", "tampa"), load("mosquito.glb", "mosquito"),
+  optional(settle("city", import("./city.js")), "city.js"), optional(settle("water", import("./water.js")), "water.js"),
 ]).then(([tank, bug, cityMod, waterMod]) => {
   const root = tank.scene;
   root.traverse((o) => {
@@ -626,14 +651,11 @@ Promise.all([
       pacific = null;
     }
   }
-  const loading = $("loading");
-  loading.style.opacity = 0;
-  setTimeout(() => loading.remove(), 900);
   requestAnimationFrame(frame);
+  requestAnimationFrame(() => requestAnimationFrame(wait.reveal));   // runs after the first frame has drawn
   if (dev) Promise.resolve(earth && earth.ready).catch(() => {}).then(() => { dev.ready = true; });
 }).catch((e) => {
-  $("loading").textContent = "não foi possível carregar a cena";
-  document.documentElement.classList.add("nogl");
+  window.sceneFail("não foi possível carregar a cena");
   console.error(e);
 });
 
