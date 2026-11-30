@@ -948,6 +948,9 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 .lowres-card p { margin: 10px 0 0; font-size: 15px; line-height: 1.45; }
 .lowres-card .row-btns { margin-top: 20px; flex-wrap: wrap; }
 .lowres-card .btn { min-width: 150px; }
+.loc-steps { margin: 12px 0 0; padding-left: 22px; display: grid; gap: 6px; font-size: 15px; line-height: 1.4; }
+.loc-steps b, .loc-alt b { font-weight: 600; }
+.lowres-card .loc-alt { font-size: 14px; color: var(--ink-2); }
 .scan-err { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(176, 72, 40, .08); border: 1px solid rgba(176, 72, 40, .3); }
 .scan-err p { margin: 0; font-size: 14px; }
 .scan-err .row-btns { margin-top: 12px; }

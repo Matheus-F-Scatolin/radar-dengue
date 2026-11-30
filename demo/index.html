@@ -307,6 +307,21 @@
     </div>
   </div>
 
+  <!-- The browser refused the location without asking (blocked for sites, or refused before): how to turn it on
+       here, steps filled in by app.js for this kind of device -->
+  <div class="lowres" id="locNote" hidden>
+    <div class="lowres-card" role="alertdialog" aria-modal="true" aria-labelledby="locNoteTitle" aria-describedby="locNoteMsg">
+      <h2 id="locNoteTitle">A localização está desligada</h2>
+      <p id="locNoteMsg">O navegador não deixou o site ver onde você está.</p>
+      <ol class="loc-steps" id="locNoteSteps"></ol>
+      <p class="loc-alt" id="locNoteAlt" hidden></p>
+      <div class="row-btns">
+        <button class="btn btn-outline grow" id="locNoteAddr">Digitar um endereço</button>
+        <button class="btn btn-primary grow" id="locNoteRetry">Tentar de novo</button>
+      </div>
+    </div>
+  </div>
+
   <div class="sr" id="live" aria-live="assertive"></div>
 </div>
 
