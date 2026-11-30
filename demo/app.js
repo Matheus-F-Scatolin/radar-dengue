@@ -307,7 +307,7 @@
     drawRoute();
     placeTexts();
     renderGroupChips();
-    $('.attrib').textContent = attribText();
+    setAttrib();
   }
   function imageLine() {
     var im = D && D.image;
@@ -320,6 +320,8 @@
     return 'Imagens: ' + (im && im.source ? im.source + (im.date ? ', ' + (im.date_label || fmtDate(im.date)) : '') : 'Esri World Imagery') +
       (GOOGLE ? ' · Ruas © ' + new Date().getFullYear() + ' Google' : ' · Nomes de ruas: Esri') + ' · Dados do mapa © colaboradores do OpenStreetMap';
   }
+  // The start screen draws its own copy of the credit: the map's sits under the screen's dark gradient there
+  function setAttrib() { var t = attribText(); $$('.attrib, .entry-attrib').forEach(function (e) { e.textContent = t; }); }
   function groupCounts() { var c = {}; sites.forEach(function (s) { c[s.group] = (c[s.group] || 0) + 1; }); return c; }
   // One chip per group on the map: hides or shows that group's pins.
   function renderGroupChips() {
@@ -359,7 +361,7 @@
     buildPins();
     drawRoute();
     renderGroupChips();
-    $('.attrib').textContent = attribText();
+    setAttrib();
   }
   function resetRound() {
     S.P = { resident: mkP(nearOrder), agent: mkP(routeOrder) };
@@ -436,9 +438,23 @@
     toastFn = fn || null;
     toastAct.hidden = !action;
     if (action) toastAct.textContent = action;
+    placeToast();
     toastEl.classList.add('show');
     clearTimeout(toastT);
     toastT = setTimeout(function () { toastEl.classList.remove('show'); }, action ? 4000 : 2400);
+  }
+  // On a phone the deck's toast went under the header, over the tally chips and Novo scan: there it now sits
+  // just above the action buttons
+  var PHONE = window.matchMedia('(max-width: 959px)');
+  function placeToast() {
+    var a = S.screen === 'deck' && PHONE.matches && $('#actions');
+    var r = a && a.getBoundingClientRect();
+    if (r && r.height) {
+      toastEl.style.top = 'auto';
+      toastEl.style.bottom = Math.round(window.innerHeight - r.top + 14) + 'px';
+    } else {
+      toastEl.style.top = ''; toastEl.style.bottom = '';
+    }
   }
   toastAct.addEventListener('click', function () {
     toastEl.classList.remove('show');
@@ -569,13 +585,21 @@
     entry: { cx: 0.5, cy: 0.5, span: 0.78, cover: true },
     picker: function () { return { cx: YOU.x, cy: YOU.y, span: S.pickSpan || 0.55 }; },
     confirm: function () { return { cx: YOU.x, cy: YOU.y, span: 0.26 }; },
-    scan: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; },
+    // On a phone the counter pill sits over the scan map's top and the strip of found crops and the credit over
+    // its bottom: the circle is sized and lifted to fit the gap between them (46 px kept above, 104 px below)
+    scan: function () {
+      var m = mapSize();
+      if (!PHONE.matches || !m.h || !RING) return { cx: YOU.x, cy: YOU.y, span: 0.95 };
+      var f = fitPx(m), gap = Math.max(m.h - 150, 120), span = Math.max(0.95, 2 * RING * f / gap);
+      return { cx: YOU.x, cy: YOU.y + (m.h / 2 - 46 - gap / 2) * span / f, span: span };
+    },
     result: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; },
     deck: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; },
     end: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; }
   };
   if (window.ResizeObserver) {
-    new ResizeObserver(function () { setCam(S.cam, true); }).observe(mapEl);
+    // the phone scan camera depends on the map's height, which slides in from the confirm screen's: refit it
+    new ResizeObserver(function () { setCam(S.screen === 'scan' && PHONE.matches ? CAM.scan() : S.cam, true); }).observe(mapEl);
   } else {
     window.addEventListener('resize', function () { setCam(S.cam, true); });
   }
@@ -596,7 +620,7 @@
     GOOGLE = true;
     LAYERS[1].max = 21; LAYERS[3].max = 21;
     resetTiles(); scheduleTiles();
-    $('.attrib').textContent = attribText();
+    setAttrib();
   }).catch(function () { /* opened from disk with no scanner: the open maps stay */ });
   var LAYERS = [
     { el: tilesEl, url: function (z, x, y) { return ESRI_TILE + z + '/' + y + '/' + x; }, min: 3, max: 19, dpr: true, esri: true,
@@ -870,7 +894,7 @@
     var btn = $('#baseBtn');
     btn.setAttribute('aria-pressed', String(b === 'sat'));
     $('.base-lbl', btn).textContent = b === 'street' ? 'Satélite' : 'Mapa';
-    $('.attrib').textContent = attribText();
+    setAttrib();
     scheduleTiles();
   }
 
@@ -1127,7 +1151,7 @@
     // Choosing a spot shows the plain image: the last scan's heat and low-ground layers belong to that scan.
     if (name === 'entry' || name === 'picker' || name === 'confirm') { setLayer('heat', false); setLayer('low', false); }
     app.setAttribute('data-screen', name);
-    $('.attrib').textContent = attribText();
+    setAttrib();
     $$('.screen').forEach(function (s) {
       var on = s.id === 's-' + name;
       s.classList.toggle('is-active', on);
@@ -2798,6 +2822,7 @@
   function setPersona(p) {
     if (p === S.persona) return;
     S.persona = p;
+    try { localStorage.setItem('rd-persona', p); } catch (e) { /* private mode: not kept */ }
     app.setAttribute('data-persona', p);
     $$('.persona button, .seg-entry button').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-persona') === p)); });
     buzz(8);
@@ -2998,12 +3023,21 @@
   $('#homeLink').setAttribute('aria-label', 'Radar Dengue, ' + HOME.label.toLowerCase());
   // The base entry: no query (a reload does not start again) and no hash (a scan is not resumed from it)
   try { history.replaceState({ screen: 'entry', d: 0 }, '', location.pathname); } catch (e) { /* file:// */ }
+  var keptPersona = null;
+  try { keptPersona = localStorage.getItem('rd-persona'); } catch (e) { /* private mode */ }
   if (q.get('as') === 'agent') setPersona('agent');
+  else if (keptPersona === 'agent' || keptPersona === 'resident') setPersona(keptPersona);
   // A ?start= link (from the landing page) wins over a saved scan and keeps it saved; without one, the saved
   // scan opens on its own screen
   if (q.get('start') === 'locate') useLoc.click();
   else if (q.get('start') === 'example') useExample();
   else if (!q.get('start')) { var saved = readSaved(); if (saved) restoreScan(saved); }
+
+  // iOS Safari ignores user-scalable=no; its gesture events let a pinch outside the map be stopped. The map
+  // handles its own pinch with pointer events, so it is left alone.
+  ['gesturestart', 'gesturechange'].forEach(function (t) {
+    document.addEventListener(t, function (e) { if (!(e.target.closest && e.target.closest('#map'))) e.preventDefault(); }, { passive: false });
+  });
 
   window.__triage = { S: S, go: go, decide: decide, setPersona: setPersona, undo: undo, chooseSpot: chooseSpot };
 })();
