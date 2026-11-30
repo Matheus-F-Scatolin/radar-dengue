@@ -188,7 +188,7 @@ try:   # maps.mail.ru's root (HARICA 2021) is in certifi's bundle, not in macOS'
 except Exception:
     _CARE_SSL = None
 _care_cache = {}
-_care_locks, _care_locks_lock = {}, threading.Lock()
+_care_jobs, _care_jobs_lock = {}, threading.Lock()   # key -> "running" | "error"
 _CARE_KINDS = [   # first match wins
     ("upa", re.compile(r"\bUPA\b|pronto[ -]atendimento", re.I)),
     ("ps", re.compile(r"pronto[ -]socorro|\bPS\b|emerg[êe]ncia", re.I)),
@@ -232,24 +232,42 @@ def _care_overpass(q):
     raise RuntimeError(f"overpass: {err}")
 
 
-def care_units(lat, lon):
-    """Up to 20 health units near a rounded point, nearest first. Cached in memory and in api/cache/care/."""
+def care_status(lat, lon):
+    """(HTTP code, body) for the health units near a rounded point. 200 with the list when it is known; otherwise
+    202 while a background thread asks Overpass, which can take close to a minute. The page polls, so no request
+    waits on Overpass: Firebase Hosting, in front of the service, cuts any request at 60 s. A failed lookup is
+    reported once with 502; the next request starts a fresh one. Cached in memory and in api/cache/care/."""
     key = f"{lat:.{ROUND}f}_{lon:.{ROUND}f}"
     if key in _care_cache:
-        return _care_cache[key]
-    with _care_locks_lock:
-        lock = _care_locks.setdefault(key, threading.Lock())
-    with lock:   # a second request for the same point (the page retries once) waits for the first one's answer
-        if key in _care_cache:
-            return _care_cache[key]
-        return _care_units(lat, lon, key)
+        return 200, _care_cache[key]
+    f = CACHE / "care" / f"{key}.json"
+    if f.exists():
+        _care_cache[key] = json.loads(f.read_text())
+        return 200, _care_cache[key]
+    with _care_jobs_lock:
+        state = _care_jobs.get(key)
+        if state == "error":
+            del _care_jobs[key]
+            return 502, dict(status="error", message="Um serviço externo não respondeu.")
+        if state is None:
+            _care_jobs[key] = "running"
+            threading.Thread(target=_care_job, args=(lat, lon, key), daemon=True).start()
+    return 202, dict(status="pending")
+
+
+def _care_job(lat, lon, key):
+    try:
+        _care_units(lat, lon, key)
+        with _care_jobs_lock:
+            _care_jobs.pop(key, None)
+    except Exception as e:
+        log(f"health units failed: {type(e).__name__}")
+        with _care_jobs_lock:
+            _care_jobs[key] = "error"
 
 
 def _care_units(lat, lon, key):
     f = CACHE / "care" / f"{key}.json"
-    if f.exists():
-        _care_cache[key] = json.loads(f.read_text())
-        return _care_cache[key]
     a = f"(around:{CARE_R},{lat},{lon})"
     # exact tags, not a regex: the public Overpass servers answer this in under a minute, a regex often times out
     tags = ("amenity=hospital", "amenity=clinic", "amenity=doctors", "healthcare=hospital", "healthcare=clinic", "healthcare=centre")
@@ -1182,7 +1200,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(200, dict(results=geocode(q) if len(q) >= 3 else []))
             if u.path == "/care":
                 lat, lon = round_point(_num(qs, "lat", -35, 6), _num(qs, "lon", -75, -34))
-                return self.send_json(200, care_units(lat, lon))
+                return self.send_json(*care_status(lat, lon))
             if u.path == "/health":
                 return self.send_json(200, dict(ok=True, google=bool(google_key())))
             if u.path.startswith("/gmap/"):
@@ -1233,13 +1251,14 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(404, dict(status="none"))
         kind, z, x, y = m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4))
         try:
-            data, ctype, cc = gmap_fetch(f"/v1/2dtiles/{z}/{x}/{y}?session={gmap_session(kind)}&key={google_key()}")
+            data, ctype, _ = gmap_fetch(f"/v1/2dtiles/{z}/{x}/{y}?session={gmap_session(kind)}&key={google_key()}")
         except Exception as ex:   # the URL holds the key
             log("map tile failed: " + type(ex).__name__)
             return self.send_json(502, dict(status="error"))
         self.send_response(200)
         self.send_header("Content-Type", ctype)
-        self.send_header("Cache-Control", cc or "private, max-age=3600")
+        # "private": the browser may keep it, a shared cache (Firebase Hosting's CDN, in front of the service) may not
+        self.send_header("Cache-Control", "private, max-age=3600")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -1261,7 +1280,7 @@ class Handler(SimpleHTTPRequestHandler):
         data = cv2.imencode(".jpg", tile, [cv2.IMWRITE_JPEG_QUALITY, 88])[1].tobytes()
         self.send_response(200)
         self.send_header("Content-Type", "image/jpeg")
-        self.send_header("Cache-Control", "max-age=86400")
+        self.send_header("Cache-Control", "private, max-age=86400")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -1276,7 +1295,8 @@ class Handler(SimpleHTTPRequestHandler):
         data = p.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", "image/png" if f.endswith(".png") else "image/jpeg")
-        self.send_header("Cache-Control", "max-age=86400")
+        # "private": Esri pixels stay out of shared caches (Firebase Hosting's CDN), and a fresh scan shows at once
+        self.send_header("Cache-Control", "private, max-age=86400")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)

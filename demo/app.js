@@ -1180,15 +1180,26 @@
     var my = careReq, c = D.center, url = API + '/care?lat=' + c.lat.toFixed(3) + '&lon=' + c.lon.toFixed(3);
     $('#careSec').hidden = false;
     $('#careBox').innerHTML = '<p class="muted small">Procurando unidades de saúde por perto…</p>';
-    // The public Overpass servers fail now and then: one more try after a pause, then the section stays out
-    var get = function () { return fetch(url).then(function (r) { if (!r.ok) throw new Error('care'); return r.json(); }); };
+    // The server answers 202 while it asks OpenStreetMap in the background (it can take a minute): ask again every
+    // 3 s, for up to 3 min. The public Overpass servers fail now and then (502): one fresh try, then the section stays out
+    var wait = function (ms) {
+      return new Promise(function (ok) { setTimeout(ok, ms); }).then(function () { if (my !== careReq) throw new Error('stale'); });
+    };
+    var t0 = Date.now(), failed = 0;
+    var get = function () {
+      return fetch(url).then(function (r) {
+        if (r.status === 202 && Date.now() - t0 < 180000) return wait(3000).then(get);
+        if (!r.ok) {
+          if (++failed > 1 || r.status === 202) throw new Error('care');
+          return wait(4000).then(get);
+        }
+        return r.json();
+      }, function () {   // network error: once more after a pause
+        if (++failed > 1) throw new Error('care');
+        return wait(4000).then(get);
+      });
+    };
     get()
-      .catch(function () {
-        return new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () {
-          if (my !== careReq) throw new Error('stale');
-          return get();
-        });
-      })
       .then(function (j) {
         if (my !== careReq) return;
         care = (j.units || []).map(function (u, i) {
