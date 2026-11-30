@@ -1008,3 +1008,21 @@ prototypes. `prototypes/7-tampa/` is now `landing/` and is served at `/landing/`
   `maps.mail.ru` and `overpass.kumi.systems` once each (2 min budget); requests for the same point share one
   lookup, and the page tries once more after 4 s before leaving the section out. The scanner's own OSM lookup
   still uses one instance.
+
+## Phones get a 2048 px aerial; a scan survives Safari dropping the tab (30 Nov 2026)
+
+Owner, 30 Nov 2026, on an iPhone: tapping to scan turned the page black (a reload then showed the scan running),
+and after leaving Safari during a scan the page came back on the start screen with the scan lost.
+
+- **Black page.** Since 28 Nov a live scan's `aerial.jpg` is 4096 px, 64 MB once decoded, four times the bundled
+  example's; the scan screen fades it in from a blur inside the masked, scaled map. On an iPhone that is enough
+  for Safari to kill the page. The 29 Nov resume then brought the reloaded page straight back to the same image.
+  The server now writes `aerial-2k.jpg` (2048 px) next to `aerial.jpg`, and makes it on request for scans cached
+  before it existed. Phones and tablets (coarse pointer or under 960 px wide) load it; a laptop keeps 4096 px.
+  The blur stays: the example has run it at 2048 px on iPhones without trouble. Not verified on the device.
+- **Scan lost after leaving Safari.** The spot on its way to a scan moves from `sessionStorage` to
+  `localStorage` (`rd-scan-pending`, still on the device only, still matched against the address's screen and
+  rounded point, 30 min at most): a tab iOS rebuilt after dropping it may come back without its
+  `sessionStorage`. A scan that lands while the page is hidden finishes at once instead of waiting for animation
+  frames that a hidden tab never gets, and a finished scan is saved as soon as it finishes and whenever the page
+  is hidden (`pagehide` does not fire when iOS drops a background tab).

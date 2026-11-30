@@ -266,6 +266,11 @@
   }
 
   // Load a scan (the bundled example or one from the scanner) into the page.
+  // A live scan's aerial.jpg is 4096 px, 64 MB once decoded; with the map's mask and the scan's fade on top, an
+  // iPhone ran out of memory and Safari killed the tab (black screen, or the start screen after a reload). Phones
+  // and tablets take the scanner's 2048 px copy, the size of the bundled example's image.
+  var SMALL_IMG = window.matchMedia('(pointer: coarse), (max-width: 959px)').matches;
+  function aerialUrl(base, src) { return SMALL_IMG && src === 'aerial.jpg' && base !== 'shared/' ? base + 'aerial-2k.jpg' : base + src; }
   function setData(d, base) {
     D = d; BASE = base;
     setFrame({ lat: d.center.lat, lon: d.center.lon, side: d.image.side_m }, VIEW_R);
@@ -300,7 +305,7 @@
     // The scanner's route covers every site it listed; when the page keeps fewer (the 500 m circle around your
     // own spot), that order does not fit and the page asks for a street route of the stops it kept.
     if (!(d.route && d.route.order && applyStreetRoute(d.route) && d.route.streets) && sites.length) requestStreetRoute();
-    $('#aerial').src = base + d.image.src;
+    $('#aerial').src = aerialUrl(base, d.image.src);
     setOverlay('#ovHeat', d.overlays.heat); setOverlay('#ovLow', d.overlays.low);
     app.classList.toggle('heat-flat', !heatHot());
     buildPins();
@@ -1357,25 +1362,27 @@
     if (h && prev !== name) setTimeout(function () { try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); } }, 60);
   }
 
-  // A spot on its way to a scan (confirm and scan screens) is kept in sessionStorage, for this tab only and
-  // never sent, so a reload, or iOS Safari reloading a tab it had dropped, comes back to the same point instead of
-  // the start screen; the scan screen polls /scan for the same rounded point, which the server's running job
-  // answers (no second scan). Replaying a finished scan is not kept: rd-last-scan reopens that one.
+  // A spot on its way to a scan (confirm and scan screens) is kept in localStorage, on this device and never
+  // sent, so a reload, or iOS Safari reloading a tab it had dropped, comes back to the same point instead of the
+  // start screen; the scan screen polls /scan for the same rounded point, which the server's running job answers
+  // (no second scan). Not sessionStorage: a person who leaves Safari during the ~2 min scan can come back to a
+  // tab iOS rebuilt without it (the start screen, scan lost). Replaying a finished scan is not kept: rd-last-scan
+  // reopens that one.
   var PEND_KEY = 'rd-scan-pending', PEND_MAX_MS = 30 * 60 * 1000, pendVia = '';
   function keepPending(name, prev, opt) {
     if (name === 'confirm' && opt.via) pendVia = opt.via;
     var keep = SPOT && (name === 'confirm' || (name === 'scan' && D && (D.pending || prev !== 'result')));
     try {
-      if (keep) sessionStorage.setItem(PEND_KEY, JSON.stringify({ spot: { lat: SPOT.lat, lon: SPOT.lon }, example: !!SPOT.example,
+      if (keep) localStorage.setItem(PEND_KEY, JSON.stringify({ spot: { lat: SPOT.lat, lon: SPOT.lon }, example: !!SPOT.example,
         via: pendVia, screen: name, at: Date.now() }));
-      else sessionStorage.removeItem(PEND_KEY);
+      else localStorage.removeItem(PEND_KEY);
     } catch (e) { /* private mode: a reload starts over */ }
   }
   // On load: the kept spot, only when the address still names its screen (a reload or a restored tab keeps the
   // hash; a fresh visit to the page has none) and, for a real spot, the same rounded point.
   function readPending(hash) {
     var p = null;
-    try { p = JSON.parse(sessionStorage.getItem(PEND_KEY) || 'null'); } catch (e) { return null; }
+    try { p = JSON.parse(localStorage.getItem(PEND_KEY) || 'null'); } catch (e) { return null; }
     if (!p || !p.spot || !isFinite(p.spot.lat) || !isFinite(p.spot.lon) || !(Date.now() - p.at < PEND_MAX_MS)) return null;
     var m = /^#(confirm|scan)(?:@(-?\d+\.\d+),(-?\d+\.\d+))?$/.exec(hash || '');
     if (!m || m[1] !== p.screen) return null;
@@ -1951,7 +1958,7 @@
       BASE = API + '/scans/' + encodeURIComponent(b.key) + '/';
       var im = $('#aerial');
       im.addEventListener('load', function onLoad() { im.removeEventListener('load', onLoad); app.classList.add('img-ready'); });
-      im.src = BASE + b.image.src;
+      im.src = aerialUrl(BASE, b.image.src);
     }
     // Distances as setData will measure them: in the image's own frame (side_m), not this placeholder one
     var side = b.image ? b.image.side_m : SIDE, f = SIDE / side, added = 0;
@@ -2027,7 +2034,10 @@
       if (a < 360) scan.raf = requestAnimationFrame(frame);
       else { sweep.classList.remove('on'); finishScan(); }
     }
-    scan.raf = requestAnimationFrame(frame);
+    // A hidden tab gets no animation frames: a scan that lands while the person is in another app finishes now,
+    // so it is saved before iOS can drop the tab
+    if (document.hidden) frame(t0 + dur);
+    else scan.raf = requestAnimationFrame(frame);
   }
   function failScan(msg) {
     stopScan();
@@ -2078,6 +2088,7 @@
     buzz([10, 40, 10]);
     paintPins();
     loadCare();
+    saveScan();
     setTimeout(function () { if (S.screen === 'scan') go('result'); }, reduced() ? 500 : 1100);
   }
   $('#scanSkip').addEventListener('click', function () { if (scan) scan.skip = true; });
@@ -3219,7 +3230,7 @@
   // is sent, the scanner still gets only the rounded point. The example never replaces a real scan.
   var SAVE_KEY = 'rd-last-scan', SAVE_FMT = 1;
   var SCAN_V = 7;   // DATA_V in api/server.py: a scan saved under another version is ignored (the server drops it too)
-  var SAVE_AT = { result: 1, deck: 1, end: 1 }, saveT = 0;
+  var SAVE_AT = { scan: 1, result: 1, deck: 1, end: 1 }, saveT = 0;   // scan: once it has finished (S.scanned)
   function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveScan, 250); }
   function saveScan() {
     clearTimeout(saveT);
@@ -3239,7 +3250,9 @@
     return r;
   }
   function clearSaved() { clearTimeout(saveT); try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* private mode */ } }
+  // pagehide does not fire when iOS drops a tab in the background; leaving for another app does hide the page
   window.addEventListener('pagehide', saveScan);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) saveScan(); });
   function restoreScan(r) {
     SPOT = { lat: +r.spot.lat, lon: +r.spot.lon, example: !!r.example };
     if (r.example) setData(EXAMPLE, 'shared/');
