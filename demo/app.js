@@ -266,9 +266,9 @@
   }
 
   // Load a scan (the bundled example or one from the scanner) into the page.
-  // A live scan's aerial.jpg is 4096 px, 64 MB once decoded; with the map's mask and the scan's fade on top, an
-  // iPhone ran out of memory and Safari killed the tab (black screen, or the start screen after a reload). Phones
-  // and tablets take the scanner's 2048 px copy, the size of the bundled example's image.
+  // A live scan's aerial.jpg is 4096 px, 64 MB once decoded; with the map's mask (since removed) and the scan's
+  // fade on top, an iPhone ran out of memory and Safari killed the tab (black screen, or the start screen after a
+  // reload). Phones and tablets take the scanner's 2048 px copy, the size of the bundled example's image.
   var SMALL_IMG = window.matchMedia('(pointer: coarse), (max-width: 959px)').matches;
   function aerialUrl(base, src) { return SMALL_IMG && src === 'aerial.jpg' && base !== 'shared/' ? base + 'aerial-2k.jpg' : base + src; }
   function setData(d, base) {
@@ -535,7 +535,7 @@
   }
 
   // The circle's dimmed outside is a box with the circle cut out. A fixed box (7 km wide) showed its edges as a
-  // dark rectangle at city zoom; a huge one would make the masked map layer huge too (see FIT_MIN). So the box
+  // dark rectangle at city zoom; a huge one would make the map layer huge too (see FIT_MIN). So the box
   // covers what is on screen, with a margin, and the circle; it is redrawn only when the view leaves it.
   function placeDim(p) {
     if (!p) return;
