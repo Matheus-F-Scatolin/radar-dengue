@@ -52,6 +52,8 @@ CACHE = Path(os.environ.get("RADAR_CACHE") or Path(__file__).resolve().parent / 
 UA = {"User-Agent": "radar-dengue-prototype/0.1 (hackathon demo)"}
 ROUND = 3            # decimals kept from a shared point (~110 m)
 AERIAL_PX = 4096     # the scan square at about the zoom-19 pixel size (0.3 m): nothing the mosaic has is thrown away
+AERIAL_SMALL_PX = 2048   # aerial-2k.jpg, the same square for phones: 4096 px is 64 MB decoded, enough for iOS Safari
+                         # to kill the tab (docs/decisions.md, 30 Nov 2026)
 CROP_PX = 720        # close-ups; from a municipal orthophoto they are cut at its own resolution (10-15 cm)
 TILE_Z = (20, 20)    # detail tiles the page may ask for where an orthophoto covers the scan (/tiles/...)
 CROP_M = 20          # half side of a site close-up, metres
@@ -137,7 +139,7 @@ def scan_key(lat, lon, r):
 KEY_RE = re.compile(r"^-?\d{1,2}\.\d{%d}_-?\d{1,3}\.\d{%d}_\d{3,4}m$" % (ROUND, ROUND))
 GMAP_RE = re.compile(r"^(roadmap|labels)/(\d{1,2})/(\d{1,8})/(\d{1,8})$")
 TILE_RE = re.compile(r"^([a-z-]{1,16})/(20)/(\d{1,8})/(\d{1,8})\.jpg$")
-FILE_RE = re.compile(r"^(aerial\.jpg|heat\.png|low\.png|crops/[0-9A-Za-z_-]{1,12}\.jpg)$")
+FILE_RE = re.compile(r"^(aerial\.jpg|aerial-2k\.jpg|heat\.png|low\.png|crops/[0-9A-Za-z_-]{1,12}\.jpg)$")
 
 
 # ---------- outbound requests: polite, throttled ----------
@@ -837,6 +839,19 @@ def write_aerial(out, im, sq):
     cv2.imwrite(str(tmp), cv2.resize(square, (AERIAL_PX, AERIAL_PX), interpolation=cv2.INTER_CUBIC if grow else cv2.INTER_AREA),
                 [cv2.IMWRITE_JPEG_QUALITY, 88])
     tmp.replace(out / "aerial.jpg")
+    write_aerial_small(out)
+
+
+def write_aerial_small(out):
+    """aerial-2k.jpg from aerial.jpg (written with it; made on request for scans cached before it existed)."""
+    big = cv2.imread(str(out / "aerial.jpg"))
+    if big is None:
+        return False
+    tmp = out / f"aerial-2k.{threading.get_ident()}.tmp.jpg"   # two requests may make it at once
+    cv2.imwrite(str(tmp), cv2.resize(big, (AERIAL_SMALL_PX, AERIAL_SMALL_PX), interpolation=cv2.INTER_AREA),
+                [cv2.IMWRITE_JPEG_QUALITY, 88])
+    tmp.replace(out / "aerial-2k.jpg")
+    return True
 
 
 def site_xy(lat, lon, sq):
@@ -1290,6 +1305,13 @@ class Handler(SimpleHTTPRequestHandler):
         if not KEY_RE.match(key) or not FILE_RE.match(f):
             return self.send_json(404, dict(status="error"))
         p = CACHE / key / f
+        if f == "aerial-2k.jpg":   # missing (a scan cached before it existed) or older than a rewritten aerial.jpg
+            big = p.with_name("aerial.jpg")
+            try:
+                if big.is_file() and (not p.is_file() or p.stat().st_mtime < big.stat().st_mtime):
+                    write_aerial_small(p.parent)
+            except OSError:
+                pass
         if not p.is_file():
             return self.send_json(404, dict(status="error"))
         data = p.read_bytes()
