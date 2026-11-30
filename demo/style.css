@@ -447,7 +447,7 @@ h2.big { font-size: 34px; line-height: 1.05; letter-spacing: -.025em; }
 .deck-body { overflow: hidden; overflow: clip; padding: 6px 16px calc(12px + var(--safe-b)); }
 .deck-head { display: flex; align-items: center; gap: 4px; }
 .prog { flex: 1; min-width: 0; padding-right: 6px; }
-.prog-txt { font: 700 17px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.prog-txt { font: 700 17px/1.2 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prog-bar { margin-top: 6px; height: 4px; border-radius: 4px; background: var(--paper-3); overflow: hidden; }
 .prog-bar i { display: block; height: 100%; background: var(--ink); transform-origin: left; transform: scaleX(0); transition: transform .35s var(--ease); }
 .deck-tools { display: flex; align-items: center; gap: 2px; }
@@ -1064,7 +1064,7 @@ a.brand:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 
 /* Health units near the scan (hospitals, UPAs, basic units): white badge, green cross, a short label */
 .care { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center;
-  pointer-events: auto; z-index: 3; transition: transform .7s var(--ease); }
+  pointer-events: auto; z-index: 1; transition: transform .7s var(--ease); }   /* under the cluster badges (2) */
 .map.no-anim .care { transition: none !important; }
 .care-dot { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 7px; background: #fff;
   border: 1.5px solid #1E7F4F; box-shadow: 0 1px 6px rgba(0, 0, 0, .55); transition: transform .2s var(--ease); }
@@ -1166,4 +1166,10 @@ body { touch-action: pan-x pan-y; }
   }
   .app[data-screen="result"] .layers::-webkit-scrollbar { display: none; }
   .app[data-screen="result"] .layers .chip { flex: none; min-height: 32px; padding: 0 10px 0 8px; font-size: 12.5px; }
+}
+
+/* ---------- Phone fixes, second iPhone check (29 Nov 2026) ---------- */
+@media (max-width: 959px) {
+  /* Deck: slightly smaller tool buttons leave the title room for "Parada 104 de 104" on one line */
+  .deck-tools .icon-btn { width: 40px; }
 }

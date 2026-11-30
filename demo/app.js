@@ -581,25 +581,32 @@
     scheduleTiles();
     spanMin();
   }
+  // On a phone, the scan circle framed in the band of the map left free by what sits over it: `top` px kept
+  // below the map's top edge, `bot` px above its bottom
+  function phoneRing(top, bot) {
+    var m = mapSize();
+    if (!PHONE.matches || !m.h || !RING) return { cx: YOU.x, cy: YOU.y, span: 0.95 };
+    var f = fitPx(m), gap = Math.max(m.h - top - bot, 120), span = Math.max(0.95, 2 * RING * f / gap);
+    return { cx: YOU.x, cy: YOU.y + (m.h / 2 - top - gap / 2) * span / f, span: span };
+  }
   var CAM = {
     entry: { cx: 0.5, cy: 0.5, span: 0.78, cover: true },
     picker: function () { return { cx: YOU.x, cy: YOU.y, span: S.pickSpan || 0.55 }; },
     confirm: function () { return { cx: YOU.x, cy: YOU.y, span: 0.26 }; },
     // On a phone the counter pill sits over the scan map's top and the strip of found crops and the credit over
     // its bottom: the circle is sized and lifted to fit the gap between them (46 px kept above, 104 px below)
-    scan: function () {
-      var m = mapSize();
-      if (!PHONE.matches || !m.h || !RING) return { cx: YOU.x, cy: YOU.y, span: 0.95 };
-      var f = fitPx(m), gap = Math.max(m.h - 150, 120), span = Math.max(0.95, 2 * RING * f / gap);
-      return { cx: YOU.x, cy: YOU.y + (m.h / 2 - 46 - gap / 2) * span / f, span: span };
-    },
-    result: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; },
+    scan: function () { return phoneRing(46, 104); },
+    // The summary's small map: the row of layer chips over its top, the credit and the summary's rounded edge
+    // over its bottom (52 px kept above, 46 px below)
+    result: function () { return phoneRing(52, 46); },
     deck: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; },
     end: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; }
   };
   if (window.ResizeObserver) {
-    // the phone scan camera depends on the map's height, which slides in from the confirm screen's: refit it
-    new ResizeObserver(function () { setCam(S.screen === 'scan' && PHONE.matches ? CAM.scan() : S.cam, true); }).observe(mapEl);
+    // the phone scan and summary cameras depend on the map's height, which slides in from the screen before: refit them
+    new ResizeObserver(function () {
+      setCam(PHONE.matches && (S.screen === 'scan' || S.screen === 'result') ? CAM[S.screen]() : S.cam, true);
+    }).observe(mapEl);
   } else {
     window.addEventListener('resize', function () { setCam(S.cam, true); });
   }
@@ -838,6 +845,27 @@
     var drag = null, ptrs = {};
     var count = function () { return Object.keys(ptrs).length; };
     var gap = function () { var k = Object.keys(ptrs); return Math.hypot(ptrs[k[0]].x - ptrs[k[1]].x, ptrs[k[0]].y - ptrs[k[1]].y); };
+    // A finger lifting over a pin at the end of a pinch or a pan counted as a tap and opened its sheet (iOS).
+    // Every finger on the map is counted here, pins included; a click on a pin, a badge or a health unit is
+    // dropped while two fingers have touched, and for a moment after a gesture ends. A plain tap still opens it.
+    var fingers = {}, multi = false, quietUntil = 0;
+    var gestureEnd = function () { quietUntil = performance.now() + 350; };
+    mapEl.addEventListener('pointerdown', function (e) {
+      if (e.isPrimary) { fingers = {}; multi = false; }   // a new gesture: forget a finger whose lift was missed
+      fingers[e.pointerId] = 1;
+      if (Object.keys(fingers).length > 1) multi = true;
+    }, true);
+    var lift = function (e) {
+      delete fingers[e.pointerId];
+      if (!Object.keys(fingers).length && multi) { multi = false; gestureEnd(); }
+    };
+    mapEl.addEventListener('pointerup', lift, true);
+    mapEl.addEventListener('pointercancel', lift, true);
+    mapEl.addEventListener('click', function (e) {
+      if ((multi || performance.now() < quietUntil) && e.target.closest('.pin, .pack, .care')) {
+        e.stopPropagation(); e.preventDefault();
+      }
+    }, true);
     mapEl.addEventListener('pointerdown', function (e) {
       if (e.target.closest('.pin, .map-ui button')) return;
       if (S.screen === 'entry') { drag = { tapOnly: true, x: e.clientX, y: e.clientY }; return; }
@@ -864,6 +892,7 @@
       mapEl.classList.remove('is-panning');
       if (d.pinch) { if (!count()) drag = null; return; }
       drag = null;
+      if (d.moved) gestureEnd();
       if (e.type !== 'pointerup') return;
       if (d.tapOnly) {
         if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) { buzz(6); go('picker'); }
@@ -908,15 +937,43 @@
      zooming out folds them back. A click on a badge lists its places as cards; the pins of a hidden group are left
      out. The current card's pin stays in its group, so the badges hold still while the cards go by; it is drawn on
      top of its badge instead of folding into it. During a scan the live pins fold the same way, but cannot be opened. */
-  var packEls = {}, PACK_PX = 30, packOpen = null;
+  var packEls = {}, PACK_PX = 30, packOpen = null, packMemo = null;
+  // A badge's half width on screen, as style.css draws it: 30 px for 2-9, 36 px for 10-99, wider for 100+
+  function packR(n) { return n < 2 ? 12 : n < 10 ? 16 : n < 100 ? 19 : 22; }
   function packGroups(items, f) {
-    var out = [], left = items.slice(), r2 = PACK_PX * PACK_PX;
+    var ids = items.map(function (s) { return s.id; }).join(',');
+    if (packMemo && packMemo.f === f && packMemo.ids === ids) return packMemo.out;
+    // First pass: pins within PACK_PX of a seed pin fold into one group
+    var cl = [], left = items.slice(), r2 = PACK_PX * PACK_PX;
     while (left.length) {
       var seed = left.shift(), g = [seed], rest = [];
       left.forEach(function (s) { var dx = (s.x - seed.x) * f, dy = (s.y - seed.y) * f; (dx * dx + dy * dy < r2 ? g : rest).push(s); });
       left = rest;
-      if (g.length > 1) out.push(g);
+      cl.push(g);
     }
+    // Second pass: a badge sits at its group's centre, so it could still cover another badge or a pin ("15" half
+    // over "88" at an in-between zoom). The closest pair that would touch merges, until none does.
+    var at = function (g) {
+      var x = 0, y = 0;
+      g.forEach(function (s) { x += s.x; y += s.y; });
+      return { x: x / g.length * f, y: y / g.length * f };
+    };
+    var pos = cl.map(at);
+    for (;;) {
+      var best = null, bd = Infinity;
+      for (var i = 0; i < cl.length; i++) {
+        for (var j = i + 1; j < cl.length; j++) {
+          if (cl[i].length < 2 && cl[j].length < 2) continue;   // two lone pins: the first pass decided
+          var d = Math.hypot(pos[i].x - pos[j].x, pos[i].y - pos[j].y);
+          if (d < packR(cl[i].length) + packR(cl[j].length) + 2 && d < bd) { bd = d; best = [i, j]; }
+        }
+      }
+      if (!best) break;
+      cl[best[0]] = cl[best[0]].concat(cl[best[1]]); pos[best[0]] = at(cl[best[0]]);
+      cl.splice(best[1], 1); pos.splice(best[1], 1);
+    }
+    var out = cl.filter(function (g) { return g.length > 1; });
+    packMemo = { f: f, ids: ids, out: out };
     return out;
   }
   function packPins() {
@@ -2140,17 +2197,28 @@
   }
   function kbd(k) { return { ArrowRight: '→', ArrowLeft: '←', ArrowUp: '↑', ArrowDown: '↓' }[k] || k.toUpperCase(); }
 
+  // The deck's title stays on one line: where the full text does not fit (a phone in agent mode, which has one
+  // more tool button), the count of stops done is left out; the tally chips under it still count each decision.
+  function fitDeckTitle() {
+    var h = $('#h-deck');
+    if (!h._full) return;
+    h.textContent = h._full;
+    if (h.clientWidth && h.scrollWidth > h.clientWidth + 1) h.textContent = h._short;
+  }
+  if (window.ResizeObserver) new ResizeObserver(fitDeckTitle).observe($('#h-deck'));
   function updateProgress() {
     var p = P(), shown = p.order.filter(inRound), total = shown.length, done = shown.filter(function (id) { return p.dec[id]; }).length;
     var agent = S.persona === 'agent';
     // The current card's place in the order, not done + 1: a stop decided out of turn would shift that.
     var cur = currentId(), n = cur ? shown.indexOf(cur) + 1 : total;
     var left = pending(p).length;
+    var head = agent ? 'Parada ' + n + ' de ' + total : n + ' de ' + total;
     var txt = done >= total ? 'Concluído: ' + total + ' de ' + total
       : (p.pass > 1 ? (left === 1 ? 'Falta 1 pulado' : 'Faltam ' + left + ' pulados')
-        : (agent ? 'Parada ' + n + ' de ' + total : n + ' de ' + total) +
-          (done ? ' · ' + done + (agent ? (done === 1 ? ' feita' : ' feitas') : (done === 1 ? ' feito' : ' feitos')) : ''));
-    $('#h-deck').textContent = txt;
+        : head + (done ? ' · ' + done + (agent ? (done === 1 ? ' feita' : ' feitas') : (done === 1 ? ' feito' : ' feitos')) : ''));
+    var h = $('#h-deck');
+    h._full = txt; h._short = done < total && p.pass <= 1 ? head : txt;
+    fitDeckTitle();
     $('#progFill').style.transform = 'scaleX(' + (total ? done / total : 0).toFixed(3) + ')';
     $('#undoBtn').disabled = !p.hist.length;
     // tally
@@ -2391,6 +2459,7 @@
     $('#sheet').className = 'sheet' + (cls ? ' ' + cls : '');
     fillIcons(sheetBody);
     sheetWrap.hidden = false;
+    placeSheetX();
     void sheetWrap.offsetWidth;
     sheetWrap.classList.add('open');
     // never a text field: on a phone that opens the keyboard over the sheet before anyone asked to type
@@ -2399,6 +2468,16 @@
       if (f) f.focus({ preventScroll: true });
     }, 60);
   }
+  // A place's sheet: the close button sits 8 px inside the photo's top-right corner. The photo can be narrower
+  // than the sheet (a short screen), and a CSS guess from vh left it 4 px past the photo's edge in iOS Safari:
+  // it is placed from the photo's measured edge instead.
+  function placeSheetX() {
+    var x = $('.sheet-x'), ph = $('.det-photo', sheetBody);
+    if (!ph) { x.style.right = ''; return; }
+    var sr = $('#sheet').getBoundingClientRect(), pr = ph.getBoundingClientRect();
+    if (pr.width) x.style.right = Math.max(6, Math.round(sr.right - pr.right + 8)) + 'px';
+  }
+  window.addEventListener('resize', function () { if (!sheetWrap.hidden) placeSheetX(); });
   function closeSheet() {
     if (sheetWrap.hidden) return;
     sheetWrap.classList.remove('open');
