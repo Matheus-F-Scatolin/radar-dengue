@@ -62,7 +62,6 @@ h2 em { font-style: normal; color: var(--heat2); }
 .hint i { display: inline-block; font-style: normal; animation: bob 1.8s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(4px); } }
 blockquote { margin: 4px 0 6px; font: italic 400 21px/1.35 var(--serif); color: var(--ink); }
-.caveat { font-size: 13.5px !important; padding-left: 12px; border-left: 2px solid var(--line); }
 .fine { font-size: 13.5px !important; }
 .bars { display: block; width: 100%; height: auto; margin: 8px 0 14px; overflow: visible; }
 .bars text { font: 500 10.5px var(--mono); fill: var(--heat2); }
