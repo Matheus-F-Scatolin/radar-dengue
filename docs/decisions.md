@@ -1056,3 +1056,26 @@ crashed as it was, held with `.world { overflow: hidden }`, and held with no mas
 without the mask the better looking. The mask is gone on every screen and width (a laptop already dropped it when
 zoomed out): the city around the circle shows under the circle's dimmed outside (`.vec .dim`). Heat and low
 ground keep their own circular mask; they are small and only on when asked for.
+
+## Phones: a notice before the demo, a crash notice instead of a crash loop, a lighter scan screen (30 Nov 2026)
+
+An iPhone with less memory than the owner's showed Safari's "A problem repeatedly occurred" on the scan screen.
+The service logs show the page crashed about a second after the scan screen opened, before any scan data
+arrived, and three times in ten seconds: each reload resumed the pending scan (29 Nov) and crashed again. Safari
+gives a page no memory figure and no warning before it kills it, so the crash cannot be foreseen; it can be seen
+on the next load.
+
+- **Before the demo.** On a phone (coarse pointer, screen's short side under 600 px), the first visit in a tab
+  opens "Melhor no computador": the scan's aerial image can be too heavy for a phone's browser. "Continuar
+  mesmo assim" goes on; "Ver o exemplo" opens the example.
+- **After a crash.** While a phone's page is visible it keeps `rd-open` in `localStorage`; `pagehide` and the
+  page being hidden clear it. A load that still finds it follows a crash: the page drops the pending and the
+  saved scan (either would crash it again) and shows "O celular não deu conta" instead of resuming, with "Voltar
+  ao início" and "Ver o exemplo". A normal reload, a closed tab or a switch to another app clears the marker
+  first. On the simulator, with the page's process killed by hand mid-scan, the old page resumed and ended on
+  Safari's error after the second kill; the new one showed the notice after the first.
+- **Scan screen.** On a phone the radar sweep is hidden (its `will-change` and conic gradient keep layers of
+  their own) and the aerial is hidden instead of blurred until its image is ready.
+
+The simulator does not count layer memory (see the entry above), so whether the lighter scan screen alone keeps
+that iPhone from crashing is not verified on the device.

@@ -3375,6 +3375,37 @@
     if (r.screen === 'end') go('end');
   }
 
+  /* ---------- Phones ---------- */
+  // A phone (touch, short screen; not a tablet) gets a lighter scan screen (.app.phone in style.css) and, once
+  // per tab, a notice that a computer suits the demo better. iOS Safari closes a page that uses too much memory
+  // with no event the page can catch, then reloads it; a second crash ends on "A problem repeatedly occurred". So
+  // 'rd-open' is set while the page is shown and cleared whenever it is left or hidden (a reload, another page,
+  // another app, the lock screen): a load that still finds it follows a crash. 30 Nov 2026: an iPhone with less
+  // memory than the owner's closed the scan screen three times in 10 s, each reload resuming the scan.
+  var IS_PHONE = window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+  var OPEN_KEY = 'rd-open', PHONE_KEY = 'rd-phone-note', crashed = false;
+  app.classList.toggle('phone', IS_PHONE);
+  try { crashed = IS_PHONE && !!localStorage.getItem(OPEN_KEY); } catch (e) { /* private mode: never known */ }
+  function markOpen(on) {
+    try { if (on) localStorage.setItem(OPEN_KEY, String(Date.now())); else localStorage.removeItem(OPEN_KEY); } catch (e) { /* private mode */ }
+  }
+  markOpen(!document.hidden);
+  window.addEventListener('pagehide', function () { markOpen(false); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) markOpen(!document.hidden); });
+  document.addEventListener('visibilitychange', function () { markOpen(!document.hidden); });
+  function phoneNoted() {
+    try { if (sessionStorage.getItem(PHONE_KEY)) return true; sessionStorage.setItem(PHONE_KEY, '1'); } catch (e) { /* private mode */ }
+    return false;
+  }
+  function openNote(el, focus) {
+    el.hidden = false;
+    void el.offsetWidth;
+    el.classList.add('open');
+    setTimeout(function () { $(focus).focus({ preventScroll: true }); }, 60);
+    say($('h2', el).textContent + '. ' + $('p', el).textContent);
+  }
+  function closeNote(el) { el.classList.remove('open'); el.hidden = true; }
+
   /* ---------- Boot ---------- */
   var bootPending = readPending(location.hash);   // before go('entry') rewrites the hash
   fillIcons();
@@ -3399,13 +3430,29 @@
   else if (keptPersona === 'agent' || keptPersona === 'resident') setPersona(keptPersona);
   // A ?start= link (from the landing page) wins over a saved scan and keeps it saved; without one, the saved
   // scan opens on its own screen
-  if (q.get('start') === 'locate') useLoc.click();
-  else if (q.get('start') === 'example') useExample();
-  else if (!q.get('start')) {
-    var saved = readSaved();
-    if (bootPending) resumePending(bootPending);   // a reload mid-scan: the newer of the two
-    else if (saved) restoreScan(saved);
+  function bootStart() {
+    if (q.get('start') === 'locate') useLoc.click();
+    else if (q.get('start') === 'example') useExample();
+    else if (!q.get('start')) {
+      var saved = readSaved();
+      if (bootPending) resumePending(bootPending);   // a reload mid-scan: the newer of the two
+      else if (saved) restoreScan(saved);
+    }
   }
+  // A phone: after a crash, say so and start nothing (resuming the scan crashed again, in a loop); otherwise, once
+  // per tab, recommend a computer before anything starts
+  var phoneNote = $('#phoneNote'), crashNote = $('#crashNote');
+  if (crashed) {
+    try { localStorage.removeItem(PEND_KEY); } catch (e) { /* private mode */ }
+    clearSaved();   // a scan that crashed the result screen would crash it again when reopened
+    openNote(crashNote, '#crashNoteDemo');
+  } else if (IS_PHONE && !phoneNoted()) {
+    openNote(phoneNote, '#phoneNoteGo');
+  } else bootStart();
+  $('#crashNoteGo').addEventListener('click', function () { buzz(8); closeNote(crashNote); });
+  $('#crashNoteDemo').addEventListener('click', function () { buzz(8); closeNote(crashNote); useExample(); });
+  $('#phoneNoteGo').addEventListener('click', function () { buzz(8); closeNote(phoneNote); bootStart(); });
+  $('#phoneNoteDemo').addEventListener('click', function () { buzz(8); closeNote(phoneNote); useExample(); });
   // Safari restores a page from its back/forward cache as it was, timers and all; a live scan's poll is asked again
   window.addEventListener('pageshow', function (e) {
     if (e.persisted && S.screen === 'scan' && scan && scan.kick) scan.kick();
