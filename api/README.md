@@ -45,7 +45,8 @@ v1 shape.
 |---|---|---|
 | GET | `/scan?lat=&lon=&radius=500` | `202` with the live progress below while the scan runs; `200` with the demo JSON when done; `502` once if it failed (the next call retries); `422` `{status: "refused", message}` for a point outside Brazil or at sea (checked with Nominatim before a new scan starts; if Nominatim does not answer, the scan runs). |
 | POST | `/route` | Body `{"start": [lat, lon], "stops": [[lat, lon], ...]}`. Returns the visiting order and each leg's path along streets. |
-| GET | `/suggest?q=[&lat=&lon=]` | Search as you type, Brazil only: streets, neighbourhoods, cities and named places (shops, malls, clinics). Up to 6 results `{lat, lon, main, sub, kind}`, `kind` one of `street`, `area`, `place`, `address`. `lat`/`lon` only rank nearby results first and are rounded to 1 decimal. |
+| GET | `/suggest?q=[&lat=&lon=&s=]` | Search as you type, Brazil only: streets, neighbourhoods, cities and named places (shops, malls, clinics). Up to 6 results `{lat, lon, main, sub, kind}` from Photon, or `{id, main, sub, kind}` from Google (no point until picked), `kind` one of `street`, `area`, `place`, `address`. `lat`/`lon` only rank nearby results first and are rounded to 1 decimal. `s` is the page's session token for Google. |
+| GET | `/pick?id=[&s=]` | `{lat, lon}` of one Google result from `/suggest`, with the same session token. `404` without a Google key. |
 | GET | `/geocode?q=` | Address search, Brazil only. The demo's fallback, on Enter only, when `/suggest` fails. |
 | GET | `/place?lat=&lon=` | Neighbourhood, city and state for a point, plus `where`: `br` (a place in Brazil), `abroad` or `sea` (Nominatim names no town or district, as for open water). The demo warns and blocks the scan on the confirm screen for `abroad` and `sea`. |
 | GET | `/scans/<key>/<file>` | `aerial.jpg` (4096 px), `aerial-2k.jpg` (2048 px, for phones), `heat.png`, `low.png` or `crops/<id>.jpg` of a finished scan. |
@@ -105,7 +106,12 @@ any the final list does not have. Partial sites are never logged.
   fails, the server orders the stops by nearest neighbour plus 2-opt and asks `route` for the paths.
   If OSRM does not answer at all, the demo keeps its own straight-line order and says
   "in a straight line". Requests are spaced 1 s apart. A product would need its own OSRM instance.
-- **Search as you type: Photon** (komoot's public server, `photon.komoot.io`, OpenStreetMap data, free, no
+- **Search as you type: Google Places Autocomplete (New) with a key, Photon without one.** Google's results
+  carry a place id and no point; picking one asks `/pick` (Place Details, `location` field only). The page
+  makes a random session token per search and sends it with every request and the pick, so Google bills the
+  typing as one session and charges for the pick (Place Details Essentials) only. If Google fails, the
+  server answers from Photon instead, whose results carry their point.
+- **Photon** (komoot's public server, `photon.komoot.io`, OpenStreetMap data, free, no
   key). Built for autocomplete, unlike Nominatim, whose policy rules it out. The page waits 250 ms after the
   last key and cancels stale requests; the server spaces requests 0.25 s apart, caches them in memory, keeps
   Brazil only, drops bus stops and parking entrances, and merges the segments of one long avenue. It finds
@@ -141,7 +147,8 @@ any the final list does not have. Partial sites are never logged.
 - With `RADAR_MODAL_APP` set, the detectors run on Modal: the scan sends the Esri tiles of the scan area, the
   rounded point and the radius. The container decodes the tiles in memory and writes nothing to disk. Modal
   holds a call's inputs and result on its side for a while after the call; how long was not checked.
-- What someone types in the search box is sent to Photon (or Nominatim on the fallback) to find it, and kept
+- What someone types in the search box is sent to Google with a key, else Photon (or Nominatim on the
+  fallback), to find it, and kept
   only in memory. Only queries of 3 or more characters are sent.
 
 ## Limits
