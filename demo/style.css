@@ -775,8 +775,13 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 /* Zoomed out past the circle (framing a health unit): no fade to black; the live tiles show the streets
    around, under the circle's dimmed outside, so the unit sits on a map and not on a black field */
 .app.map-wide .world { -webkit-mask-image: none; mask-image: none; }
-/* Heat and low ground cover only the scanned square: from far out they read as a coloured box, so they fade out */
-.app.map-wide .ov { opacity: 0 !important; }
+/* Heat and low ground cover the whole scanned square: with the map's fade lifted (zoomed out, framing a health
+   unit) they read as a coloured box. They carry the circle's fade themselves, so they stay on, at every zoom, as
+   a disc on the circle, whatever else is shown (health units included). */
+.ov {
+  -webkit-mask-image: radial-gradient(circle calc(var(--rr, 446.65px) / .893) at var(--rx, 50%) var(--ry, 50%), #000 0 89.3%, transparent 100%);
+  mask-image: radial-gradient(circle calc(var(--rr, 446.65px) / .893) at var(--rx, 50%) var(--ry, 50%), #000 0 89.3%, transparent 100%);
+}
 
 /* Opening: the map fills the screen, blurred and dark, under the entry */
 .app[data-screen="entry"] { background: var(--frame); }
