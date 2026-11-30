@@ -21,7 +21,9 @@ low ground near streams). A health agent gets the same places as a walking route
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
 
-Deploy: Cloud Run, one service for pages and API (`Dockerfile`, `deploy/README.md`).
+Deploy: Cloud Run, one service for pages and API (`Dockerfile`, `deploy/README.md`). Public address
+<https://radardengue.web.app/>: Firebase Hosting in front, which cuts requests at 60 s, so long work answers `202`
+and the page polls.
 
 Some research write-ups name analysis scripts and datasets that are not in this repository; `research/README.md`
 says which.

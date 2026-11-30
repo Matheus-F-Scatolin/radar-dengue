@@ -3,7 +3,9 @@
 One Cloud Run service runs everything `api/server.py` runs locally: the landing page (`/` →
 `/landing/`), the app (`/demo/`) and the API with the
 scanner and its two detectors. Project `radar-dengue-515913`, region `southamerica-east1` (São Paulo).
-Live since 26 Nov 2026 at <https://radar-dengue-118125344609.southamerica-east1.run.app/>.
+Public address since 30 Nov 2026: <https://radardengue.web.app/>, a Firebase Hosting site that sends every request
+to this service. The service's own address, <https://radar-dengue-118125344609.southamerica-east1.run.app/>, still
+works (live since 26 Nov 2026).
 
 ```bash
 gcloud auth login
@@ -66,6 +68,29 @@ bash deploy/deploy.sh                           # sees the secrets, sets RADAR_M
   and goes when the instance stops. Tiles never reach the bucket, the image or git.
 - **Cold start.** With `--min-instances 0` the first visit after about 15 idle minutes waits for the container
   (the image is a few GB) and the landing page waits with it. Keep one instance warm while judges may look.
+
+## The address: Firebase Hosting in front
+
+Cloud Run cannot map a custom domain in `southamerica-east1`, so the short address is the Firebase Hosting site
+`radardengue` in the same project, with one rewrite: every path goes to the Cloud Run service `radar-dengue`. It
+was set up on 30 Nov 2026 with the Hosting REST API (no `firebase.json`, no files); to set it again:
+
+```bash
+T=$(gcloud auth print-access-token); S=https://firebasehosting.googleapis.com/v1beta1/sites/radardengue
+H=(-H "Authorization: Bearer $T" -H "x-goog-user-project: radar-dengue-515913" -H "Content-Type: application/json")
+V=$(curl -s -X POST "${H[@]}" "$S/versions" \
+  -d '{"config":{"rewrites":[{"glob":"**","run":{"serviceId":"radar-dengue","region":"southamerica-east1"}}]}}' \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["name"])')
+curl -s -X PATCH "${H[@]}" -d '{"status":"FINALIZED"}' "https://firebasehosting.googleapis.com/v1beta1/$V?update_mask=status"
+curl -s -X POST "${H[@]}" "$S/releases?versionName=$V"
+```
+
+- A new Cloud Run deploy needs nothing here: the rewrite follows the service.
+- Firebase Hosting cuts a request at 60 s. No request waits that long: a scan and `/care` answer `202` at once and
+  the page polls.
+- Its CDN caches what the service marks cacheable. Demo files are `no-cache` and JSON `no-store`; tiles and scan
+  images are `private`, so no Esri pixel sits in a shared cache.
+- A custom domain (e.g. a `.com.br`) can be added to the same site in the Firebase console.
 
 ## Cost (rough, Nov 2026 list prices)
 
