@@ -993,3 +993,18 @@ Owner, 29 Nov 2026, after testing the final version: the landing page should not
 prototypes. `prototypes/7-tampa/` is now `landing/` and is served at `/landing/`; `/` redirects there. Old links to
 `/prototypes/7-tampa/...` (shared or deployed before the move) get a 302 to the same file under `/landing/`. The
 `/prototypes/` mount is gone. Entries above that name `prototypes/7-tampa/` mean `landing/`.
+
+## Scan screen: thumbs with their image, a reload resumes, `/care` tries mirrors (29 Nov 2026)
+
+- **Thumbs.** The strip under the scan map showed some close-ups as empty white frames (iPhone, the example and live
+  scans): a thumb went in with its CSS background before the crop had loaded. A thumb now goes in only once its
+  image has loaded; a crop that fails is left out.
+- **Reload mid-scan.** The confirm and scan screens keep the chosen spot in `sessionStorage` (`rd-scan-pending`,
+  this tab only, never sent). A load whose hash still names that screen and rounded point (a reload, or iOS Safari
+  reloading a dropped tab) goes back to it; the scan screen polls `/scan` for the same rounded point, so the
+  server's running job answers and no second scan starts. A page restored from Safari's back/forward cache asks
+  `/scan` again at once (a poll frozen mid-flight may never answer).
+- **`/care`.** overpass-api.de failed twice before answering. Now it is tried as the scanner does, then
+  `maps.mail.ru` and `overpass.kumi.systems` once each (2 min budget); requests for the same point share one
+  lookup, and the page tries once more after 4 s before leaving the section out. The scanner's own OSM lookup
+  still uses one instance.
