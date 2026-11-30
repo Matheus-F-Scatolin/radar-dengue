@@ -513,9 +513,12 @@
   }
 
   // The circle, its dimmed outside, the sweep and the fade mask sit on your spot (YOU), not on the scan centre.
+  var dimHole = 'M500 53.35A446.65 446.65 0 1 0 500.01 53.35Z', dimBox = null;
   function placeRing() {
     var rp = RING * B, cx = YOU.x * B, cy = YOU.y * B, top = cy - rp;
-    $('.vec .dim').setAttribute('d', 'M-3000 -3000H4000V4000H-3000Z M' + cx.toFixed(2) + ' ' + top.toFixed(2) + 'A' + rp.toFixed(2) + ' ' + rp.toFixed(2) + ' 0 1 0 ' + (cx + 0.01).toFixed(2) + ' ' + top.toFixed(2) + 'Z');
+    dimHole = 'M' + cx.toFixed(2) + ' ' + top.toFixed(2) + 'A' + rp.toFixed(2) + ' ' + rp.toFixed(2) + ' 0 1 0 ' + (cx + 0.01).toFixed(2) + ' ' + top.toFixed(2) + 'Z';
+    dimBox = null;
+    if (S) placeDim(camPlace(S.cam));
     var ring = $('.vec .ring');
     ring.setAttribute('cx', cx.toFixed(2)); ring.setAttribute('cy', cy.toFixed(2)); ring.setAttribute('r', rp.toFixed(2));
     var sw = $('#sweep');
@@ -526,13 +529,28 @@
     world.style.setProperty('--rr', rp.toFixed(2) + 'px');
   }
 
+  // The circle's dimmed outside is a box with the circle cut out. A fixed box (7 km wide) showed its edges as a
+  // dark rectangle at city zoom; a huge one would make the masked map layer huge too (see FIT_MIN). So the box
+  // covers what is on screen, with a margin, and the circle; it is redrawn only when the view leaves it.
+  function placeDim(p) {
+    if (!p) return;
+    var m = mapSize(), x0 = -p.tx / p.k, y0 = -p.ty / p.k, x1 = (m.w - p.tx) / p.k, y1 = (m.h - p.ty) / p.k;
+    var rp = RING * B, cx = YOU.x * B, cy = YOU.y * B;
+    if (dimBox && x0 >= dimBox[0] && y0 >= dimBox[1] && x1 <= dimBox[2] && y1 <= dimBox[3] &&
+        dimBox[2] - dimBox[0] < 4 * Math.max(x1 - x0, 2 * rp + 100)) return;   // and not far bigger than needed
+    var mx = (x1 - x0) * 0.5, my = (y1 - y0) * 0.5;
+    dimBox = [Math.min(x0 - mx, cx - rp - 50), Math.min(y0 - my, cy - rp - 50), Math.max(x1 + mx, cx + rp + 50), Math.max(y1 + my, cy + rp + 50)]
+      .map(function (v) { return Math.round(v); });
+    $('.vec .dim').setAttribute('d', 'M' + dimBox[0] + ' ' + dimBox[1] + 'H' + dimBox[2] + 'V' + dimBox[3] + 'H' + dimBox[0] + 'Z ' + dimHole);
+  }
+
   function mapSize() { return { w: mapEl.clientWidth, h: mapEl.clientHeight }; }
   // The screen length the camera's span fits into. Never under FIT_MIN px: on a phone the map's height slides to
   // 0 when the cards come up (Começar pelo mais perto, Voltar aos cartões) and back, and a span fitted to those
   // last few pixels zoomed the world out ~1000x, so the map asked for zoom-12 tiles thousands of px wide across
   // a 170,000 px wide masked layer, frame after frame. On an iPhone that was enough for Safari to kill the
   // page, which then reloaded on the start screen with the scan gone. A short map now just crops the view.
-  var FIT_MIN = 200;
+  var FIT_MIN = 200, FIT_PAD = 22;
   function fitPx(m, cover) { return cover ? Math.max(m.w, m.h) : Math.min(m.w, Math.max(m.h, FIT_MIN)); }
   function camPlace(c) {
     var m = mapSize();
@@ -571,10 +589,14 @@
   }
   // mode: true = jump (no transitions), 'frame' = one frame of setCam's animation (no tile requests)
   function applyCam(c, mode) {
-    S.cam = { cx: c.cx, cy: c.cy, span: c.span, cover: c.cover };
-    // Framed wider than the circle (a health unit 2 km off): show the city around it, dimmed, not black
-    app.classList.toggle('map-wide', c.span > 1.05);
+    S.cam = { cx: c.cx, cy: c.cy, span: c.span, cover: c.cover, fit: c.fit };
     var p = camPlace(S.cam);
+    // Zoomed out past the scan circle (a health unit 2 km off, or the city): the circle is smaller on screen than
+    // the part of the map no control covers. Then the fade to black lifts and the map around shows, dimmed.
+    // (Measured on screen, not by span: on a phone the summary's fitted view has a span over 1 and is not wide.)
+    var ring = p ? 2 * RING * B * p.k / (freeShort() - 2 * FIT_PAD) : 1;
+    app.classList.toggle('map-wide', ring < 0.85);
+    app.classList.toggle('wide', S.screen !== 'entry' && S.screen !== 'picker' && ring < 0.875);
     if (!p) return;
     if (mode !== 'frame') mapEl.classList.add('no-anim');
     world.style.transform = 'translate(' + p.tx + 'px,' + p.ty + 'px) scale(' + p.k + ')';
@@ -587,13 +609,75 @@
     Object.keys(livePins).forEach(function (k) { place(livePins[k].el, livePins[k].x, livePins[k].y); });
     care.forEach(function (u) { if (u.el) place(u.el, u.x, u.y); });
     mapEl.style.setProperty('--k', p.k);
+    placeDim(p);
     packPins();
-    // Zoomed out past the scan circle: lift the fade to black so the map around it shows (dimmed, as context).
-    app.classList.toggle('wide', S.screen !== 'entry' && S.screen !== 'picker' && S.cam.span > 1.02);
     if (mode === 'frame') return;
     void mapEl.offsetWidth; mapEl.classList.remove('no-anim');
     scheduleTiles();
     spanMin();
+  }
+
+  // The part of the map no control covers: the layer chips (and the group chips on a laptop) along the top, the
+  // credit line, the legend and "Voltar aos cartões" along the bottom, the zoom buttons at the bottom right. On a
+  // phone the summary framed the circle in the whole map, and pins sat under the chips, the credit and the zoom
+  // buttons. Rectangles in px from the map's top left, for a map h px tall: the top controls keep their distance
+  // from the top edge and the bottom ones from the bottom edge, so a map still sliding to its height can be
+  // planned for its end height. Two ways round the zoom column: beside it, or above it.
+  var OVER_TOP = '.layers, .groups', OVER_BOTTOM = '.attrib, .legend, .map-close', OVER_SIDE = '.zoom';
+  function overRects(sel) {
+    return $$(sel, mapEl).map(function (el) { return el.getBoundingClientRect(); }).filter(function (r) { return r.width > 0 && r.height > 0; });
+  }
+  function freeRects(h) {
+    var mr = mapEl.getBoundingClientRect(), w = mr.width, top = 0, bot = 0, side = 0, sideTop = h;
+    overRects(OVER_TOP).forEach(function (r) { top = Math.max(top, r.bottom - mr.top); });
+    overRects(OVER_BOTTOM).forEach(function (r) { bot = Math.max(bot, mr.bottom - r.top); });
+    overRects(OVER_SIDE).forEach(function (r) { side = Math.max(side, mr.right - r.left); sideTop = Math.min(sideTop, h - (mr.bottom - r.top)); });
+    var list = [{ x0: 0, y0: top, x1: w - side, y1: h - bot }];
+    if (side) list.push({ x0: 0, y0: top, x1: w, y1: Math.min(h - bot, sideTop) });
+    return list;
+  }
+  // The free part's short side for the map as it is now. applyCam asks on every frame of a move, so it is kept
+  // until the screen, the map's size or the controls shown change.
+  var freeMemo = { key: '', v: 0 };
+  function freeShort() {
+    var m = mapSize(), key = S.screen + m.w + 'x' + m.h + app.className.replace(/\b(map-)?wide\b/g, '');
+    if (freeMemo.key !== key) {
+      freeMemo.key = key;
+      freeMemo.v = Math.max.apply(null, freeRects(m.h).map(function (r) { return Math.min(r.x1 - r.x0, r.y1 - r.y0); }));
+    }
+    return Math.max(freeMemo.v, FIT_MIN);
+  }
+  // The map's height once it stops sliding: on a phone each screen sets it (--map-h) and the map eases to it.
+  var mapProbe = document.createElement('div');
+  mapProbe.setAttribute('aria-hidden', 'true');
+  mapProbe.style.cssText = 'position:absolute;left:0;top:0;width:0;height:var(--map-h,0px);visibility:hidden;pointer-events:none';
+  app.appendChild(mapProbe);
+  function mapHeightEnd() { return (PHONE.matches && mapProbe.offsetHeight) || mapEl.clientHeight; }
+  // A camera that shows the box x0..x1, y0..y1 (world units) inside the free part of the map, with room for the
+  // pins' dots and the number badges at its edges (FIT_PAD). fit: the camera follows when the map's size changes.
+  function fitBox(x0, y0, x1, y1) {
+    var w = mapEl.clientWidth, h = mapHeightEnd(), best = null;
+    if (!w || !h) return null;
+    var bw = Math.max(x1 - x0, 1e-4) * B, bh = Math.max(y1 - y0, 1e-4) * B;
+    freeRects(h).forEach(function (r) {
+      var fw = r.x1 - r.x0 - 2 * FIT_PAD, fh = r.y1 - r.y0 - 2 * FIT_PAD;
+      if (fw < 60 || fh < 60) return;
+      var k = Math.min(fw / bw, fh / bh);
+      if (!best || k > best.k) best = { k: k, fx: (r.x0 + r.x1) / 2, fy: (r.y0 + r.y1) / 2 };
+    });
+    if (!best) return null;
+    var k = best.k;
+    return { cx: (x0 + x1) / 2 - (best.fx - w / 2) / (B * k), cy: (y0 + y1) / 2 - (best.fy - h / 2) / (B * k),
+             span: fitPx({ w: w, h: h }) / (B * k), fit: 1 };
+  }
+  // The summary, the deck's map and the end: every place and your spot in view. A few places close by do not
+  // zoom in past a bit under the circle's radius.
+  function fitPlaces() {
+    var x0 = YOU.x, x1 = YOU.x, y0 = YOU.y, y1 = YOU.y, r = RING * 0.4;
+    sites.forEach(function (s) { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y); });
+    var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    x0 = Math.min(x0, cx - r); x1 = Math.max(x1, cx + r); y0 = Math.min(y0, cy - r); y1 = Math.max(y1, cy + r);
+    return (RING && fitBox(x0, y0, x1, y1)) || { cx: YOU.x, cy: YOU.y, span: 0.95 };
   }
   var CAM = {
     entry: { cx: 0.5, cy: 0.5, span: 0.78, cover: true },
@@ -607,16 +691,19 @@
       var f = fitPx(m), gap = Math.max(m.h - 150, 120), span = Math.max(0.95, 2 * RING * f / gap);
       return { cx: YOU.x, cy: YOU.y + (m.h / 2 - 46 - gap / 2) * span / f, span: span };
     },
-    result: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; },
-    deck: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; },
-    end: function () { return { cx: YOU.x, cy: YOU.y, span: 0.95 }; }
+    result: fitPlaces,
+    deck: fitPlaces,
+    end: fitPlaces
   };
-  if (window.ResizeObserver) {
-    // the phone scan camera depends on the map's height, which slides in from the confirm screen's: refit it
-    new ResizeObserver(function () { setCam(S.screen === 'scan' && PHONE.matches ? CAM.scan() : S.cam, true); }).observe(mapEl);
-  } else {
-    window.addEventListener('resize', function () { setCam(S.cam, true); });
+  // The phone scan camera depends on the map's height, which slides in from the confirm screen's: refit it. A
+  // fitted camera the person has not moved is fitted again too (a phone turned, the toolbar of Safari hiding).
+  function refit() {
+    if (S.screen === 'scan' && PHONE.matches) setCam(CAM.scan(), true);
+    else if (S.cam.fit && typeof CAM[S.screen] === 'function' && !camAnim) setCam(CAM[S.screen](), true);
+    else setCam(S.cam, true);
   }
+  if (window.ResizeObserver) new ResizeObserver(refit).observe(mapEl);
+  else window.addEventListener('resize', refit);
 
   /* Live map tiles. Four layers share one renderer: the aerial base (Esri) or the street map under the scan
      image, and over it the orthophoto's detail tiles (when the scan has them) and the street names. Shown as a
@@ -1090,10 +1177,17 @@
     app.classList.toggle('hide-care', !on);
     buzz(6);
   });
-  // Frame your spot and the unit together
+  // Frame the circle around your spot and the unit together, in the part of the map no control covers. The heat
+  // and low-ground layers stay as they are: they are clipped to the circle, so from far out they do not read as a box.
   function showCare(u) {
-    var span = Math.max(Math.abs(u.x - YOU.x), Math.abs(u.y - YOU.y)) * 1.5 + 0.5;
-    setCam({ cx: (u.x + YOU.x) / 2, cy: (u.y + YOU.y) / 2, span: clamp(span, 1, 14) });
+    var c = fitBox(Math.min(u.x, YOU.x - RING), Math.min(u.y, YOU.y - RING), Math.max(u.x, YOU.x + RING), Math.max(u.y, YOU.y + RING));
+    if (!c) {
+      var span = Math.max(Math.abs(u.x - YOU.x), Math.abs(u.y - YOU.y)) * 1.5 + 0.5;
+      c = { cx: (u.x + YOU.x) / 2, cy: (u.y + YOU.y) / 2, span: span };
+    }
+    c.fit = 0;
+    c.span = clamp(c.span, 0.5, 14);
+    setCam(c);
   }
   function openCare(u) {
     var q = MOH.quotes[0];
@@ -1108,7 +1202,12 @@
         '<a class="act act-secondary" href="https://www.google.com/maps/dir/?api=1&destination=' + u.lat + ',' + u.lon + '" target="_blank" rel="noopener">' + icon('next') + 'Abrir rota</a></div>',
       'sheet-care'
     );
-    $('#careShow').addEventListener('click', function () { closeSheet(); if (S.screen === 'deck') setMapOpen(true); showCare(u); });
+    $('#careShow').addEventListener('click', function () {
+      closeSheet();
+      // opening the deck's map frames all the places on the next frame: frame the unit after that
+      if (S.screen === 'deck' && !S.mapOpen) { setMapOpen(true); requestAnimationFrame(function () { showCare(u); }); }
+      else showCare(u);
+    });
   }
 
   /* ---------- Screens ---------- */
