@@ -23,6 +23,8 @@
   --display: 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif;
   --body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
 }
 @supports (height: 100dvh) { :root { --ch: calc(100dvh - var(--top)); } }
 
@@ -56,7 +58,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 .topbar {
   position: absolute; top: 0; left: 0; right: 0; height: var(--top); z-index: 30;
-  display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px;
+  display: flex; align-items: center; gap: 6px; padding: 0 calc(8px + var(--safe-r)) 0 calc(12px + var(--safe-l));
   background: var(--paper); border-bottom: 1px solid var(--line);
 }
 .back { margin-left: -6px; }
@@ -445,7 +447,7 @@ h2.big { font-size: 34px; line-height: 1.05; letter-spacing: -.025em; }
 .cta-bar .btn { min-height: 54px; }
 
 /* ---------- Deck ---------- */
-.deck-body { overflow: hidden; overflow: clip; padding: 6px 16px calc(12px + var(--safe-b)); }
+.deck-body { overflow: hidden; overflow: clip; padding: 6px calc(16px + var(--safe-r)) calc(12px + var(--safe-b)) calc(16px + var(--safe-l)); }
 .deck-head { display: flex; align-items: center; gap: 4px; }
 .prog { flex: 1; min-width: 0; padding-right: 6px; }
 .prog-txt { font: 700 17px/1.2 var(--display); font-variant-numeric: tabular-nums; }
@@ -497,16 +499,25 @@ h2.big { font-size: 34px; line-height: 1.05; letter-spacing: -.025em; }
   pointer-events: none;
 }
 .prio {
-  position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px;
-  border-radius: 999px; background: rgba(250, 248, 244, .95); font-size: 13px; box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
+  position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px;
+  border-radius: 999px; background: rgba(250, 248, 244, .95); font-size: 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
 }
-.prio i { width: 9px; height: 9px; transform: rotate(45deg); }
+.prio i { width: 8px; height: 8px; transform: rotate(45deg); }
+/* The ring never runs under the priority pill (top left) or the stop number (top right): it keeps its size unless
+   that would reach the pills' corner (about 140 x 44 px from the photo's corner), then it shrinks to clear it */
+.card-photo .target {
+  width: min(calc(var(--d) / 100 * max(100cqw, 100cqh)), calc(2 * hypot(max(0px, 50cqw - 140px), max(0px, 50cqh - 44px)) - 6px));
+}
 .prio.p1 { font-weight: 700; }
 .prio.p1 i { background: var(--ink); }
 .prio.p2 { font-weight: 500; color: var(--ink-2); }
 .prio.p2 i { border: 2px solid var(--ink-2); }
-.stopno { position: absolute; top: 12px; right: 12px; height: 30px; padding: 0 11px; display: inline-flex; align-items: center; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 700; }
-.scale { position: absolute; left: 12px; bottom: 10px; color: #fff; font-size: 11px; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); display: flex; flex-direction: column; gap: 2px; }
+.stopno { position: absolute; top: 10px; right: 10px; height: 26px; padding: 0 9px; display: inline-flex; align-items: center; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 700; }
+/* on a dark backing: on light roofs the white bar and label were hard to read */
+.scale {
+  position: absolute; left: 10px; bottom: 10px; padding: 5px 7px 4px; border-radius: 7px; background: rgba(22, 19, 15, .58);
+  color: #fff; font-size: 11px; font-weight: 700; line-height: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); display: flex; flex-direction: column; gap: 3px;
+}
 .scale i { display: block; width: calc(var(--sc, .25) * max(100cqw, 100cqh)); height: 5px; border: 2px solid #fff; border-top: 0; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6)); }
 .stamp {
   position: absolute; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 12px; border: 3px solid #fff;
@@ -1177,4 +1188,87 @@ body { touch-action: pan-x pan-y; }
   }
   .app[data-screen="result"] .layers::-webkit-scrollbar { display: none; }
   .app[data-screen="result"] .layers .chip { flex: none; min-height: 32px; padding: 0 10px 0 8px; font-size: 12.5px; }
+}
+
+/* ---------- Phone in landscape (iPhone check, 29 Nov 2026) ---------- */
+/* The sheet, the map's controls and the deck keep clear of the notch or dynamic island at the left or right edge */
+.sheet { padding-left: calc(16px + var(--safe-l)); padding-right: calc(16px + var(--safe-r)); }
+.sheet-x { right: calc(6px + var(--safe-r)); }
+.map-ui { left: var(--safe-l); right: var(--safe-r); }
+/* The other persona's plan comes in at its top, with a short fade instead of a jump (setPersona in app.js) */
+#endPad.swap { animation: swapIn .26s var(--ease) both; }
+@keyframes swapIn { from { opacity: 0; transform: translateY(6px); } }
+
+/* A phone on its side has about 350 px of height under the top bar. The stacked phone layout left the deck's card
+   with no height at all and the summary with ~100 px between the map and the buttons. Here the confirm, scan and
+   summary screens put the map on the left and the panel on the right, as on a laptop; the deck puts the card on
+   the left and the tally and buttons in a column on the right; the plan keeps its layout with a lower button bar. */
+@media (max-width: 959px) and (max-height: 500px) and (orientation: landscape) {
+  :root { --top: 48px; --panel: calc(min(420px, 50vw) + var(--safe-r)); }
+  .persona button { min-height: 34px; }
+  .pad { padding: 16px 20px 18px; }
+  h2.big { font-size: 28px; }
+  .cta-bar { padding: 8px 16px calc(8px + var(--safe-b)); }
+  .cta-bar .btn { min-height: 44px; }
+  .spacer-cta { height: 12px; }
+
+  /* start: the card's top (the persona switch) ran off the screen; the text and the buttons go side by side */
+  .screen.entry { justify-content: center; padding: var(--top) calc(20px + var(--safe-r)) max(10px, var(--safe-b)) calc(20px + var(--safe-l)); }
+  .entry-radar { display: none; }
+  .entry-card { max-width: 780px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-items: center; }
+  .entry-card > :not(.entry-actions, .entry-attrib) { grid-column: 1; }
+  .entry-card .entry-actions { grid-column: 2; grid-row: 1 / span 3; }
+  .entry-card .entry-attrib { grid-column: 1 / -1; }
+  .seg-entry { margin-bottom: 12px; }
+  .entry-title { font-size: 24px; }
+  .entry-sub { margin-bottom: 0; }
+  .screen.entry.searching .entry-card { display: block; }
+
+  /* map on the left, panel on the right */
+  .app:is([data-screen="confirm"], [data-screen="scan"], [data-screen="result"]) .map { right: var(--panel); bottom: 0; height: auto !important; transition: none; }
+  .app:is([data-screen="confirm"], [data-screen="scan"], [data-screen="result"]) .map-ui { right: 0; }
+  .app:is([data-screen="confirm"], [data-screen="scan"], [data-screen="result"]) .screens { left: auto; width: var(--panel); border-left: 1px solid var(--line); background: var(--paper); }
+  .app:is([data-screen="confirm"], [data-screen="scan"], [data-screen="result"]) .sc-body { top: 0 !important; border-radius: 0; box-shadow: none; padding-right: var(--safe-r); }
+  .app:is([data-screen="confirm"], [data-screen="scan"], [data-screen="result"]) .attrib { bottom: 4px; left: calc(8px + var(--safe-l)); }
+  .app:is([data-screen="confirm"], [data-screen="scan"], [data-screen="result"]) .toast { left: calc(100% - var(--safe-r) - (var(--panel) - var(--safe-r)) / 2); max-width: calc(var(--panel) - var(--safe-r) - 24px); }
+  .scan-pad { padding-bottom: calc(18px + var(--safe-b)); }
+  .app.map-open[data-screen="deck"] .attrib { right: calc(6px + var(--safe-r)); }
+
+  /* picker: the panel floats at the bottom right and leaves the map its middle */
+  .sc-body.floating { left: auto; right: calc(12px + var(--safe-r)); width: min(360px, 46vw); }
+  .sc-body.floating .pad { padding: 14px 16px; }
+  .sc-body.floating h2 { font-size: 20px; }
+  .app[data-screen="picker"] .attrib { left: calc(8px + var(--safe-l)); }
+
+  /* deck: the card on the left, the tally and the buttons in a column on the right */
+  .deck-body {
+    display: grid; grid-template-columns: minmax(0, 1fr) 236px; grid-template-rows: auto minmax(0, 1fr); column-gap: 14px;
+    padding-top: 2px; padding-bottom: calc(8px + var(--safe-b));
+  }
+  .deck-head { grid-column: 1; grid-row: 1; min-width: 0; }
+  .deck-sub { grid-column: 2; grid-row: 1; flex-wrap: nowrap; align-self: center; }
+  .deck-views { grid-column: 1; grid-row: 2; margin-top: 6px; }
+  .app.list-open .deck-views { grid-column: 1 / -1; }
+  .actions { grid-column: 2; grid-row: 2; grid-template-columns: minmax(0, 1fr); align-content: end; gap: 6px; margin-top: 6px; }
+  .act-primary { min-height: 50px; }
+  .act-secondary { min-height: 40px; }
+  .tally { margin: 0; gap: 4px; }
+  .tally .t { padding: 0 8px; height: 28px; }
+  .t-lbl { display: none; }
+  /* Novo scan as a plus button (its name stays for screen readers) */
+  .deck-sub .new-scan { font-size: 0; gap: 0; min-width: 36px; padding: 0 9px; margin: 0 -8px 0 auto; }
+  .stack { inset: 0 0 18px; }
+  .card { flex-direction: row; }
+  .card-photo { flex: 0 0 44%; min-height: 0; }
+  .card-info { flex: 1 1 0; min-width: 0; padding: 12px 14px; overflow: hidden; }
+  .mini { display: none; }
+  .card h3 { font-size: 19px; }
+  .kind-ic { width: 24px; height: 24px; }
+  .where { font-size: 13px; }
+  .street { margin: 4px 0 2px; font-size: 13px; }
+  .q { margin-top: 6px; font-size: 16px; }
+  .fix { margin-top: 8px; padding-top: 8px; font-size: 13.5px; }
+  .card-src { margin-top: 6px; }
+  .stamp { font-size: 18px; padding: 6px 11px; }
+  .st-right, .st-left { top: 44px; }
 }

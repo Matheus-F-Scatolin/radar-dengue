@@ -447,14 +447,25 @@
   // just above the action buttons (on a laptop the stylesheet puts it at the bottom of the map). On the summary
   // and the plan it sat over their sticky buttons, on a phone and on a laptop: there it sits just above those.
   var PHONE = window.matchMedia('(max-width: 959px)');
+  // A phone on its side: the deck's buttons are a column beside the card (style.css), so there the toast sits
+  // at the foot of the card, centred on it, instead of above the column, where it covered the card's middle
+  var LAND = window.matchMedia('(max-width: 959px) and (max-height: 500px) and (orientation: landscape)');
   function placeToast() {
-    var a = S.screen === 'deck' ? PHONE.matches && $('#actions') : $('#s-' + S.screen + ' .cta-bar');
+    var side = S.screen === 'deck' && LAND.matches;
+    var a = S.screen === 'deck' ? PHONE.matches && $(side ? '#stack' : '#actions') : $('#s-' + S.screen + ' .cta-bar');
     var r = a && a.getBoundingClientRect();
+    toastEl.style.left = ''; toastEl.style.maxWidth = '';
     if (r && r.height) {
       // placed from the top: in iOS Safari innerHeight is shorter than the box fixed elements sit in, so a
       // bottom offset worked out from it landed the toast over the buttons
       toastEl.style.bottom = 'auto';
-      toastEl.style.top = Math.round(r.top - toastEl.offsetHeight - 14) + 'px';
+      if (side) {
+        toastEl.style.left = Math.round(r.left + r.width / 2) + 'px';
+        toastEl.style.maxWidth = Math.round(r.width - 16) + 'px';
+        toastEl.style.top = Math.round(r.bottom - toastEl.offsetHeight - 12) + 'px';
+      } else {
+        toastEl.style.top = Math.round(r.top - toastEl.offsetHeight - 14) + 'px';
+      }
     } else {
       toastEl.style.top = ''; toastEl.style.bottom = '';
     }
@@ -2833,7 +2844,15 @@
     if (S.screen !== 'entry') toast(p === 'agent' ? 'Modo agente de saúde' : 'Modo morador');
     if (S.screen === 'result') renderResult();
     if (S.screen === 'deck') { setListOpen(false); renderDeck(true); }
-    if (S.screen === 'end') renderEnd();
+    if (S.screen === 'end') {
+      // The plan is rebuilt for the other persona: its scroll offset kept, the page seemed to jump to some
+      // unrelated row of a different list. It opens at its top instead, with a short fade (#endPad.swap).
+      var endBody = $('#s-end .sc-body'), endPad = $('#endPad');
+      renderEnd();
+      endBody.scrollTop = 0;
+      requestAnimationFrame(function () { endBody.scrollTop = 0; });   // iOS ignores it during a momentum scroll
+      endPad.classList.remove('swap'); void endPad.offsetWidth; endPad.classList.add('swap');
+    }
     paintPins();
   }
 
