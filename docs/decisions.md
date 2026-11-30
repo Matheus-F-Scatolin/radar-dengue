@@ -1160,6 +1160,10 @@ type on Google.
 - **Not moved.** The listed places and the health units stay on Overpass, and the walking route on OSRM. Google
   has no type for scrap yards or tyre shops, its terms forbid showing its places over non-Google imagery, Nearby
   Search costs US$32 per 1,000 after 5,000 free, and its route optimisation takes 25 stops where a scan has 200.
+- **The key.** The collaborator's key was in another Google Cloud project, without the Places API. The live key is
+  now one in `radar-dengue-515913` ("Radar Dengue Maps (server)"), restricted to the Map Tiles, Geocoding and
+  Places APIs and billed to that project; version 2 of the secret. Checked live on 30 Nov 2026: search as you type,
+  the pick, street tiles and place names all from Google.
 - **Open.** Google's logo on the map and "powered by Google" under the search results; the owner chose to add
   them later.
 
