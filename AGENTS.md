@@ -87,8 +87,10 @@ accumulation output as a `Raster` when passing it to `compute_hand`.
 - UI copy is in Brazilian Portuguese (owner, 19 Nov 2026), and so is `README.md`, which is short and written for the
   jury (owner, 29 Nov 2026). Code, comments, the other docs and findings stay in English; run details go here.
 - A detected object is "a place to check", never "a focus". Most breeding sites are invisible from above: never
-  claim that no visible sites means no risk, but the demo UI carries no caveat notes (owner, 17 Nov 2026). One exception: a
-  full-screen notice when a spot has no zoom-19 imagery (owner, 27 Nov 2026).
+  claim that no visible sites means no risk, but the demo UI carries no caveat notes (owner, 17 Nov 2026). Three
+  exceptions, all full-screen notices: when a spot has no zoom-19 imagery (owner, 27 Nov 2026); on a phone, once per
+  tab before the demo, recommending a computer; and on a phone after the page crashed, instead of resuming the scan
+  (both owner, 30 Nov 2026; `docs/decisions.md`).
 - No risk percentages or forecasts: no validated model supports them (`research/satellite/`,
   `research/el-nino/what-if-2027/`).
 - Health guidance is only the Health Ministry's text, quoted verbatim with a link (`docs/narrative.md`).
