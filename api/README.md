@@ -49,7 +49,7 @@ v1 shape.
 | GET | `/geocode?q=` | Address search, Brazil only. The demo's fallback, on Enter only, when `/suggest` fails. |
 | GET | `/place?lat=&lon=` | Neighbourhood, city and state for a point, plus `where`: `br` (a place in Brazil), `abroad` or `sea` (Nominatim names no town or district, as for open water). The demo warns and blocks the scan on the confirm screen for `abroad` and `sea`. |
 | GET | `/scans/<key>/<file>` | `aerial.jpg`, `heat.png`, `low.png` or `crops/<id>.jpg` of a finished scan. |
-| GET | `/care?lat=&lon=` | Health units within 3 km of the point (rounded like a scan): hospitals, UPAs, emergency rooms and basic health units from OpenStreetMap, nearest first, up to 20: `{units: [{name, kind, lat, lon, public, emergency}], radius_m, source}`. `kind` is one of `upa`, `ps`, `ubs`, `hospital`. Cached in `api/cache/care/`. Private clinics and unnamed places are left out. |
+| GET | `/care?lat=&lon=` | Health units within 3 km of the point (rounded like a scan): hospitals, UPAs, emergency rooms and basic health units from OpenStreetMap, nearest first, up to 20: `{units: [{name, kind, lat, lon, public, emergency}], radius_m, source}`. `kind` is one of `upa`, `ps`, `ubs`, `hospital`. Cached in `api/cache/care/`. Private clinics and unnamed places are left out. When overpass-api.de fails or times out, the mirrors in `CARE_MIRRORS` are tried once each (2 min budget); `502` only when all fail. |
 | GET | `/health` | `{"ok": true}`. |
 
 The demo JSON has the same shape as `window.DEMO` in `demo/shared/data.js`, plus `key`, `route` and

@@ -25,6 +25,7 @@ import math
 import os
 import queue
 import re
+import ssl
 import sys
 import datetime as dt
 import threading
@@ -173,7 +174,21 @@ def http_json(url, throttle, timeout=30):
 
 CARE_R = 3000
 CARE_T = Throttle(2.0)
+# Mirrors tried in order when overpass-api.de (the scanner's instance) fails or times out. On 29 Nov 2026 a small
+# query timed out at 30 s on overpass-api.de, overpass.kumi.systems and overpass.private.coffee, while
+# maps.mail.ru answered in 7 s; GET /care had answered 502 twice before working. The scanner's own OSM lookup keeps
+# one instance (docs/decisions.md): a scan records the failure and goes on, the health-unit list has nothing else.
+CARE_MIRRORS = ["https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                "https://overpass.kumi.systems/api/interpreter"]
+CARE_TIMEOUT_S = 50    # per server; the first answer for a point took 47 s on 23 Nov 2026
+CARE_BUDGET_S = 120    # no further mirror once this much time has gone
+try:   # maps.mail.ru's root (HARICA 2021) is in certifi's bundle, not in macOS's /etc/ssl/cert.pem
+    import certifi
+    _CARE_SSL = ssl.create_default_context(cafile=certifi.where())
+except Exception:
+    _CARE_SSL = None
 _care_cache = {}
+_care_locks, _care_locks_lock = {}, threading.Lock()
 _CARE_KINDS = [   # first match wins
     ("upa", re.compile(r"\bUPA\b|pronto[ -]atendimento", re.I)),
     ("ps", re.compile(r"pronto[ -]socorro|\bPS\b|emerg[êe]ncia", re.I)),
@@ -191,11 +206,46 @@ def _care_kind(tags):
     return None
 
 
+def _care_overpass(q):
+    """Ask overpass-api.de as the scanner does (a fast 502/504 is tried once more), then each mirror once, until one
+    answers with JSON or CARE_BUDGET_S has gone. Every request waits for CARE_T."""
+    body = urllib.parse.urlencode(dict(data=q)).encode()
+    t0, err = time.monotonic(), None
+    for url in [None] + CARE_MIRRORS:
+        if err is not None and time.monotonic() - t0 > CARE_BUDGET_S:
+            break
+        CARE_T.wait()
+        try:
+            if url is None:
+                raw = scanner.overpass(body, timeout=CARE_TIMEOUT_S)
+            else:
+                with urllib.request.urlopen(urllib.request.Request(url, data=body, headers=UA),
+                                            timeout=CARE_TIMEOUT_S, context=_CARE_SSL) as r:
+                    raw = r.read()
+            data = json.loads(raw)   # a busy server can answer 200 with an HTML or XML error page
+            if "elements" in data:
+                return data
+            err = "no elements"
+        except Exception as e:
+            err = type(e).__name__
+        log(f"health units: {'overpass-api.de' if url is None else urllib.parse.urlsplit(url).netloc} failed ({err})")
+    raise RuntimeError(f"overpass: {err}")
+
+
 def care_units(lat, lon):
     """Up to 20 health units near a rounded point, nearest first. Cached in memory and in api/cache/care/."""
     key = f"{lat:.{ROUND}f}_{lon:.{ROUND}f}"
     if key in _care_cache:
         return _care_cache[key]
+    with _care_locks_lock:
+        lock = _care_locks.setdefault(key, threading.Lock())
+    with lock:   # a second request for the same point (the page retries once) waits for the first one's answer
+        if key in _care_cache:
+            return _care_cache[key]
+        return _care_units(lat, lon, key)
+
+
+def _care_units(lat, lon, key):
     f = CACHE / "care" / f"{key}.json"
     if f.exists():
         _care_cache[key] = json.loads(f.read_text())
@@ -204,11 +254,7 @@ def care_units(lat, lon):
     # exact tags, not a regex: the public Overpass servers answer this in under a minute, a regex often times out
     tags = ("amenity=hospital", "amenity=clinic", "amenity=doctors", "healthcare=hospital", "healthcare=clinic", "healthcare=centre")
     q = "[out:json][timeout:60];(" + "".join(f"nwr{a}[{t}];" for t in tags) + ");out center tags 400;"
-    CARE_T.wait()
-    try:   # scanner's policy: a fast 502/504 is tried once more, a timeout is not
-        data = json.loads(scanner.overpass(urllib.parse.urlencode(dict(data=q)).encode()))
-    except Exception as e:
-        raise RuntimeError(f"overpass: {type(e).__name__}") from None
+    data = _care_overpass(q)
     units, seen = [], set()
     for el in data.get("elements", []):
         tags = el.get("tags") or {}
