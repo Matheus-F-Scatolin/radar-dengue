@@ -8,7 +8,7 @@ Hack Brasil 2026 · trilha Saúde & bem-estar
 
 [Abrir o Radar Dengue](https://radar-dengue-118125344609.southamerica-east1.run.app/) ·
 [Ver um exemplo](https://radar-dengue-118125344609.southamerica-east1.run.app/demo/?start=example) ·
-[Assistir ao vídeo](https://github.com/Matheus-F-Scatolin/radar-dengue/releases/tag/film-v1)
+[Assistir ao vídeo](https://youtu.be/sy8A1FjOBZY)
 
 ## Por que agora
 
