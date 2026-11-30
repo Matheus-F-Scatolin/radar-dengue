@@ -1035,11 +1035,18 @@
   function loadCare() {
     clearCare();
     if (!D || !D.center || !window.fetch) return;
-    var my = careReq, c = D.center;
+    var my = careReq, c = D.center, url = API + '/care?lat=' + c.lat.toFixed(3) + '&lon=' + c.lon.toFixed(3);
     $('#careSec').hidden = false;
     $('#careBox').innerHTML = '<p class="muted small">Procurando unidades de saúde por perto…</p>';
-    fetch(API + '/care?lat=' + c.lat.toFixed(3) + '&lon=' + c.lon.toFixed(3))
-      .then(function (r) { if (!r.ok) throw new Error('care'); return r.json(); })
+    // The public Overpass servers fail now and then: one more try after a pause, then the section stays out
+    var get = function () { return fetch(url).then(function (r) { if (!r.ok) throw new Error('care'); return r.json(); }); };
+    get()
+      .catch(function () {
+        return new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () {
+          if (my !== careReq) throw new Error('stale');
+          return get();
+        });
+      })
       .then(function (j) {
         if (my !== careReq) return;
         care = (j.units || []).map(function (u, i) {
@@ -1158,6 +1165,7 @@
     var prev = S.screen;
     S.screen = name;
     if (prev === 'scan' && name !== 'scan' && !S.scanned) stopScan();   // Cancel or Back: the scanner keeps it cached
+    keepPending(name, prev, opt);
     if (!opt.fromPop) syncHistory(name);
     else hDepth = depth(name);
     if (prev !== name) { clearTimeout(toastT); toastEl.classList.remove('show'); }
@@ -1182,6 +1190,40 @@
     paintPins();
     var h = $('#s-' + name + ' [tabindex="-1"]');
     if (h && prev !== name) setTimeout(function () { try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); } }, 60);
+  }
+
+  // A spot on its way to a scan (confirm and scan screens) is kept in sessionStorage, for this tab only and
+  // never sent, so a reload, or iOS Safari reloading a tab it had dropped, comes back to the same point instead of
+  // the start screen; the scan screen polls /scan for the same rounded point, which the server's running job
+  // answers (no second scan). Replaying a finished scan is not kept: rd-last-scan reopens that one.
+  var PEND_KEY = 'rd-scan-pending', PEND_MAX_MS = 30 * 60 * 1000, pendVia = '';
+  function keepPending(name, prev, opt) {
+    if (name === 'confirm' && opt.via) pendVia = opt.via;
+    var keep = SPOT && (name === 'confirm' || (name === 'scan' && D && (D.pending || prev !== 'result')));
+    try {
+      if (keep) sessionStorage.setItem(PEND_KEY, JSON.stringify({ spot: { lat: SPOT.lat, lon: SPOT.lon }, example: !!SPOT.example,
+        via: pendVia, screen: name, at: Date.now() }));
+      else sessionStorage.removeItem(PEND_KEY);
+    } catch (e) { /* private mode: a reload starts over */ }
+  }
+  // On load: the kept spot, only when the address still names its screen (a reload or a restored tab keeps the
+  // hash; a fresh visit to the page has none) and, for a real spot, the same rounded point.
+  function readPending(hash) {
+    var p = null;
+    try { p = JSON.parse(sessionStorage.getItem(PEND_KEY) || 'null'); } catch (e) { return null; }
+    if (!p || !p.spot || !isFinite(p.spot.lat) || !isFinite(p.spot.lon) || !(Date.now() - p.at < PEND_MAX_MS)) return null;
+    var m = /^#(confirm|scan)(?:@(-?\d+\.\d+),(-?\d+\.\d+))?$/.exec(hash || '');
+    if (!m || m[1] !== p.screen) return null;
+    if (!p.example) {
+      var c = roundPt(p.spot);
+      if (!m[2] || +m[2] !== c.lat || +m[3] !== c.lon) return null;
+    }
+    return p;
+  }
+  function resumePending(p) {
+    if (p.example) chooseSpot(EXAMPLE.center, p.via || 'Exemplo', true);
+    else chooseSpot({ lat: +p.spot.lat, lon: +p.spot.lon }, p.via || 'Seu ponto');
+    if (p.screen === 'scan') go('scan');
   }
 
   var ENTER = {
@@ -1542,7 +1584,7 @@
     $('#scanErr').hidden = true;
     $('#scanCancel').hidden = true;
     $('#scanTime').hidden = true;
-    $('#foundStrip').innerHTML = '';
+    clearFound();
     setFound(0);
     if (D.pending) liveScan(); else playScan();
   }
@@ -1680,13 +1722,15 @@
       setStage(b.stage, b.stage_s);
       if (lowResImage(b.image)) askLowRes();
     }
+    var pollN = 0;
     function poll() {
+      var n = ++pollN;   // only the latest poll's answer counts (kick() can start one while another is out)
       fetch(API + '/scan?lat=' + c.lat.toFixed(ROUND) + '&lon=' + c.lon.toFixed(ROUND) + '&radius=' + SCAN_R)
         .then(function (r) {
           return r.json().then(function (b) { return { st: r.status, b: b }; }, function () { return { st: r.status, b: null }; });
         })
         .then(function (res) {
-          if (my !== scanReq) return;
+          if (my !== scanReq || n !== pollN) return;
           if (S.screen !== 'scan') { stopScan(); return; }
           var b = res.b;
           if (res.st === 202 && b) { progress(b); scan.poll = setTimeout(poll, 1500); return; }
@@ -1699,8 +1743,10 @@
           if (b && (b.status === 'error' || b.status === 'refused')) { failScan(b.message || 'A varredura falhou. Tente de novo em um minuto.'); return; }
           retry();   // a 5xx or a reply that is not ours: the server may be restarting
         })
-        .catch(function () { if (my === scanReq) retry(); });
+        .catch(function () { if (my === scanReq && n === pollN) retry(); });
     }
+    // Back from Safari's back/forward cache: a poll frozen mid-flight may never answer; ask again now
+    scan.kick = function () { if (my !== scanReq) return; clearTimeout(scan.poll); fails = 0; poll(); };
     poll();
   }
   // No zoom-19 imagery at this spot (Esri has only zoom 18 in many places): the detectors, trained at 0.28 m/px,
@@ -1835,14 +1881,24 @@
   // bar move to the example too (startScan alone played it over the old spot's frame, on a black map).
   function showExample() { SPOT = { lat: EXAMPLE.center.lat, lon: EXAMPLE.center.lon, example: true }; setData(EXAMPLE, 'shared/'); showPlace(); go('scan'); }
   $('#scanExample').addEventListener('click', function () { buzz(8); showExample(); });
+  // A thumb goes in only once its close-up has loaded: put in at once, it showed as an empty white frame while
+  // the crop was still on its way (a live scan's ~100 crops queue behind the aerial image and the map tiles, and
+  // the example's last few were still loading when the strip moved on). A crop that fails to load is left out.
+  var stripGen = 0;
+  function clearFound() { stripGen++; $('#foundStrip').innerHTML = ''; }
   function addFound(s) {
-    var strip = $('#foundStrip');
-    var t = document.createElement('span');
-    t.className = 'found-thumb';
-    t.style.backgroundImage = 'url(' + BASE + s.crop + ')';
-    t.title = s.label;
-    strip.insertBefore(t, strip.firstChild);
-    while (strip.children.length > 14) strip.removeChild(strip.lastChild);
+    if (!s.crop) return;
+    var gen = stripGen, src = BASE + s.crop, img = new Image();
+    img.onload = function () {
+      if (gen !== stripGen) return;   // the strip was cleared for another scan meanwhile
+      var strip = $('#foundStrip'), t = document.createElement('span');
+      t.className = 'found-thumb';
+      t.style.backgroundImage = 'url("' + src + '")';
+      t.title = s.label;
+      strip.insertBefore(t, strip.firstChild);
+      while (strip.children.length > 14) strip.removeChild(strip.lastChild);
+    };
+    img.src = src;
   }
   function finishScan() {
     S.scanned = true;
@@ -3030,6 +3086,7 @@
   }
 
   /* ---------- Boot ---------- */
+  var bootPending = readPending(location.hash);   // before go('entry') rewrites the hash
   fillIcons();
   setData(EXAMPLE, 'shared/');
   go('entry');
@@ -3054,7 +3111,15 @@
   // scan opens on its own screen
   if (q.get('start') === 'locate') useLoc.click();
   else if (q.get('start') === 'example') useExample();
-  else if (!q.get('start')) { var saved = readSaved(); if (saved) restoreScan(saved); }
+  else if (!q.get('start')) {
+    var saved = readSaved();
+    if (bootPending) resumePending(bootPending);   // a reload mid-scan: the newer of the two
+    else if (saved) restoreScan(saved);
+  }
+  // Safari restores a page from its back/forward cache as it was, timers and all; a live scan's poll is asked again
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted && S.screen === 'scan' && scan && scan.kick) scan.kick();
+  });
 
   // iOS Safari ignores user-scalable=no; its gesture events let a pinch outside the map be stopped. The map
   // handles its own pinch with pointer events, so it is left alone.
