@@ -127,3 +127,14 @@ blockquote { margin: 4px 0 6px; font: italic 400 21px/1.35 var(--serif); color: 
 .tag.k-pool::after, .tag.k-tank::after { content: ""; width: 18px; height: 18px; flex: none; order: -1; background: center / contain no-repeat; }
 .tag.k-pool::after { background-image: url(icon-pool.svg); }
 .tag.k-tank::after { background-image: url(icon-tank.svg); }
+
+/* ---------- the way straight to the app, top right over the scene ---------- */
+.topdemo { position: fixed; top: 10px; right: clamp(12px, 3vw, 36px); z-index: 4; display: inline-flex; align-items: center; gap: 10px;
+  min-height: 40px; padding: 0 16px 0 14px; border-radius: 999px; text-decoration: none;
+  font: 600 11.5px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ink);
+  background: rgba(14,12,10,.55); border: 1px solid rgba(255,138,61,.55);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: background .2s, border-color .2s, box-shadow .2s; }
+.topdemo i { width: 8px; height: 8px; border-radius: 50%; background: var(--heat); box-shadow: 0 0 0 3px rgba(232,80,31,.25); }
+.topdemo span { color: var(--heat2); }
+.topdemo:hover { background: rgba(232,80,31,.16); border-color: var(--heat2); box-shadow: 0 0 22px rgba(255,138,61,.25); }
+@media (max-width: 820px) { .topdemo { top: max(8px, env(safe-area-inset-top)); min-height: 36px; padding: 0 12px; font-size: 10.5px; letter-spacing: .12em; } }
