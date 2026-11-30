@@ -14,7 +14,7 @@ low ground near streams). A health agent gets the same places as a walking route
 | Part | Where | Stack |
 |---|---|---|
 | Scanner (v2) | `scanner/` | Python 3.13: OpenCV, rasterio, pyproj, pysheds; RF-DETR detectors (`detector/`, PyTorch) |
-| API, local backend for the demo | `api/` | Python standard library HTTP server; OSRM, Nominatim and Photon |
+| API, local backend for the demo | `api/` | Python standard library HTTP server; Google Maps with a key, else OSM (Nominatim, Photon); Overpass, OSRM |
 | App (the demo) | `demo/` | Plain HTML, CSS and one classic script, no build step |
 | Landing page | `landing/` | Plain HTML and JS; three.js 0.170 from a CDN, no build step; needs an http server |
 | Submission film | `video/` | C++/Objective-C++ host, Metal path tracer, Python audio and end card; outputs in `video/out/` (gitignored); the submission video is in the GitHub release `film-v1` |
@@ -52,6 +52,11 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 
 - Scans are cached in `api/cache/` (gitignored). Bump the data version when the scan output changes, so old
   cached scans run again.
+- Google Maps: with `GOOGLE_MAPS_API_KEY` (the repo's `.env`, gitignored; on Cloud Run the secret
+  `google-maps-api-key`) the street map, place names, address search, addresses and search as you type come from
+  Google, each falling back to OpenStreetMap. The key is in project `radar-dengue-515913`, restricted to Map Tiles,
+  Geocoding and Places. Listed places, health units and the walking route stay on Overpass and OSRM
+  (`docs/decisions.md`, 30 Nov 2026).
 - The exact spot a person shares never leaves the browser; the server sees a rounded point and logs no
   coordinates. Rules and endpoints: `api/README.md`.
 - `demo/shared/` holds the bundled example, rebuilt by `api/build_example.py`. Its aerial image and crops are
