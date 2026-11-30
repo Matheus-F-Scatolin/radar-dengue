@@ -1185,3 +1185,23 @@ Safari answers `PERMISSION_DENIED` at once and shows no prompt; with it on, Safa
   Instagram on iOS, Chrome and a WebView on Android, a desktop): the right steps show, both buttons work. Not
   checked on a real phone; the iOS and Android setting names were written from memory and the owner's phone is in
   English, so the Portuguese labels may differ slightly.
+
+## Landing: the opening waits for the 3D scene (30 Nov 2026)
+
+- **Before.** A small "carregando a cena…" label sat in the middle while the hero text was already scrollable, so a
+  person on a slow connection scrolled through the story over a black screen.
+- **Now.** `index.html` adds `html.is-loading`: scroll is locked and the hero's hint shows "Carregando a cena · n de 5"
+  with a thin line. The five parts are real (the engine, i.e. three.js and its addons, counted once `app.js` runs;
+  the tank and the mosquito models, which also fill their part with their bytes; `city.js`; `water.js`). After the
+  first frame has drawn, and at least 0.4 s after navigation so a cached load does not flash, `app.js` removes the
+  class: the canvas fades in, "Role para ver ↓" appears, scroll unlocks. After 8 s the "Abrir a demo" button pulses
+  and a line under the hint offers the demo. No WebGL, a failed load, or a module graph that never arrives (the
+  script's `onerror`) call `sceneFail()`, which unlocks the page and shows the story without the scene.
+- **Preload.** The whole module graph, both models and the Draco decoder are preloaded from the HTML, so they start
+  in the first milliseconds instead of one import after another; keep the list in sync with the imports. Checked
+  that each file is fetched once.
+- **Scroll restoration is off.** The story starts from the top on every load, including coming back from the demo
+  (which reloads the page); otherwise a restored scroll could leave the page locked mid-story with no loader on
+  screen.
+- **Checked** in the browser pane on desktop and at phone width, with a local server throttled to about 20 KB/s and
+  without throttling (revealed at about 0.65 s). Not checked on a real phone.
