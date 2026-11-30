@@ -1079,3 +1079,32 @@ on the next load.
 
 The simulator does not count layer memory (see the entry above), so whether the lighter scan screen alone keeps
 that iPhone from crashing is not verified on the device.
+
+## The scanner reads Esri's tilemap: no grey "Map data not yet available" square (30 Nov 2026)
+
+On the owner's phone a scan in a town in the Northeast showed a grey square with a grey circle where the aerial
+image should be, and found no pools or water tanks. The scanner picked the zoom from Esri's metadata layer
+(`MaxMapLevel`) and fetched the tiles without checking them; where Esri has no picture at a zoom, its tile service
+answers with a flat light-grey tile that says "Map data not yet available", and the mosaic, the aerial image and the
+detectors got that. The demo's map had the same problem and was fixed on 29 Nov by reading Esri's tilemap (`esriHas`
+in `demo/app.js`); the scanner never was.
+
+- **The metadata is wrong both ways.** Probing 39 points (one tilemap request per level each, 30 Nov 2026): Picos
+  and Floriano (PI) and most other points probed in Piauí, Ceará and Bahia return no metadata feature, so the
+  scanner assumed zoom 18, and the tilemap has neither 19 nor 18 there, only 17: the whole square was grey
+  (reproduced at Picos). North of Teresina, points with no metadata do have zoom 19, and central Fortaleza says 18
+  and has 19; both lost the detectors for nothing.
+- **Now.** `esri_zoom` asks the tilemap for the scan's tile range, from 19 down to 16, and takes the first level
+  that has a picture for at least half of the tiles (the metadata level only when the tilemap does not answer). In
+  `mosaic`, a tile that is Esri's blank (flat, neutral, about 205 grey) is cut from the nearest of the three levels
+  above and enlarged, or left black. The Modal detector, which gets the cached tiles, gets that filled block instead
+  of the blank (not run here: no Modal call in these tests). Below zoom 19 the full-screen low-resolution notice (27
+  Nov) shows, as before.
+- **Checked.** Picos: zoom 17, real imagery, notice shown, through the local server and page. A point north of
+  Teresina where the tilemap has 19 for 53% of the square: zoom 19, the rest filled from 18 (blurrier, with a
+  visible seam, no grey). Venda Nova (the example) unchanged: zoom 19, 100% of the tiles.
+- **Data version 8** (`DATA_V`, and `SCAN_V` in `demo/app.js`): cached scans, which may hold grey squares, run
+  again, and a grey scan saved on a device is not reopened.
+- **Open.** At zoom 17 (1.2 m/px) only the colour rule runs, and in Picos it marked 4 places that may be roofs; it
+  was tuned at 18 and 19. Central Fortaleza now scans at 19 with the detectors, a change from before, on imagery of
+  the same source resolution (0.46 m) as Teresina, which already did.
