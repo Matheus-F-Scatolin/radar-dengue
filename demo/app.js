@@ -1839,7 +1839,6 @@
     $('#scanErr').hidden = true;
     $('#scanCancel').hidden = true;
     $('#scanTime').hidden = true;
-    clearFound();
     setFound(0);
     if (D.pending) liveScan(); else playScan();
   }
@@ -1881,7 +1880,6 @@
         var s = byId[reveal[ri].id];
         pinEls[s.id].classList.add('is-found');
         found++;
-        if (!scan.skip || found > reveal.length - 8) addFound(s);
         ri++;
       }
       setFound(found);
@@ -2084,14 +2082,13 @@
       stageDone(stageEls[i], st.key);
     });
     // Places a live scan already showed keep their pin (no second pop); the ones the final list drops fade out.
-    var kept = 0, keep = {}, keptList = [];
+    var kept = 0, keep = {};
     sites.forEach(function (s) {
       var k = siteKey(s);
       if (!shown[k]) return;
       keep[k] = true;
       $('.pin-dot', pinEls[s.id]).style.animation = $('.pin-ping', pinEls[s.id]).style.animation = 'none';
       pinEls[s.id].classList.add('is-found');
-      keptList.push(s);
       kept++;
     });
     Object.keys(shown).forEach(function (k) {
@@ -2103,10 +2100,6 @@
     // One full turn of the sweep reveals the places it passes; after a live scan, a short one for the rest.
     var sweep = $('#sweep'), order = sites.filter(function (s) { return !keep[siteKey(s)]; }).sort(function (a, b) { return a.sweep - b.sweep; });
     var t0 = performance.now(), dur = reduced() ? 300 : Object.keys(shown).length ? 700 : 2400, ri = 0;
-    // On a phone only the places the strip ends up keeping load their close-up. A live scan's ~120 crops of 720 px
-    // (2 MB each, decoded) all asked for at once took the page to about 280 MB on an iPhone as the scan landed.
-    var quiet = IS_PHONE ? Math.max(0, kept + order.length - STRIP_MAX) : 0;
-    keptList.forEach(function (s, i) { if (i >= quiet) addFound(s); });
     sweep.classList.remove('spin'); sweep.classList.add('on');
     function frame(now) {
       if (my !== scanReq) return;
@@ -2114,7 +2107,6 @@
       sweep.style.transform = 'rotate(' + a + 'deg)';
       while (ri < order.length && order[ri].sweep <= a) {
         pinEls[order[ri].id].classList.add('is-found');
-        if (kept + ri >= quiet) addFound(order[ri]);
         ri++;
       }
       setFound(kept + ri);
@@ -2143,25 +2135,6 @@
   // bar move to the example too (startScan alone played it over the old spot's frame, on a black map).
   function showExample() { SPOT = { lat: EXAMPLE.center.lat, lon: EXAMPLE.center.lon, example: true }; setData(EXAMPLE, 'shared/'); showPlace(); go('scan'); }
   $('#scanExample').addEventListener('click', function () { buzz(8); showExample(); });
-  // A thumb goes in only once its close-up has loaded: put in at once, it showed as an empty white frame while
-  // the crop was still on its way (a live scan's ~100 crops queue behind the aerial image and the map tiles, and
-  // the example's last few were still loading when the strip moved on). A crop that fails to load is left out.
-  var stripGen = 0, STRIP_MAX = 14;
-  function clearFound() { stripGen++; $('#foundStrip').innerHTML = ''; }
-  function addFound(s) {
-    if (!s.crop) return;
-    var gen = stripGen, src = BASE + s.crop, img = new Image();
-    img.onload = function () {
-      if (gen !== stripGen) return;   // the strip was cleared for another scan meanwhile
-      var strip = $('#foundStrip'), t = document.createElement('span');
-      t.className = 'found-thumb';
-      t.style.backgroundImage = 'url("' + src + '")';
-      t.title = s.label;
-      strip.insertBefore(t, strip.firstChild);
-      while (strip.children.length > STRIP_MAX) strip.removeChild(strip.lastChild);
-    };
-    img.src = src;
-  }
   function finishScan() {
     S.scanned = true;
     app.classList.remove('scanning');
