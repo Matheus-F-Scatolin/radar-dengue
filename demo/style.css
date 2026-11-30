@@ -735,6 +735,7 @@ kbd { display: none; font: 600 11px/1 var(--body); padding: 3px 6px; border-radi
   .sheet-grip { display: none; }
   .sheet-back { background: rgba(22, 19, 15, .25); }
   .det-photo { width: 100%; }
+  .sheet:has(.det-photo) .sheet-x { top: 24px; right: 28px; }
   .t-lbl { display: inline !important; }
   .app[data-persona="agent"] .tally .t { padding: 0 9px; }
 }
@@ -782,7 +783,7 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 
 .screen.entry {
   position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end;
-  padding: calc(var(--top) + 8px) 16px max(32px, var(--safe-b));   /* room for the two-line credit under the buttons */
+  padding: calc(var(--top) + 8px) 16px max(14px, var(--safe-b));
   background: linear-gradient(to bottom, rgba(14, 12, 10, .55), rgba(14, 12, 10, .78) 40%, rgba(14, 12, 10, .96) 70%);
   color: var(--on-frame);
 }
@@ -819,7 +820,7 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 /* Phones: while the address field has focus, it moves to the top and the results open below it (app.js) */
 @media (max-width: 959px) {
   .screen.entry.searching { justify-content: flex-start; }
-  .screen.entry.searching :is(.entry-radar, .seg-entry, .entry-title, .entry-sub, #useLoc, .entry-row) { display: none; }
+  .screen.entry.searching :is(.entry-radar, .seg-entry, .entry-title, .entry-sub, #useLoc, .entry-row, .entry-attrib) { display: none; }
   .screen.entry.searching .addr-list { position: static; margin-top: 8px; }
 }
 .entry .addr-ico { position: absolute; left: 14px; top: 15px; width: 20px; height: 20px; color: var(--on-frame-2); pointer-events: none; display: flex; }
@@ -1133,3 +1134,36 @@ a.brand:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .go-maps .ic { width: 18px; height: 18px; }
 .channel { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--paper-2); font-size: 14.5px; line-height: 1.4; }
 .channel .ic { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+
+/* ---------- Phone layout fixes (iPhone check, 29 Nov 2026) ---------- */
+/* Start screen: the map's credit sat under the screen's dark gradient; the card shows its own copy instead */
+.app[data-screen="entry"] .map .attrib { display: none; }
+.entry-attrib { margin: 12px 0 0; font-size: 10px; line-height: 1.35; color: var(--on-frame-2); text-align: center; text-wrap: balance; }
+/* At city zoom the user's dot and the current card's pin went over the cluster numbers ("117" read "1O7"):
+   the numbers now sit on top */
+.app.wide .you { z-index: 1; }
+.app.wide .pack { z-index: 5; }
+/* Place sheet: the close button sits inside the photo's corner instead of on a tab that cut it off */
+/* The photo is min(100%, 46vh) wide and centred, so on a short phone screen it is narrower than the sheet:
+   the button follows its right edge (8 px in) */
+.sheet:has(.det-photo) .sheet-x {
+  top: 30px; right: max(24px, calc(50% + 8px - 23vh)); width: 38px; height: 38px; border-radius: 50%;
+  background: rgba(22, 19, 15, .6); color: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, .3);
+}
+/* A pinch outside the map (the sheet, the cards) no longer zooms the page; the map keeps touch-action: none */
+body { touch-action: pan-x pan-y; }
+.spacer-cta { height: 20px; }     /* the last line ("Fontes") clears the sticky buttons */
+@media (max-width: 959px) {
+  /* Scan: a smaller counter pill, and room under the steps for Safari's bottom bar */
+  .found-count { top: 8px; left: 8px; gap: 6px; padding: 5px 10px 6px; border-radius: 12px; font-size: 12.5px; }
+  .found-count b { font-size: 20px; }
+  .scan-pad { padding-bottom: calc(64px + var(--safe-b)); }
+  /* Summary: the group chips are in the summary below the map and in the full map; the layer chips scroll in one row */
+  .app[data-screen="result"] .groups { display: none; }
+  .app[data-screen="result"] .layers {
+    right: 10px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px;
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .app[data-screen="result"] .layers::-webkit-scrollbar { display: none; }
+  .app[data-screen="result"] .layers .chip { flex: none; min-height: 32px; padding: 0 10px 0 8px; font-size: 12.5px; }
+}
