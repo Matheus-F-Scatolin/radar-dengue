@@ -112,7 +112,7 @@ accumulation output as a `Raster` when passing it to `compute_hand`.
 - Commit messages end with the co-author line used in the history.
 - Keep personal data out of files and requests: names from data portals, emails, tokens, and any location a
   user shares.
-- The GitHub repo is private by the owner's decision. Do not change its visibility. (The hackathon needs it
-  public by 30 Nov 2026, 23:59 Brasília; that is the owner's call.)
+- The GitHub repo is public since 30 Nov 2026 (owner), as the Hack Brasil rules require. It must stay public
+  until at least 15 Dec 2026. Do not change its visibility.
 - When several independent heavy units can run in parallel (cities, hypothesis sets), one subagent per unit is
   fine. Each writes only in its own folder; do the join step afterwards in one place.
