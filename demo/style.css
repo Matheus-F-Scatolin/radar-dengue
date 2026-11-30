@@ -438,6 +438,36 @@ h2.big { font-size: 34px; line-height: 1.05; letter-spacing: -.025em; }
 .trait-heat.is-flat .trait-val { color: var(--ink); }
 .trait-heat.is-flat .trait-show { display: none; }
 .app.heat-flat .chip-heat { display: none; }
+/* "Ver de onde vem": a link on the trait's last line, left of "Mostrar no mapa", opening the evidence sheet.
+   It sits over the trait button, not inside it: a button cannot hold another button. */
+.trait-box { position: relative; }
+.trait-box .trait { padding-bottom: 42px; }
+.trait-more {
+  position: absolute; left: 62px; bottom: 7px; min-height: 32px; padding: 0 8px; border-radius: 8px;
+  font-size: 13px; font-weight: 700; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px;
+}
+.trait-more:hover { background: var(--paper-2); }
+.trait-box .trait-show { position: absolute; right: 16px; bottom: 15px; margin: 0; }
+/* evidence sheet */
+.sheet-ev .ev-lede { font-size: 15px; color: var(--ink-2); line-height: 1.45; margin-top: 8px; }
+.sheet-ev .ev-h { font-size: 14px; font-weight: 700; margin: 18px 0 6px; }
+.ev-chart { display: block; width: 100%; max-width: 420px; height: auto; font-family: var(--body); }
+.ev-grid { stroke: var(--line); stroke-width: 1; }
+.ev-tick { font-size: 10px; fill: var(--ink-3); }
+.ev-city { font-size: 12.5px; fill: var(--ink); font-weight: 600; }
+.ev-val { font-size: 12px; font-weight: 700; }
+.ev-heat .ev-bar { fill: var(--heat); }
+.ev-heat .ev-val { fill: var(--heat-text); }
+.ev-low .ev-bar { fill: var(--water); }
+.ev-low .ev-val { fill: var(--water-text); }
+.ev-chart .ev-bar.is-weak { fill: var(--line-2); }
+.ev-chart .ev-val.is-weak { fill: var(--ink-3); font-weight: 600; }
+.sheet-ev .ev-note { font-size: 12px; color: var(--ink-3); margin-top: 4px; line-height: 1.35; }
+.sheet-ev .ev-read { font-size: 15px; line-height: 1.45; margin-top: 14px; }
+.ev-seasons { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); }
+.ev-seasons b { color: var(--heat-text); }
+.sheet-ev .ev-src { font-size: 12px; color: var(--ink-3); margin-top: 16px; line-height: 1.4; }
+
 .spacer-cta { height: 4px; }
 .cta-bar {
   position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 16px calc(12px + var(--safe-b)); margin-top: auto;
@@ -528,7 +558,7 @@ h2.big { font-size: 34px; line-height: 1.05; letter-spacing: -.025em; }
 .st-left { right: 18px; top: 56px; transform: rotate(10deg); }
 .st-up { left: 50%; bottom: 22px; transform: translateX(-50%); }
 .st-down { left: 50%; top: 45%; transform: translate(-50%, -50%); }
-.card[data-hint="right"] .st-right, .card[data-hint="left"] .st-left, .card[data-hint="up"] .st-up { opacity: var(--hint, 0); }
+.card[data-hint="right"] .st-right, .card[data-hint="left"] .st-left, .card[data-hint="up"] .st-up, .card[data-hint="down"] .st-down { opacity: var(--hint, 0); }
 .card.stamp-right .st-right, .card.stamp-left .st-left, .card.stamp-up .st-up, .card.stamp-down .st-down { opacity: 1; }
 .card-info { flex: none; padding: 14px 16px 16px; transition: opacity .3s; }
 .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }

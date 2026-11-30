@@ -91,7 +91,8 @@ accumulation output as a `Raster` when passing it to `compute_hand`.
   `research/el-nino/what-if-2027/`).
 - Health guidance is only the Health Ministry's text, quoted verbatim with a link (`docs/narrative.md`).
 - Every number on a page names its source. Keep the El Niño caveat next to the El Niño numbers, except in
-  `README.md`, which carries no caveat notes (owner, 29 Nov 2026).
+  `README.md`, which carries no caveat notes (owner, 29 Nov 2026), and on the landing page, whose El Niño card
+  dropped it (owner, 30 Nov 2026).
 - Colours carry meaning when used for data (heat orange, water teal; see `docs/narrative.md`).
 
 ## Research

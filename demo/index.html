@@ -179,24 +179,30 @@
 
           <h3 class="sec">Esta área</h3>
           <div class="traits">
-            <button class="trait trait-heat" data-layer="heat" aria-pressed="false">
-              <span class="trait-ic ic-slot" data-icon="thermo"></span>
-              <span class="trait-txt">
-                <span class="trait-top"><b id="heatName">Superfície mais quente</b><span class="trait-val" id="heatVal"></span></span>
-                <span class="trait-read" id="readHeat"></span>
-                <span class="trait-src" id="srcHeat"></span>
-                <span class="trait-show">Mostrar no mapa</span>
-              </span>
-            </button>
-            <button class="trait trait-low" data-layer="low" aria-pressed="false">
-              <span class="trait-ic ic-slot" data-icon="valley"></span>
-              <span class="trait-txt">
-                <span class="trait-top"><b>Área construída em terreno baixo</b><span class="trait-val" id="lowVal"></span></span>
-                <span class="trait-read" id="readLow"></span>
-                <span class="trait-src" id="srcLow"></span>
-                <span class="trait-show">Mostrar no mapa</span>
-              </span>
-            </button>
+            <div class="trait-box">
+              <button class="trait trait-heat" data-layer="heat" aria-pressed="false">
+                <span class="trait-ic ic-slot" data-icon="thermo"></span>
+                <span class="trait-txt">
+                  <span class="trait-top"><b id="heatName">Superfície mais quente</b><span class="trait-val" id="heatVal"></span></span>
+                  <span class="trait-read" id="readHeat"></span>
+                  <span class="trait-src" id="srcHeat"></span>
+                  <span class="trait-show">Mostrar no mapa</span>
+                </span>
+              </button>
+              <button class="trait-more" data-evidence="heat" aria-label="Ver de onde vem a relação do calor com a dengue">Ver de onde vem</button>
+            </div>
+            <div class="trait-box">
+              <button class="trait trait-low" data-layer="low" aria-pressed="false">
+                <span class="trait-ic ic-slot" data-icon="valley"></span>
+                <span class="trait-txt">
+                  <span class="trait-top"><b>Área construída em terreno baixo</b><span class="trait-val" id="lowVal"></span></span>
+                  <span class="trait-read" id="readLow"></span>
+                  <span class="trait-src" id="srcLow"></span>
+                  <span class="trait-show">Mostrar no mapa</span>
+                </span>
+              </button>
+              <button class="trait-more" data-evidence="low" aria-label="Ver de onde vem a relação do terreno baixo com a dengue">Ver de onde vem</button>
+            </div>
           </div>
           <div id="careSec" hidden>
             <h3 class="sec">Onde procurar atendimento</h3>

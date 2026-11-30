@@ -2101,24 +2101,24 @@
     $('#resultGo').hidden = !n;
     var ctx = D.context || {}, h = ctx.heat_anom_c, lowShare = ctx.low_ground_share;
     var heatBtn = $('.trait-heat'), lowBtn = $('.trait-low');
-    heatBtn.hidden = h == null;
+    heatBtn.parentNode.hidden = h == null;
     if (h != null) {
       var hot = h >= 0.3, cool = h <= -0.3;
       heatBtn.classList.toggle('is-flat', !hot);
       $('#heatName').textContent = hot ? 'Superfície mais quente' : cool ? 'Superfície mais fresca' : 'Calor da superfície';
       $('#heatVal').textContent = signedC(h);
       $('#readHeat').textContent = hot
-        ? 'O chão construído aqui é mais quente que a área construída em volta. Áreas mais quentes tiveram mais dengue, com a mesma renda, em BH, São Paulo, Rio e Recife.'
+        ? 'O chão construído aqui é mais quente que a área construída em volta. Chão mais quente está comumente associado a mais dengue.'
         : cool ? 'O chão construído aqui é mais fresco que a área construída em volta.' : 'O chão construído aqui tem mais ou menos o mesmo calor que a área construída em volta.';
       $('#srcHeat').textContent = heatSource();
     }
-    lowBtn.hidden = lowShare == null;
+    lowBtn.parentNode.hidden = lowShare == null;
     if (lowShare != null) {
       var low = Math.round(lowShare * 100);
       $('#lowVal').textContent = low + '%';
       $('#readLow').textContent = low < 5
         ? 'Pouco da área construída aqui fica em terreno baixo perto de córrego.'
-        : low + '% da área construída aqui fica em terreno baixo perto de córrego. Terreno baixo perto de córrego teve mais dengue em três cidades.';
+        : low + '% da área construída aqui fica em terreno baixo perto de córrego. Terreno baixo perto de córrego está comumente associado a mais dengue.';
       $('#srcLow').textContent = LOW_SOURCE;
     }
   }
@@ -2129,6 +2129,61 @@
     var n = D.context && D.context.landsat_scenes;
     return 'Temperatura da superfície, Landsat 8/9' + (n ? ', ' + n + (n === 1 ? ' passagem limpa' : ' passagens limpas') + ' nos últimos 18 meses' : '');
   }
+  // "Ver de onde vem": the per-city numbers behind the two area traits (research/satellite/05-other-cities.md).
+  // Partial Spearman rho between the trait and dengue incidence by district or bairro, at the same literacy,
+  // house share, log population and regional fixed effects; heat as the chronic rank over seasons. The cities
+  // where it did not hold are drawn too.
+  var EVIDENCE = {
+    heat: {
+      title: 'Chão mais quente, mais dengue',
+      lede: 'Comparamos o calor do chão construído de cada bairro com os casos de dengue de várias temporadas, em cinco cidades. A comparação é entre bairros de renda, tipo de moradia e população parecidos.',
+      rows: [['Recife', 0.47, '12 de 13'], ['São Paulo', 0.43, '9 de 9'], ['BH', 0.28, '7 de 7'], ['Rio', 0.27, '8 de 10'], ['Campinas', 0.12, null, 'sem sinal claro']],
+      seasons: true,
+      read: 'Em quatro das cinco cidades, os bairros com chão mais quente tiveram mais dengue, quase todo ano.',
+      src: 'Calor: Landsat 8/9, um verão por cidade. Casos: dados das prefeituras e do SINAN, por bairro ou distrito. Análise nossa.'
+    },
+    low: {
+      title: 'Terreno baixo perto de córrego, mais dengue',
+      lede: 'Medimos quanto da área construída de cada bairro fica pouco acima do córrego mais próximo e comparamos com os casos de dengue, em cinco cidades. A comparação é entre bairros de renda, tipo de moradia e população parecidos.',
+      rows: [['Recife', 0.25], ['BH', 0.20], ['Rio', 0.18], ['São Paulo', 0, null, 'sem sinal'], ['Campinas', 0, null, 'sem sinal']],
+      read: 'Em três das cinco cidades, bairros com mais casas em terreno baixo tiveram mais dengue. A relação é mais fraca que a do calor.',
+      src: 'Terreno: Copernicus DEM (altura acima do córrego) e ESA WorldCover. Casos: dados das prefeituras e do SINAN, por bairro ou distrito. Análise nossa.'
+    }
+  };
+  function evidenceChart(k) {
+    var e = EVIDENCE[k], W = 300, rowH = 30, top = 8, lx = 74, max = 0.5, bw = W - lx - 44;
+    var h = top + e.rows.length * rowH + 22;
+    var out = '<svg class="ev-chart ev-' + k + '" viewBox="0 0 ' + W + ' ' + h + '" role="img" aria-label="' +
+      esc(e.rows.map(function (r) { return r[0] + ': ' + (r[3] || '+' + r[1].toFixed(2).replace('.', ',')); }).join('; ')) + '">';
+    [0, 0.25, 0.5].forEach(function (t) {
+      var x = lx + t / max * bw;
+      out += '<line class="ev-grid" x1="' + x + '" x2="' + x + '" y1="' + top + '" y2="' + (h - 18) + '"/>' +
+        '<text class="ev-tick" x="' + x + '" y="' + (h - 4) + '" text-anchor="middle">' + String(t).replace('.', ',') + '</text>';
+    });
+    e.rows.forEach(function (r, i) {
+      var y = top + i * rowH, weak = !!r[3], wpx = r[1] / max * bw;
+      out += '<text class="ev-city" x="' + (lx - 8) + '" y="' + (y + 19) + '" text-anchor="end">' + r[0] + '</text>';
+      if (wpx) out += '<rect class="ev-bar' + (weak ? ' is-weak' : '') + '" x="' + lx + '" y="' + (y + 6) + '" width="' + wpx.toFixed(1) + '" height="18" rx="4"/>';
+      out += '<text class="ev-val' + (weak ? ' is-weak' : '') + '" x="' + (lx + wpx + 6) + '" y="' + (y + 19) + '">' +
+        (weak ? r[3] : '+' + r[1].toFixed(2).replace('.', ',')) + '</text>';
+    });
+    return out + '</svg>';
+  }
+  function openEvidence(k) {
+    var e = EVIDENCE[k];
+    var seasons = e.seasons ? '<ul class="ev-seasons">' + e.rows.filter(function (r) { return r[2]; }).map(function (r) {
+      return '<li><b>' + r[2] + '</b> temporadas no mesmo sentido em ' + r[0] + '</li>';
+    }).join('') + '</ul>' : '';
+    openSheet('<p class="eyebrow">De onde vem isso</p><h2 id="sheetTitle">' + e.title + '</h2>' +
+      '<p class="ev-lede">' + e.lede + '</p>' +
+      '<h3 class="ev-h">Força da relação com os casos, por cidade</h3>' + evidenceChart(k) +
+      '<p class="ev-note">0 é nenhuma relação; 1 seria uma relação perfeita. Correlação de Spearman parcial, por bairro.</p>' +
+      '<p class="ev-read">' + e.read + '</p>' + seasons +
+      '<p class="ev-src">' + e.src + '</p>', 'sheet-ev');
+  }
+  $$('[data-evidence]').forEach(function (b) {
+    b.addEventListener('click', function () { buzz(6); openEvidence(b.getAttribute('data-evidence')); });
+  });
   function kindItems(list) {
     var c = {};
     list.forEach(function (s) { c[s.kind] = (c[s.kind] || 0) + 1; });
@@ -2495,19 +2550,41 @@
     say('Desfeito. ' + cardLabel(byId[h.id]));
   }
 
-  /* Drag with a little physics: follow the finger, tilt, then fling or spring back. */
+  /* Drag with a little physics: follow the finger, tilt, then fling or spring back.
+     The move and lift are read on window, not only on the card: a card that lost its pointer capture (the cursor
+     over the map, a release outside the window, a card redrawn mid-drag) stopped following and, with the lift
+     missed, stuck to the cursor with the grabbing hand (laptop test, 30 Nov 2026). A move with no button down,
+     a lost capture or the window losing focus now ends the drag as a release; reaching the window's edge in the
+     drag's direction decides the card at once. */
+  var EDGE = 8;
   function bindDrag(el) {
     if (el._drag) return;
     el._drag = true;
     var st = null;
+    el.addEventListener('dragstart', function (e) { e.preventDefault(); });
     el.addEventListener('pointerdown', function (e) {
-      if (el.classList.contains('leaving') || e.button > 0) return;
-      st = { x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, dy: 0, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: performance.now(), moved: false, id: e.pointerId };
-      el.setPointerCapture(e.pointerId);
+      if (el.classList.contains('leaving') || e.button > 0 || st) return;
+      st = { x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, dy: 0, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: performance.now(), moved: false, id: e.pointerId, mouse: e.pointerType === 'mouse' };
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* window listeners still follow it */ }
       el.style.transition = 'none';
+      window.addEventListener('pointermove', move, true);
+      window.addEventListener('pointerup', end, true);
+      window.addEventListener('pointercancel', end, true);
+      window.addEventListener('blur', end);
+      el.addEventListener('lostpointercapture', end);
+      document.documentElement.addEventListener('mouseleave', leave);
     });
-    el.addEventListener('pointermove', function (e) {
+    function unbind() {
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', end, true);
+      window.removeEventListener('pointercancel', end, true);
+      window.removeEventListener('blur', end);
+      el.removeEventListener('lostpointercapture', end);
+      document.documentElement.removeEventListener('mouseleave', leave);
+    }
+    function move(e) {
       if (!st || e.pointerId !== st.id) return;
+      if (st.mouse && !e.buttons) { end(e); return; }   // the button came up where we did not hear it
       var now = performance.now();
       st.dx = e.clientX - st.x; st.dy = e.clientY - st.y;
       var dt = Math.max(1, now - st.lt);
@@ -2516,24 +2593,32 @@
       st.lx = e.clientX; st.ly = e.clientY; st.lt = now;
       if (!st.moved && Math.hypot(st.dx, st.dy) > 6) { st.moved = true; el.classList.add('dragging'); }
       if (!st.moved) return;
-      var dy = st.dy < 0 ? st.dy : st.dy * 0.35;
-      el.style.transform = 'translate(' + st.dx + 'px,' + dy + 'px) rotate(' + (st.dx * 0.05) + 'deg)';
+      el.style.transform = 'translate(' + st.dx + 'px,' + st.dy + 'px) rotate(' + (st.dx * 0.05) + 'deg)';
       var w = el.clientWidth, dir = intent(st, w);
       el.setAttribute('data-hint', dir || '');
-      var amt = dir ? Math.min(1, (dir === 'up' ? -st.dy : Math.abs(st.dx)) / (w * 0.35)) : 0;
+      var amt = dir ? Math.min(1, reach(st, dir) / (w * 0.35)) : 0;
       el.style.setProperty('--hint', amt.toFixed(2));
       if (dir) setStampText(el, dir);
       var next = stack.querySelector('.card.d1');
       if (next) next.style.setProperty('--lift', Math.min(1, Math.hypot(st.dx, st.dy) / (w * 0.5)).toFixed(2));
       hintAct(dir, amt);
-    });
+      if (dir && atEdge(e.clientX, e.clientY, dir)) finish(true);
+    }
+    // the cursor left the window mid-drag: decide it if it was heading somewhere, else spring back
+    function leave() { if (st && st.moved) finish(!!intent(st, el.clientWidth)); }
     function end(e) {
-      if (!st || e.pointerId !== st.id) return;
+      if (!st || (e && e.pointerId != null && e.pointerId !== st.id)) return;
+      finish(false);
+    }
+    function finish(force) {
       var s = st; st = null;
+      unbind();
+      try { el.releasePointerCapture(s.id); } catch (err) { /* already gone */ }
       el.classList.remove('dragging');
       hintAct(null, 0);
       var next = stack.querySelector('.card.d1');
       if (next) next.style.removeProperty('--lift');
+      if (!el.isConnected) return;
       if (!s.moved) {
         el.style.transition = ''; el.style.transform = '';
         openDetail(el.getAttribute('data-id'));
@@ -2541,11 +2626,12 @@
       }
       var w = el.clientWidth;
       var dir = intent(s, w);
-      var far = dir && ((dir === 'up' ? -s.dy : Math.abs(s.dx)) > w * 0.32);
-      var flung = (dir === 'right' && s.vx > 0.55) || (dir === 'left' && s.vx < -0.55) || (dir === 'up' && s.vy < -0.55);
+      var far = dir && reach(s, dir) > w * 0.32;
+      var flung = (dir === 'right' && s.vx > 0.55) || (dir === 'left' && s.vx < -0.55) ||
+        (dir === 'up' && s.vy < -0.55) || (dir === 'down' && s.vy > 0.55);
       var key = dir && dirKey(dir);
-      if ((far || flung) && key) {
-        decide(key, { fast: flung });
+      if ((force || far || flung) && key) {
+        decide(key, { fast: force || flung });
       } else {
         el.style.transition = 'transform 380ms cubic-bezier(.2,1.4,.4,1)';
         el.style.transform = '';
@@ -2553,16 +2639,20 @@
         el.style.setProperty('--hint', 0);
       }
     }
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
     el.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(el.getAttribute('data-id')); }
     });
   }
   function intent(st, w) {
     if (st.dy < -40 && Math.abs(st.dy) > Math.abs(st.dx) * 1.2) return 'up';
+    if (st.dy > 40 && st.dy > Math.abs(st.dx) * 1.2) return 'down';
     if (Math.abs(st.dx) > 24) return st.dx > 0 ? 'right' : 'left';
     return null;
+  }
+  function reach(st, dir) { return dir === 'up' ? -st.dy : dir === 'down' ? st.dy : Math.abs(st.dx); }
+  function atEdge(x, y, dir) {
+    return dir === 'left' ? x <= EDGE : dir === 'right' ? x >= window.innerWidth - EDGE :
+      dir === 'up' ? y <= EDGE : y >= window.innerHeight - EDGE;
   }
   function dirKey(dir) {
     var d = DEFS[S.persona].filter(function (x) { return x.dir === dir; })[0];

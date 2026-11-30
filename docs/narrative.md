@@ -81,7 +81,7 @@ From `research/satellite/README.md`:
 | Can say | Cannot say |
 |---|---|
 | Your area's built ground is hotter / cooler than the city around it, and hotter areas had more dengue at the same income. | "Your area has X% more risk." No validated risk model exists. |
-| A share of the houses here sit on low ground near a stream, which went with more dengue in three cities. | That a pool, tank or tarp is a focus. A treated pool is not one; imagery cannot tell. |
+| A share of the houses here sit on low ground near a stream, which is commonly associated with more dengue (held in three of five cities; the per-city numbers are one tap away). | That a pool, tank or tarp is a focus. A treated pool is not one; imagery cannot tell. |
 | Here are N places from above worth checking: pools, open tanks, tarps, ponds, tyre shops, scrap yards. | That no visible sites means no risk. Most household foci (pots, bottles, rubbish, anything under a roof) are invisible from above. |
 | When the image was taken. | That the image shows today. Captures can be months or years old. |
 

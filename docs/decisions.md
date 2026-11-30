@@ -1008,3 +1008,17 @@ prototypes. `prototypes/7-tampa/` is now `landing/` and is served at `/landing/`
   `maps.mail.ru` and `overpass.kumi.systems` once each (2 min budget); requests for the same point share one
   lookup, and the page tries once more after 4 s before leaving the section out. The scanner's own OSM lookup
   still uses one instance.
+
+## Area traits say "commonly associated", with the evidence one tap away; cards drag down and survive a lost pointer (30 Nov 2026)
+
+- **Copy.** The heat and low-ground cards on the result screen said where the link held ("in BH, São Paulo, Rio
+  and Recife", "in three cities"). They now say the trait "está comumente associado a mais dengue" (owner). Each
+  card has a "Ver de onde vem" link that opens a sheet with the per-city partial ρ from
+  `research/satellite/05-other-cities.md`, the cities where it did not hold drawn in grey, and for heat the
+  seasons with the same sign. The link sits over the card, not inside it: the card is the map-layer button.
+- **Landing.** The El Niño card dropped "Três eventos são um padrão, não uma prova" (owner).
+- **Cards.** A drag never reached "down", so the agent's "Tratado" and the resident's "Pular" could only be
+  pressed. A drag down now decides them. On a laptop a card sometimes stopped following once the cursor went over
+  the map, or stuck to the cursor after a release outside the window. Moves and lifts are now read on `window`; a
+  move with no button down, a lost pointer capture or the window losing focus ends the drag as a release, and a
+  card dragged to the window's edge in its direction is decided there.
