@@ -1104,3 +1104,13 @@ not in it. After the mask came off (entry above), layers were 35 to 55 MB on eve
 
 The remaining ideas, not done: small thumbnails made by the server for the strip and lists; the share card using
 the full aerial (`BASE + D.image.src`) instead of `aerialUrl`; the entry radar canvas repainting every frame.
+
+## Phones: the landing ends on its last card; the footer opens as a sheet (30 Nov 2026)
+
+On a phone the footer (the Hack Brasil line and the credits) took about 330 px below the last card. A flick's
+momentum on the iPhone carried the page to the very end, where the card had slid up over the ring button and the
+ring had left the top of the screen, so "Usar minha localização" was hard to reach (owner). Up to 820 px wide the
+footer is now a sheet fixed at the bottom, hidden until "Hack Brasil 2026 · Créditos" at the foot of the last card
+opens it; × , a tap outside or Esc closes it. The page now ends on the last card, with the ring and the card whole.
+Its script is a small classic one in `index.html`, so the sheet works when WebGL fails and `app.js` stops. A laptop
+keeps the footer where it was. The owner checked it on the iPhone.
