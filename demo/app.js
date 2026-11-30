@@ -1478,9 +1478,78 @@
     }, function (err) {
       if (my !== locReq) return;
       resetEntry();
-      toast(err.code === 1 ? 'A localização está bloqueada. Digite um endereço ou toque no mapa.' : 'Não foi possível localizar você. Digite um endereço ou toque no mapa.');
+      if (err.code === 1) openLocNote();
+      else toast('Não foi possível localizar você. Digite um endereço ou toque no mapa.');
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   });
+
+  // Location refused (PERMISSION_DENIED). A page cannot make the browser ask again: with location off for
+  // sites (iOS: Location Services > Safari Websites = Never) or a site refused before, the browser answers
+  // "denied" at once and shows no prompt. So say where to turn it on, for this kind of device. 30 Nov 2026:
+  // the owner's iPhone had Safari Websites on Never and only ever got "A localização está bloqueada".
+  var locNote = $('#locNote');
+  function locSteps() {
+    var ua = navigator.userAgent;
+    var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var site = 'no botão à esquerda do endereço';
+    if (ios) {
+      var app = /CriOS/.test(ua) ? 'Chrome' : /FxiOS/.test(ua) ? 'Firefox' : /EdgiOS/.test(ua) ? 'Edge' : '';
+      var safari = !app && /Safari\//.test(ua);   // in-app browsers (Instagram, Facebook...) have no Safari/ token
+      var where = 'Abra os <b>Ajustes</b> do iPhone › <b>Privacidade e Segurança</b> › <b>Serviços de Localização</b> e confira se estão ligados.';
+      if (safari) return {
+        steps: [where,
+          'Na mesma tela, toque em <b>Sites do Safari</b> e escolha qualquer opção diferente de <b>Nunca</b>.',
+          'Volte aqui e toque em <b>Tentar de novo</b>. O Safari vai perguntar; toque em <b>Permitir</b>.'],
+        alt: 'Já estava ligado? Toque ' + site + ' › <b>Ajustes do Site</b> › <b>Localização</b> › <b>Perguntar</b>.'
+      };
+      if (app) return {
+        steps: [where,
+          'Na mesma tela, toque em <b>' + app + '</b> e escolha qualquer opção diferente de <b>Nunca</b>.',
+          'Volte aqui e toque em <b>Tentar de novo</b>.'],
+        alt: ''
+      };
+      return {
+        steps: ['Este link abriu dentro de outro app, que não libera a localização.',
+          'Toque no menu do app (<b>⋯</b> ou <b>↗</b>) e escolha <b>Abrir no Safari</b>.',
+          'No Safari, toque em <b>Usar minha localização</b> de novo.'],
+        alt: '', inApp: true
+      };
+    }
+    if (/Android/.test(ua)) {
+      if (/; wv\)/.test(ua)) return {
+        steps: ['Este link abriu dentro de outro app, que não libera a localização.',
+          'Toque no menu do app (<b>⋮</b>) e escolha <b>Abrir no navegador</b> ou <b>Abrir no Chrome</b>.',
+          'No navegador, toque em <b>Usar minha localização</b> de novo.'],
+        alt: '', inApp: true
+      };
+      return {
+        steps: ['Toque no ícone à esquerda do endereço › <b>Permissões</b> › <b>Localização</b> e escolha <b>Permitir</b>.',
+          'Confira se a localização do celular está ligada: deslize a barra do topo para baixo e ligue <b>Localização</b>.',
+          'Volte aqui e toque em <b>Tentar de novo</b>.'],
+        alt: ''
+      };
+    }
+    return {
+      steps: ['Clique no ícone à esquerda do endereço e permita a <b>localização</b> para este site.',
+        'No Mac, confira também <b>Ajustes do Sistema</b> › <b>Privacidade e Segurança</b> › <b>Serviços de Localização</b>, ligado para o seu navegador.',
+        'Volte aqui e clique em <b>Tentar de novo</b>.'],
+      alt: ''
+    };
+  }
+  function openLocNote() {
+    var s = locSteps();
+    $('#locNoteSteps').innerHTML = s.steps.map(function (t) { return '<li>' + t + '</li>'; }).join('');
+    $('#locNoteAlt').innerHTML = s.alt;
+    $('#locNoteAlt').hidden = !s.alt;
+    // inside another app's browser the location never works: no "try again", typing an address is the way on
+    var addr = $('#locNoteAddr');
+    $('#locNoteRetry').hidden = !!s.inApp;
+    addr.classList.toggle('btn-primary', !!s.inApp);
+    addr.classList.toggle('btn-outline', !s.inApp);
+    openNote(locNote, s.inApp ? '#locNoteAddr' : '#locNoteRetry');
+  }
+  $('#locNoteAddr').addEventListener('click', function () { buzz(6); closeNote(locNote); addrInput.focus(); });
+  $('#locNoteRetry').addEventListener('click', function () { buzz(6); closeNote(locNote); useLoc.click(); });
 
   // Address search as you type (/suggest: Google Places Autocomplete when the server has a key, else Photon):
   // streets, neighbourhoods, cities and places by name. Google's results come without a point; picking one

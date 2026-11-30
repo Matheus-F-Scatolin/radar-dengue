@@ -1162,3 +1162,22 @@ type on Google.
   Search costs US$32 per 1,000 after 5,000 free, and its route optimisation takes 25 stops where a scan has 200.
 - **Open.** Google's logo on the map and "powered by Google" under the search results; the owner chose to add
   them later.
+
+## Location refused: a notice that says where to turn it on (30 Nov 2026)
+
+The owner, and one other person, could never use "Usar minha localização" on an iPhone: the demo only ever showed
+the toast "A localização está bloqueada". The iPhone had Location Services › Safari Websites set to Never. Then
+Safari answers `PERMISSION_DENIED` at once and shows no prompt; with it on, Safari asked and found the owner.
+
+- **A page cannot make the browser ask again.** With location off for sites, or a site refused before, the answer
+  is "denied" with no prompt, on iOS and on Android alike. The page can only tell the person where the switch is.
+- **Now.** On `PERMISSION_DENIED` the demo opens a full-screen notice (`#locNote`, `locSteps` in `demo/app.js`)
+  with the steps for this kind of device, read from the user agent: Safari on iOS (Safari Websites, then the
+  site's own setting), another browser on iOS (its entry in Location Services), an in-app browser (open the link
+  in Safari or Chrome), Chrome on Android (the site's permission, then the phone's location switch), and a
+  computer. Buttons: type an address, or try again; inside another app's browser only typing an address, since
+  the location never works there. A timeout or an unavailable position keeps the short toast.
+- **Checked.** In the browser pane with a stubbed refusal and spoofed user agents (Safari and Chrome on iOS,
+  Instagram on iOS, Chrome and a WebView on Android, a desktop): the right steps show, both buttons work. Not
+  checked on a real phone; the iOS and Android setting names were written from memory and the owner's phone is in
+  English, so the Portuguese labels may differ slightly.
