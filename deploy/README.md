@@ -99,6 +99,19 @@ pricing calculator). With `--min-instances 0` that is only while people use it, 
 the last visit; one warm instance all month is several hundred dollars, so keep it warm only around judging. Cloud Build,
 Artifact Registry and the bucket are cents.
 
+## Google Maps (optional)
+
+With the Secret Manager secret `google-maps-api-key`, `deploy.sh` passes it as `GOOGLE_MAPS_API_KEY` and the
+street map, place names, address search, addresses per place and search as you type come from Google, each
+falling back to OpenStreetMap when Google fails. The key needs the Map Tiles API, Geocoding API and Places API
+(New). `GOOGLE=0 bash deploy/deploy.sh` deploys without it.
+
+```bash
+grep -m1 '^GOOGLE_MAPS_API_KEY=' .env | cut -d= -f2- | tr -d '\n' |
+  gcloud secrets create google-maps-api-key --data-file=- --project radar-dengue-515913
+bash deploy/deploy.sh                           # sees the secret and passes it to the service
+```
+
 ## Limits
 
 - Esri World Imagery is for the prototype (`AGENTS.md`). A public URL lets anyone start scans; scans run one at a

@@ -7,7 +7,9 @@ demo at /demo/ on this same server.
 Endpoints
   GET  /scan?lat=&lon=&radius=500   202 + progress while the scan runs, 200 + the demo JSON when done
   POST /route  {"start": [lat, lon], "stops": [[lat, lon], ...]}   stop order and leg paths along streets
-  GET  /suggest?q=[&lat=&lon=]       search as you type: addresses and places by name (Photon, Brazil only)
+  GET  /suggest?q=[&lat=&lon=&s=]    search as you type: addresses and places by name (Google Places Autocomplete
+                                    with a key, else Photon; Brazil only)
+  GET  /pick?id=[&s=]               the point of one Google search result (Place Details, location only)
   GET  /geocode?q=                  address search (Nominatim, Brazil only), the fallback when Photon fails
   GET  /place?lat=&lon=             neighbourhood and city for a point (Nominatim reverse)
   GET  /scans/<key>/<file>          aerial.jpg, heat.png, low.png, crops/<id>.jpg of a finished scan
@@ -360,13 +362,32 @@ SKIP_PLACES = {("highway", "bus_stop"), ("highway", "platform"), ("public_transp
                ("public_transport", "stop_position"), ("amenity", "bicycle_parking"), ("amenity", "parking_entrance")}
 
 
-def suggest(q, bias=None):
-    """Search as you type with Photon: streets, neighbourhoods, cities and named places, Brazil only.
-    bias is a point rounded to 1 decimal (~11 km), only to rank nearby results first."""
+def suggest(q, bias=None, session=None):
+    """Search as you type: Google Places Autocomplete with a key, Photon without one or when Google fails.
+    Streets, neighbourhoods, cities and named places, Brazil only. bias is a point rounded to 1 decimal
+    (~11 km), only to rank nearby results first. Google's results carry an id and no point: the page asks
+    /pick for the point of the one chosen, in the same session, so Google bills the session once."""
     q = " ".join(q.split())[:120]
     k = (q.lower(), bias)
     if k in _sug_cache:
         return _sug_cache[k]
+    out = None
+    if google_key() and time.time() >= _places_off[0]:
+        try:
+            out = google_suggest(q, bias, session)
+        except Exception as ex:
+            if "HTTP 403" in str(ex):   # Places API (New) not on for this key: stop asking for a while
+                _places_off[0] = time.time() + 600
+            log("search as you type: Google failed, Photon instead: " + str(ex)[:60])
+    if out is None:
+        out = photon_suggest(q, bias)
+    if len(_sug_cache) > 2000:
+        _sug_cache.clear()
+    _sug_cache[k] = out
+    return out
+
+
+def photon_suggest(q, bias=None):
     params = dict(q=q, limit=12, bbox=BRAZIL_BBOX, lang="default")   # local names, not English ones
     if bias:
         params.update(lat=bias[0], lon=bias[1])
@@ -396,9 +417,6 @@ def suggest(q, bias=None):
                         "address" if not name else "place"))
         if len(out) == 6:
             break
-    if len(_sug_cache) > 2000:
-        _sug_cache.clear()
-    _sug_cache[k] = out
     return out
 
 
@@ -619,6 +637,73 @@ def google_search(q):
         city = a.get("administrative_area_level_2") or a.get("locality") or ""
         sub = " · ".join(x for x in [area if area != main else "", ", ".join(x for x in [city if city != main else "", a.get("uf", "")] if x)] if x)
         out.append(dict(lat=loc["lat"], lon=loc["lng"], main=main, sub=sub))
+    return out
+
+
+PLACES = "https://places.googleapis.com/v1"
+GOOGLE_AREA = {"locality", "sublocality", "sublocality_level_1", "neighborhood", "postal_code", "political",
+               "administrative_area_level_1", "administrative_area_level_2", "administrative_area_level_3",
+               "administrative_area_level_4"}
+_pick_cache = {}
+_places_off = [0.0]   # until when search as you type skips Google after it refused the key
+
+
+def google_places(path, body=None, fields=None):
+    """One call to Places API (New). The key goes in a header, never in a URL a log could show."""
+    h = {"X-Goog-Api-Key": google_key(), "Content-Type": "application/json"}
+    if fields:
+        h["X-Goog-FieldMask"] = fields
+    data = json.dumps(body).encode() if body is not None else None
+    GOOGLE_T.wait()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(PLACES + path, data=data, headers=h), timeout=10) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as ex:
+        try:
+            why = json.loads(ex.read()).get("error", {}).get("status", "")
+        except Exception:
+            why = ""
+        raise RuntimeError(f"places: HTTP {ex.code} {why}") from None
+    except Exception as ex:
+        raise RuntimeError("places failed: " + type(ex).__name__) from None
+
+
+def google_suggest(q, bias=None, session=None):
+    """suggest() from Google Places Autocomplete (New): up to 6 predictions in Brazil, each with its place id."""
+    body = dict(input=q, languageCode="pt-BR", regionCode="br", includedRegionCodes=["br"])
+    if session:
+        body["sessionToken"] = session
+    if bias:
+        body["locationBias"] = dict(circle=dict(center=dict(latitude=bias[0], longitude=bias[1]), radius=30000.0))
+    out = []
+    for s in google_places("/places:autocomplete", body).get("suggestions", []):
+        p = s.get("placePrediction")
+        if not p or not p.get("placeId"):
+            continue
+        f = p.get("structuredFormat") or {}
+        main = (f.get("mainText") or {}).get("text") or (p.get("text") or {}).get("text", "")
+        sub = (f.get("secondaryText") or {}).get("text", "")
+        sub = re.sub(r",?\s*(Brasil|Brazil)$", "", sub).strip(" ,")
+        types = set(p.get("types") or [])
+        out.append(dict(id=p["placeId"], main=main, sub=sub,
+                        kind="street" if "route" in types else
+                        "area" if types and types <= GOOGLE_AREA | {"geocode"} else
+                        "address" if types & {"street_address", "premise", "subpremise"} else "place"))
+        if len(out) == 6:
+            break
+    return out
+
+
+def google_pick(pid, session=None):
+    """The point of one autocomplete result (Place Details, location only). Closes the autocomplete session."""
+    if pid in _pick_cache:
+        return _pick_cache[pid]
+    qs = urllib.parse.urlencode(dict(languageCode="pt-BR", **({"sessionToken": session} if session else {})))
+    loc = google_places(f"/places/{urllib.parse.quote(pid)}?{qs}", fields="location").get("location") or {}
+    out = dict(lat=round(loc["latitude"], 6), lon=round(loc["longitude"], 6))
+    if len(_pick_cache) > 2000:
+        _pick_cache.clear()
+    _pick_cache[pid] = out
     return out
 
 
@@ -1210,7 +1295,14 @@ class Handler(SimpleHTTPRequestHandler):
                 bias = None
                 if "lat" in qs and "lon" in qs:
                     bias = (round(_num(qs, "lat", -35, 6), 1), round(_num(qs, "lon", -75, -34), 1))
-                return self.send_json(200, dict(results=suggest(q, bias) if len(q) >= 3 else []))
+                s = (qs.get("s") or [""])[0]
+                s = s if re.match(r"^[0-9A-Za-z_-]{8,64}$", s) else None
+                return self.send_json(200, dict(results=suggest(q, bias, s) if len(q) >= 3 else []))
+            if u.path == "/pick":
+                pid, s = (qs.get("id") or [""])[0], (qs.get("s") or [""])[0]
+                if not google_key() or not re.match(r"^[0-9A-Za-z_-]{10,300}$", pid):
+                    return self.send_json(404, dict(status="none"))
+                return self.send_json(200, google_pick(pid, s if re.match(r"^[0-9A-Za-z_-]{8,64}$", s) else None))
             if u.path == "/geocode":
                 q = (qs.get("q") or [""])[0].strip()
                 return self.send_json(200, dict(results=geocode(q) if len(q) >= 3 else []))

@@ -38,15 +38,24 @@ $G builds submit --tag "$IMAGE" --machine-type e2-highcpu-8 --timeout 40m .
 # Detectors on a Modal GPU (deploy/modal_detector.py), with this instance's CPU as the fallback. On when the
 # Secret Manager secrets modal-token-id and modal-token-secret exist (MODAL=0 turns it off); see deploy/README.md.
 ENV="RADAR_CACHE=/mnt/cache,OMP_NUM_THREADS=8"
-SECRETS=(--clear-secrets)
+SET=()
 if [[ ${MODAL:-1} != 0 ]] && $G secrets describe modal-token-id >/dev/null 2>&1; then
   for s in modal-token-id modal-token-secret; do
     $G secrets add-iam-policy-binding $s --member serviceAccount:$SA --role roles/secretmanager.secretAccessor >/dev/null
   done
   ENV="$ENV,RADAR_MODAL_APP=radar-detector"
-  SECRETS=(--set-secrets MODAL_TOKEN_ID=modal-token-id:latest,MODAL_TOKEN_SECRET=modal-token-secret:latest)
+  SET+=(MODAL_TOKEN_ID=modal-token-id:latest MODAL_TOKEN_SECRET=modal-token-secret:latest)
 fi
+# Google Maps (street map, place names, addresses, search as you type) when the secret google-maps-api-key
+# exists (GOOGLE=0 turns it off); without it everything runs on OpenStreetMap. See deploy/README.md.
+if [[ ${GOOGLE:-1} != 0 ]] && $G secrets describe google-maps-api-key >/dev/null 2>&1; then
+  $G secrets add-iam-policy-binding google-maps-api-key --member serviceAccount:$SA \
+    --role roles/secretmanager.secretAccessor >/dev/null
+  SET+=(GOOGLE_MAPS_API_KEY=google-maps-api-key:latest)
+fi
+if (( ${#SET[@]} )); then SECRETS=(--set-secrets "$(IFS=,; echo "${SET[*]}")"); else SECRETS=(--clear-secrets); fi
 echo "detectors: $([[ $ENV == *RADAR_MODAL_APP* ]] && echo 'Modal GPU, CPU fallback' || echo 'CPU')"
+echo "maps: $([[ ${SET[*]-} == *GOOGLE* ]] && echo 'Google, OpenStreetMap fallback' || echo 'OpenStreetMap')"
 
 # CPU stays on between requests (--no-cpu-throttling): a scan runs in a background thread while the page polls.
 # One instance at most: scan jobs live in memory and one scan runs at a time.

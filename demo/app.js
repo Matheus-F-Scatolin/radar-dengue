@@ -1482,13 +1482,20 @@
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   });
 
-  // Address search as you type (Photon via /suggest): streets, neighbourhoods, cities and places by name.
+  // Address search as you type (/suggest: Google Places Autocomplete when the server has a key, else Photon):
+  // streets, neighbourhoods, cities and places by name. Google's results come without a point; picking one
+  // asks /pick for it with the same session token, so Google bills the typing and the pick as one session.
   // It waits for a short pause in typing; Enter takes the highlighted or first result. If Photon fails,
   // Enter falls back to /geocode (Nominatim, one request per search). Results belong to the text they were
   // found for (addrQ): once the text changes they are stale, cannot be picked, and Enter searches again and
   // takes the first new result.
   var addrInput = $('#addrInput'), addrList = $('#addrList'), addrReq = 0, addrRes = [], addrT = 0, addrAbort = null, addrDown = false;
-  var addrQ = '', addrPickFirst = false;
+  var addrQ = '', addrPickFirst = false, addrPicking = 0;
+  function newSession() {
+    var a = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  var addrSession = newSession();
   function addrStale() { return addrInput.value.trim() !== addrQ; }
   function gotAddr(q, res) {
     addrQ = q; addrRes = res;
@@ -1588,7 +1595,7 @@
     var run = function () {
       if (!addrRes.length) addrTip('Buscando…', 'searching');
       addrAbort = window.AbortController ? new AbortController() : null;
-      fetch(API + '/suggest?q=' + encodeURIComponent(q) + addrBias(), addrAbort ? { signal: addrAbort.signal } : undefined)
+      fetch(API + '/suggest?q=' + encodeURIComponent(q) + addrBias() + '&s=' + addrSession, addrAbort ? { signal: addrAbort.signal } : undefined)
         .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
         .then(function (b) {
           if (my !== addrReq) return;
@@ -1623,7 +1630,14 @@
     var r = addrRes[i];
     if (!r || addrStale()) return;   // a result for older text: never jump to the wrong place
     buzz(8); closeAddr(); addrInput.blur();
-    chooseSpot(r, r.kind === 'place' ? r.main : 'Endereço encontrado');
+    var via = r.kind === 'place' ? r.main : 'Endereço encontrado';
+    if (r.lat != null) { chooseSpot(r, via); return; }
+    var my = ++addrPicking, s = addrSession;
+    addrSession = newSession();   // the pick ends this session; the next search starts a new one
+    fetch(API + '/pick?id=' + encodeURIComponent(r.id) + '&s=' + s)
+      .then(function (x) { return x.ok ? x.json() : Promise.reject(x.status); })
+      .then(function (p) { if (my === addrPicking) chooseSpot({ lat: p.lat, lon: p.lon }, via); })
+      .catch(function () { if (my === addrPicking) toast('Não foi possível abrir esse lugar. Tente outro resultado ou toque no mapa.'); });
   }
   function hiAddr(nx) {
     var opts = $$('.addr-opt', addrList);

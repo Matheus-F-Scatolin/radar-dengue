@@ -1143,3 +1143,22 @@ footer is now a sheet fixed at the bottom, hidden until "Hack Brasil 2026 · Cr�
 opens it; × , a tap outside or Esc closes it. The page now ends on the last card, with the ring and the card whole.
 Its script is a small classic one in `index.html`, so the sheet works when WebGL fails and `app.js` stops. A laptop
 keeps the footer where it was. The owner checked it on the iPhone.
+
+## Search as you type on Google, and the Google key on Cloud Run (30 Nov 2026)
+
+The owner asked to use Google Maps where it makes sense, with a new key from a collaborator, and for search as you
+type on Google.
+
+- **Search as you type.** `/suggest` now asks Google Places Autocomplete (New) when the server has a key, and
+  Photon when it has none or Google fails. Google's predictions carry no point, so a pick asks the new `/pick`
+  (Place Details, `location` only). The page sends a random session token with the typing and the pick: Google
+  then bills the session as one Place Details Essentials call (10,000 free a month, then US$5 per 1,000) instead
+  of one Autocomplete call per pause in typing.
+- **Deploy.** `deploy.sh` passes the Secret Manager secret `google-maps-api-key` as `GOOGLE_MAPS_API_KEY` when it
+  exists, which turns on what the 23 Nov section moved to Google. Until now the service ran without a key, so the
+  live site was all OpenStreetMap.
+- **Not moved.** The listed places and the health units stay on Overpass, and the walking route on OSRM. Google
+  has no type for scrap yards or tyre shops, its terms forbid showing its places over non-Google imagery, Nearby
+  Search costs US$32 per 1,000 after 5,000 free, and its route optimisation takes 25 stops where a scan has 200.
+- **Open.** Google's logo on the map and "powered by Google" under the search results; the owner chose to add
+  them later.
