@@ -652,7 +652,12 @@
   mapProbe.setAttribute('aria-hidden', 'true');
   mapProbe.style.cssText = 'position:absolute;left:0;top:0;width:0;height:var(--map-h,0px);visibility:hidden;pointer-events:none';
   app.appendChild(mapProbe);
-  function mapHeightEnd() { return (PHONE.matches && mapProbe.offsetHeight) || mapEl.clientHeight; }
+  // A phone on its side puts the confirm, scan and summary maps beside the panel at full height (style.css), so
+  // there --map-h is not the map's height: the summary fitted to a map a third as tall fell back to the plain view.
+  function mapHeightEnd() {
+    var side = LAND.matches && /^(confirm|scan|result)$/.test(S.screen);
+    return (PHONE.matches && !side && mapProbe.offsetHeight) || mapEl.clientHeight;
+  }
   // A camera that shows the box x0..x1, y0..y1 (world units) inside the free part of the map, with room for the
   // pins' dots and the number badges at its edges (FIT_PAD). fit: the camera follows when the map's size changes.
   function fitBox(x0, y0, x1, y1) {
