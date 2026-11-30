@@ -283,6 +283,30 @@
     </div>
   </div>
 
+  <!-- On a phone, before anything else: the scan's aerial image can be too heavy for a phone's browser -->
+  <div class="lowres" id="phoneNote" hidden>
+    <div class="lowres-card" role="alertdialog" aria-modal="true" aria-labelledby="phoneNoteTitle" aria-describedby="phoneNoteMsg">
+      <h2 id="phoneNoteTitle">Melhor no computador</h2>
+      <p id="phoneNoteMsg">A análise roda nos nossos servidores, mas o resultado vem com uma imagem aérea grande, e o navegador do celular pode não dar conta. Recomendamos abrir <b>radardengue.web.app</b> no computador.</p>
+      <div class="row-btns">
+        <button class="btn btn-outline grow" id="phoneNoteGo">Continuar mesmo assim</button>
+        <button class="btn btn-primary grow" id="phoneNoteDemo">Ver o exemplo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- After the phone's browser closed the page (the reload finds the page was never left): say so, do not resume -->
+  <div class="lowres" id="crashNote" hidden>
+    <div class="lowres-card" role="alertdialog" aria-modal="true" aria-labelledby="crashNoteTitle" aria-describedby="crashNoteMsg">
+      <h2 id="crashNoteTitle">O celular não deu conta</h2>
+      <p id="crashNoteMsg">O navegador deste celular fechou a página ao mostrar a imagem aérea do scan. A análise roda nos nossos servidores, mas exibir o resultado pesa para o celular. Abra <b>radardengue.web.app</b> no computador para ver o scan completo.</p>
+      <div class="row-btns">
+        <button class="btn btn-outline grow" id="crashNoteGo">Voltar ao início</button>
+        <button class="btn btn-primary grow" id="crashNoteDemo">Ver o exemplo</button>
+      </div>
+    </div>
+  </div>
+
   <div class="sr" id="live" aria-live="assertive"></div>
 </div>
 
