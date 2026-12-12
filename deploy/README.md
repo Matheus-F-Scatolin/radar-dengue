@@ -122,6 +122,52 @@ grep -m1 '^GOOGLE_MAPS_API_KEY=' ~/.config/radar-dengue/.env | cut -d= -f2- | tr
 bash deploy/deploy.sh                           # sees the secret and passes it to the service
 ```
 
+## Daily caps on the Google APIs
+
+Each Google API the key calls has a daily cap per project, so a leaked key or traffic that gets past the abuse
+limits (`api/README.md`) stops at a known number of billed calls a day. Set on 12 Dec 2026 for
+`radar-dengue-515913`; the per-minute defaults are unchanged. Above a cap Google refuses the call until its quota
+day ends (midnight Pacific time): place names and address search fall back to OpenStreetMap (Nominatim, Photon),
+a place's card keeps the nearest street instead of an address, and the Google street map shows no new tiles.
+
+| API | Metric, daily limit (`1/d/{project}`) | Cap | Google's default | What one use costs |
+|---|---|---|---|---|
+| Map Tiles API | `tile.googleapis.com/twodtiles` | 25,000 | 100,000 | One map view asks 20 to 40 tiles through `/gmap/`, panning and zooming more; the browser keeps each for an hour. A visit that opens a few scans takes a few hundred to about a thousand. |
+| Geocoding API | `geocoding-backend.googleapis.com/billable_default` | 5,000 | unlimited | One per new point named (`/place`, cached per rounded point), one per address search fallback (`/geocode`, cached), one per place whose card shows (`/address`, stored with the scan). The 11 scans cached locally on 12 Dec 2026 list 16 to 148 places, about 40 in the middle. |
+| Places API (New), Autocomplete | `places.googleapis.com/AutocompletePlacesRequest` | 5,000 | unlimited | The page asks `/suggest` 250 ms after the last key, so a typed address takes about 5 to 15. |
+| Places API (New), Place Details | `places.googleapis.com/GetPlaceRequest` | 1,000 | unlimited | One per picked suggestion (`/pick`), cached per place id. |
+
+So a day holds about 25 visits that pan the street map, 30 scans with every card opened, and a few hundred
+searches: more than judging needs, and far below what the abuse limits alone would let through (`/gmap/` allows
+1,500 tiles a minute in all). Raise a cap the same way if a day of real use hits it.
+
+The Cloud Quotas API (`gcloud beta quotas preferences`) is not enabled in the project, so the caps were set as
+Service Usage consumer overrides, which needs only the Service Usage API. Google refuses a cut of more than 10%
+unless that one check is skipped (`forceOnly=LIMIT_DECREASE_PERCENTAGE_TOO_HIGH`); the check against cutting below
+current use still runs.
+
+```bash
+T=$(gcloud auth print-access-token); P=projects/radar-dengue-515913
+H=(-H "Authorization: Bearer $T" -H "x-goog-user-project: radar-dengue-515913" -H "Content-Type: application/json")
+cap() {   # service, metric, daily value
+  curl -s -X POST "${H[@]}" -d "{\"overrideValue\":\"$3\"}" \
+    "https://serviceusage.googleapis.com/v1beta1/$P/services/$1/consumerQuotaMetrics/${2//\//%2F}/limits/%2Fd%2Fproject/consumerOverrides?forceOnly=LIMIT_DECREASE_PERCENTAGE_TOO_HIGH"
+}
+cap tile.googleapis.com              tile.googleapis.com/twodtiles                      25000
+cap geocoding-backend.googleapis.com geocoding-backend.googleapis.com/billable_default  5000
+cap places.googleapis.com            places.googleapis.com/AutocompletePlacesRequest    5000
+cap places.googleapis.com            places.googleapis.com/GetPlaceRequest              1000
+# check: effective daily limits and overrides
+curl -s "${H[@]}" "https://serviceusage.googleapis.com/v1beta1/$P/services/places.googleapis.com/consumerQuotaMetrics?view=FULL"
+```
+
+A cap that already exists is changed with `PATCH` on its `.../consumerOverrides/<id>` (the id is in the check's
+output) and removed with `DELETE`. With the gcloud alpha component installed, the same is
+`gcloud alpha services quota update --consumer=projects/radar-dengue-515913 --service=tile.googleapis.com
+--metric=tile.googleapis.com/twodtiles --unit='1/d/{project}' --value=25000 --force`. In the console:
+APIs & Services, the API (Map Tiles API, Geocoding API, Places API (New)), Quotas & System Limits, filter by
+"per day", then edit the row and enter the cap.
+
 ## Limits
 
 - Esri World Imagery is for the prototype (`AGENTS.md`). A public URL lets anyone start scans; scans run one at a
