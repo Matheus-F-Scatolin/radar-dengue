@@ -1,5 +1,6 @@
 // Built by api/build_example.py. Do not edit by hand.
 window.DEMO = {
+ "built": "2026-11-19",
  "v": 5,
  "place": {
   "name": "Venda Nova",
