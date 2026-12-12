@@ -54,7 +54,7 @@ the example and a live scan have the same shape. It replaced `demo/prep.py` (the
 | GET | `/place?lat=&lon=` | Neighbourhood, city and state for a point, plus `where`: `br` (a place in Brazil), `abroad` or `sea` (Nominatim names no town or district, as for open water). The demo warns and blocks the scan on the confirm screen for `abroad` and `sea`. |
 | GET | `/scans/<key>/<file>` | `aerial.jpg` (4096 px), `aerial-2k.jpg` (2048 px, for phones), `heat.png`, `low.png` or `crops/<id>.jpg` of a finished scan. |
 | GET | `/care?lat=&lon=` | Health units within 3 km of the point (rounded like a scan): hospitals, UPAs, emergency rooms and basic health units from OpenStreetMap, nearest first, up to 20: `{units: [{name, kind, lat, lon, public, emergency}], radius_m, source}`. `kind` is one of `upa`, `ps`, `ubs`, `hospital`. Cached in `api/cache/care/`. Private clinics and unnamed places are left out. When overpass-api.de fails or times out, the mirrors in `CARE_MIRRORS` are tried once each (2 min budget); `502` only when all fail. The lookup runs in a background thread: while it runs the answer is `202 {status: "pending"}` and the page asks again every 3 s, so no request waits on Overpass (Firebase Hosting, in front of the service, cuts requests at 60 s). A failure is reported once with `502`; the next request starts a fresh lookup. |
-| GET | `/health` | `{ok: true, google, client, xff}`: whether a Google key is set, which rule picked the client for the limits (`socket`, `direct`, `cdn`, `pinned`) and how many `X-Forwarded-For` entries the request had. Never an address. |
+| GET | `/health` | `{ok: true, google, client, xff, commit, detector}`: `detector` says how pools and water tanks are found: `rf-detr` (models loaded here), `loading` (start-up warm-up), `not-loaded` (the first scan loads them), `colour-fallback` (weights missing or failed: the colour rule), `modal` (the GPU on Modal, this process as fallback). Also whether a Google key is set, which rule picked the client for the limits (`socket`, `direct`, `cdn`, `pinned`) and how many `X-Forwarded-For` entries the request had. Never an address. |
 
 The demo JSON has the same shape as `window.DEMO` in `demo/shared/data.js`, plus `key`, `route` and
 `context.error`. `overlays.heat` or `overlays.low` is `null` when that layer could not be built.
@@ -167,6 +167,10 @@ address.
   once then 2 a second per client, 600 a minute in all. `/gmap/`: 600 then 10 a second per client, 1,500 a minute
   in all. The page waits 250 ms after the last key before it asks `/suggest`, so typing stays far below. `q` is at
   most 200 characters (`400` above).
+- **Health units and routes.** A new `/care` lookup (not a cached answer, not a poll of a running one) is refused
+  with `429` when 8 are already running, after 20 from one client in a minute, or after 120 in all in a minute.
+  `POST /route` counts only when the route is not cached yet: 30 a minute per client, 200 in all. Its start and
+  stops must be finite `[lat, lon]` pairs in range (`400` otherwise).
 - **Origins.** `Access-Control-Allow-Origin` echoes only the public site, its `firebaseapp.com` twin, the run.app
   address, `localhost:8765`, `127.0.0.1:8765`, a page on the request's own host, and the origins in
   `RADAR_ORIGINS` (comma-separated). The costly endpoints (the ones above, `/scan`, `/care`, `POST /route`) answer
@@ -174,8 +178,9 @@ address.
   with neither header (curl, scripts) pass and meet the per-client limits.
 - **Who a client is.** Only the `X-Forwarded-For` entries the platform appends count: the rightmost on a direct
   request to run.app, the one left of Firebase Hosting's CDN hop through the public address (the CDN is recognised by
-  Fastly's and Google's front-end ranges or its `Fastly-Client-IP` header). A direct caller can fake that header and
-  pick its own key; the limits in all are what no header changes. `RADAR_CLIENT_HOPS=k` pins the client to the entry
+  Fastly's and Google's front-end ranges; only then may `Fastly-Client-IP` supply the value). The CDN branch is taken
+  on the rightmost entry alone, so a direct caller who sends a forged `Fastly-Client-IP` or `X-Forwarded-For` is
+  still keyed on its real hop; the limits in all are what no header changes. `RADAR_CLIENT_HOPS=k` pins the client to the entry
   k places left of the rightmost. IPv6 clients count per /64. People behind one address (an office, a venue's
   Wi-Fi) share its per-client limits.
 

@@ -39,6 +39,9 @@ class LimitsTest(unittest.TestCase):
         cls.saved = {k: getattr(server, k) for k in ("CACHE", "where_refused", "suggest", "geocode", "place_name",
                                                        "route_cached", "google_key", "SCAN_ACTIVE_MAX")}
         cls.saved_run = server.Job.run
+        cls.saved_care_units = server._care_units
+        cls.care_gate = threading.Event()   # a care lookup stays running until the test sets it
+        server._care_units = lambda lat, lon, key: cls.care_gate.wait(10)   # never Overpass
         server.CACHE = Path(cls.tmp)
         server.where_refused = lambda lat, lon: None
         server.suggest = lambda q, bias=None, session=None: [dict(lat=-19.8, lon=-43.9, main="Rua Teste", sub="", kind="street")]
@@ -58,6 +61,7 @@ class LimitsTest(unittest.TestCase):
         for k, v in cls.saved.items():
             setattr(server, k, v)
         server.Job.run = cls.saved_run
+        server._care_units = cls.saved_care_units
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def setUp(self):
@@ -69,6 +73,11 @@ class LimitsTest(unittest.TestCase):
         FakeRun.mode = "hold"
         server.SCAN_ACTIVE_MAX = self.saved["SCAN_ACTIVE_MAX"]
         server.Handler.allow_file = False
+        self.care_gate.clear()
+        with server._care_jobs_lock:
+            server._care_jobs.clear()
+        server._care_cache._d.clear()
+        server._route_cache._d.clear()
         for p in Path(self.tmp).iterdir():
             shutil.rmtree(p, ignore_errors=True)
 
@@ -324,7 +333,8 @@ class LimitsTest(unittest.TestCase):
         self.assertEqual(who("203.0.113.7, 151.101.10.1"), ("203.0.113.7", "cdn"))          # Firebase Hosting
         self.assertEqual(who("6.6.6.6, 203.0.113.7, 151.101.10.1"), ("203.0.113.7", "cdn"))
         self.assertEqual(who("203.0.113.7, 151.101.10.1, 35.191.3.4"), ("203.0.113.7", "cdn"))
-        self.assertEqual(who("203.0.113.7, 66.249.1.1", Fastly_Client_IP="203.0.113.7"), ("203.0.113.7", "cdn"))
+        # Fastly-Client-IP alone never makes a request look like it came through the CDN: the last hop decides
+        self.assertEqual(who("203.0.113.7, 66.249.1.1", Fastly_Client_IP="203.0.113.7"), ("66.249.1.1", "direct"))
         self.assertEqual(who("151.101.10.1", Fastly_Client_IP="203.0.113.7"), ("203.0.113.7", "cdn"))
         self.assertEqual(who("2001:db8:1:2:aaaa::1")[0], "2001:db8:1:2::/64")
         self.assertEqual(who("garbage, nonsense"), ("invalid", "direct"))
@@ -334,11 +344,132 @@ class LimitsTest(unittest.TestCase):
         finally:
             del os.environ["RADAR_CLIENT_HOPS"]
 
+    def test_forged_cdn_headers_on_a_direct_request(self):
+        # Straight to the service (no CDN hop): whatever the client writes in X-Forwarded-For and Fastly-Client-IP,
+        # the key is the entry the platform appended (rightmost) or, without the header, the socket peer.
+        m = Message()
+        m["X-Forwarded-For"] = "6.6.6.6, 151.101.10.1, 203.0.113.7"
+        m["Fastly-Client-IP"] = "6.6.6.6"
+        self.assertEqual(server.client_of(m, "35.191.0.9"), ("203.0.113.7", "direct"))
+        m = Message()
+        m["Fastly-Client-IP"] = "6.6.6.6"
+        self.assertEqual(server.client_of(m, "198.51.100.4"), ("198.51.100.4", "socket"))
+        # over HTTP, through the real handler: a forged pair does not move the request to another client's bucket
+        a = {"X-Forwarded-For": "6.6.6.6, 203.0.113.60", "Fastly-Client-IP": "6.6.6.6"}
+        self.assertEqual(self.get("/suggest?q=rua", a)[0], 200)
+        self.assertLess(self.tokens("search", "203.0.113.60"), server.SEARCH_LIMITS["client"][0] - 0.5)
+        self.assertEqual(self.tokens("search", "6.6.6.6"), server.SEARCH_LIMITS["client"][0])
+        st, _, body = self.get("/health", a)
+        self.assertEqual(body["client"], "direct")
+
+    # ---------- /care: health units ----------
+
+    def care(self, i=0, client="203.0.113.70"):
+        return self.get(f"/care?lat={-19.8 - i * 0.01:.3f}&lon=-43.900", {"X-Forwarded-For": client})
+
+    def release_care(self):
+        """Let every running lookup end, and wait until they have."""
+        self.care_gate.set()
+        for _ in range(250):
+            with server._care_jobs_lock:
+                if not any(v == "running" for v in server._care_jobs.values()):
+                    break
+            time.sleep(0.02)
+        self.care_gate.clear()
+
+    def exhaust(self, name, client):
+        b, now = server.LIMITS[name]["client"], time.monotonic()
+        for _ in range(b.n):
+            b.take(client, now)
+
+    def test_care_limit_only_on_new_lookups(self):
+        n = server.CARE_LIMITS["client"][0]
+        self.assertEqual(self.care(0)[0], 202)                          # a new lookup: counted
+        self.assertAlmostEqual(self.tokens("care", "203.0.113.70"), n - 1, places=1)
+        self.assertEqual(self.care(0)[0], 202)                          # a poll of the running lookup: not counted
+        self.assertAlmostEqual(self.tokens("care", "203.0.113.70"), n - 1, places=1)
+        lat, lon = server.round_point(-19.81, -43.9)
+        server._care_cache[f"{lat:.{server.ROUND}f}_{lon:.{server.ROUND}f}"] = dict(units=[])
+        self.exhaust("care", "203.0.113.70")
+        st, r, body = self.care(2)                                      # a new point past the limit
+        self.assertEqual((st, body["status"]), (429, "busy"))
+        self.assertTrue(r.getheader("Retry-After"))
+        self.assertEqual(self.care(1)[0], 200)                          # cached: never refused
+        self.assertEqual(self.care(0)[0], 202)                          # polling the running one: never refused
+        self.assertEqual(self.care(2, client="203.0.113.71")[0], 202)   # another client
+        self.release_care()
+
+    def test_care_running_cap(self):
+        cap = server.CARE_RUNNING_MAX
+        for i in range(cap):
+            self.assertEqual(self.care(i, client=f"203.0.113.{80 + i}")[0], 202, i)
+        st, _, body = self.care(cap, client="203.0.113.99")
+        self.assertEqual((st, body["status"]), (429, "busy"))
+        self.assertEqual(self.tokens("care", "203.0.113.99"), server.CARE_LIMITS["client"][0])   # not counted
+        self.assertEqual(self.care(0, client="203.0.113.99")[0], 202)   # a poll of a running one still answers
+        self.release_care()   # the lookups end (with nothing cached): room again
+        self.assertEqual(self.care(cap, client="203.0.113.99")[0], 202)
+        self.release_care()
+
+    # ---------- /route ----------
+
+    def post_route(self, start, stops, client="203.0.113.90"):
+        body = json.dumps(dict(start=start, stops=stops)).encode()
+        return self.post_raw({"Content-Length": str(len(body)), "X-Forwarded-For": client}, body)
+
+    def test_route_limit_only_on_a_miss(self):
+        calls = []
+
+        def fake_route(start, stops):
+            calls.append(1)
+            return dict(source="test", order=list(range(len(stops))), legs=[])
+        saved = server.street_route, server.route_cached
+        server.street_route, server.route_cached = fake_route, self.saved["route_cached"]
+        try:
+            n = server.ROUTE_LIMITS["client"][0]
+            self.assertEqual(self.post_route([-19.8, -43.9], [[-19.801, -43.901]]), 200)
+            self.assertAlmostEqual(self.tokens("route", "203.0.113.90"), n - 1, places=1)
+            self.assertEqual(self.post_route([-19.8, -43.9], [[-19.801, -43.901]]), 200)   # cached: not counted
+            self.assertAlmostEqual(self.tokens("route", "203.0.113.90"), n - 1, places=1)
+            self.assertEqual(len(calls), 1)
+            self.exhaust("route", "203.0.113.90")
+            self.assertEqual(self.post_route([-19.8, -43.9], [[-19.802, -43.902]]), 429)   # a new route
+            self.assertEqual(self.post_route([-19.8, -43.9], [[-19.801, -43.901]]), 200)   # the cached one
+            self.assertEqual(self.post_route([-19.8, -43.9], [[-19.802, -43.902]], client="203.0.113.91"), 200)
+            self.assertEqual(len(calls), 2)
+        finally:
+            server.street_route, server.route_cached = saved
+
+    def test_route_rejects_bad_points(self):
+        ok = [-19.8, -43.9]
+        for start, stops in (([float("nan"), -43.9], [ok]), (ok, [[-19.8, float("inf")]]), ([91, 0], [ok]),
+                             (ok, [[0, 181]]), ([-19.8], [ok]), (ok, [["a", 0]])):
+            with self.subTest(start=start, stops=stops):
+                body = json.dumps(dict(start=start, stops=stops)).encode()   # NaN and Infinity as Python writes them
+                self.assertEqual(self.post_raw({"Content-Length": str(len(body))}, body), 400)
+        self.assertEqual(self.post_route(ok, [ok]), 200)
+
     def test_health_shows_header_shape_without_addresses(self):
         st, _, body = self.get("/health", {"X-Forwarded-For": "203.0.113.7, 151.101.10.1"})
         self.assertEqual(st, 200)
         self.assertEqual((body["client"], body["xff"]), ("cdn", 2))
         self.assertNotIn("203.0.113.7", json.dumps(body))
+
+    def test_health_says_where_detection_runs(self):
+        values = {"rf-detr", "colour-fallback", "loading", "not-loaded", "modal"}
+        self.assertIn(self.get("/health")[2]["detector"], values)
+        saved = server.scanner.MODAL_APP, server.scanner._DETECTOR, server._detector_here[0]
+        try:
+            server.scanner.MODAL_APP, server.scanner._DETECTOR = "", object()
+            self.assertEqual(self.get("/health")[2]["detector"], "rf-detr")
+            server.scanner._DETECTOR, server._detector_here[0] = None, "colour-fallback"
+            self.assertEqual(self.get("/health")[2]["detector"], "colour-fallback")
+            server._detector_here[0] = "loading"
+            self.assertEqual(self.get("/health")[2]["detector"], "loading")
+            server.scanner.MODAL_APP = "radar-detector"
+            self.assertEqual(self.get("/health")[2]["detector"], "modal")
+        finally:
+            server.scanner.MODAL_APP, server.scanner._DETECTOR, server._detector_here[0] = saved
 
 
 if __name__ == "__main__":

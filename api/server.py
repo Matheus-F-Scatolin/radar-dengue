@@ -19,7 +19,8 @@ Privacy: points are rounded to 3 decimals (~110 m) before anything else happens;
 what gets scanned, cached on disk and sent to other services. Request logs never include the query string.
 
 Limits (see "abuse limits" below): radius 500 or 580 only; new scans per client, in all and at once; search, place
-and map-tile requests per client and in all; cross-site browser requests to the costly endpoints get 403.
+and map-tile requests per client and in all; new health-unit lookups per client, in all and at once; routes not
+cached yet per client and in all; cross-site browser requests to the costly endpoints get 403.
 
 Errors: a bad parameter is 400, another service that fails (Google, Overpass, OSRM, Nominatim, Photon, Esri) is 502,
 anything else is a bug here and 500. Every response carries the security headers (security_headers below); static
@@ -318,11 +319,13 @@ def _care_overpass(q):
     raise UpstreamError(f"overpass: {err}")
 
 
-def care_status(lat, lon):
+def care_status(lat, lon, admit=None):
     """(HTTP code, body) for the health units near a rounded point. 200 with the list when it is known; otherwise
     202 while a background thread asks Overpass, which can take close to a minute. The page polls, so no request
     waits on Overpass: Firebase Hosting, in front of the service, cuts any request at 60 s. A failed lookup is
-    reported once with 502; the next request starts a fresh one. Cached in memory and in api/cache/care/."""
+    reported once with 502; the next request starts a fresh one. Cached in memory and in api/cache/care/.
+    Only a new lookup is limited: above CARE_RUNNING_MAX running lookups it is a 429, and admit() (None to go
+    ahead, else a (code, body) refusal) is asked last. Cached answers and polls of a running lookup never are."""
     key = f"{lat:.{ROUND}f}_{lon:.{ROUND}f}"
     known = _care_cache.get(key)
     if known is not None:
@@ -337,6 +340,12 @@ def care_status(lat, lon):
             del _care_jobs[key]
             return 502, dict(status="error", message="Um serviço externo não respondeu.")
         if state is None:
+            if sum(v == "running" for v in _care_jobs.values()) >= CARE_RUNNING_MAX:
+                log("limit: care refused (running)")
+                return busy(BUSY_MSG, 30)
+            no = admit() if admit else None
+            if no:
+                return no
             _care_jobs[key] = "running"
             threading.Thread(target=_care_job, args=(lat, lon, key), daemon=True).start()
     return 202, dict(status="pending")
@@ -581,8 +590,17 @@ def street_route(start, stops):
 _route_cache = LRU(64)   # route of up to 400 stops with its leg paths: can reach a few MB
 
 
+def _route_key(start, stops):
+    return hashlib.sha1(json.dumps([start, stops]).encode()).hexdigest()
+
+
+def route_known(start, stops):
+    """Whether route_cached() has this route already: only a miss asks OSRM, so only a miss is limited."""
+    return _route_key(start, stops) in _route_cache
+
+
 def route_cached(start, stops):
-    h = hashlib.sha1(json.dumps([start, stops]).encode()).hexdigest()
+    h = _route_key(start, stops)
     out = _route_cache.get(h)
     if out is None:
         out = _route_cache[h] = street_route(start, stops)
@@ -1367,6 +1385,12 @@ SEARCH_LIMITS = dict(client=(120, 60), all=(600, 60))
 # Map tiles through /gmap/: one view asks 20 to 40 at once, panning and zooming many more; the browser keeps each
 # for an hour.
 GMAP_LIMITS = dict(client=(600, 60), all=(1500, 60))
+# Health units near a point (/care): one new lookup per scan, each up to a few Overpass requests in the background.
+# Polls of a running lookup and cached answers are never counted. At most CARE_RUNNING_MAX run at once.
+CARE_LIMITS = dict(client=(20, 60), all=(120, 60))
+CARE_RUNNING_MAX = 8
+# Walking routes (POST /route): one OSRM request (more for over 100 stops) per route not already cached here.
+ROUTE_LIMITS = dict(client=(30, 60), all=(200, 60))
 FRESH_MIN_AGE_S = 3600           # fresh=1 on a scan with every step done waits this long (fresh_allowed)
 JOB_KEEP_S = 3600                # a finished job is forgotten after this long (prune_jobs)
 QUERY_MAX = 200                  # characters of a search query
@@ -1404,7 +1428,8 @@ class Bucket:
 
 LIMIT_LOCK = threading.Lock()
 LIMITS = {name: {k: Bucket(*v) for k, v in spec.items()}
-          for name, spec in (("scan", SCAN_LIMITS), ("search", SEARCH_LIMITS), ("gmap", GMAP_LIMITS))}
+          for name, spec in (("scan", SCAN_LIMITS), ("search", SEARCH_LIMITS), ("gmap", GMAP_LIMITS),
+                             ("care", CARE_LIMITS), ("route", ROUTE_LIMITS))}
 
 
 def busy(message, retry_s):
@@ -1432,11 +1457,12 @@ def take_limit(name, client):
 # requests to the run.app address therefore carry the client in the rightmost entry. Through Firebase Hosting the
 # connection comes from Hosting's CDN (Fastly: the live site answers with x-served-by: cache-..., x-timer), which
 # appends the client first, so the header ends "<client>, <Hosting's egress>". Hosting's egress is recognised by
-# address (Fastly's published ranges, Google's front-end ranges) or by the Fastly-Client-IP header the CDN adds;
-# then the entry left of it is the client, skipping any further CDN hops. A direct caller can fake that header to
-# pick its own key: the global buckets above are the limit no header changes. RADAR_CLIENT_HOPS=k (an integer) pins
-# the choice to the entry k places left of the rightmost, once the deployed header shape is known (/health shows
-# it without any address). An IPv6 client is keyed by its /64.
+# address only (Fastly's published ranges, Google's front-end ranges), never by a header: a direct caller can send
+# any header, Fastly-Client-IP included, but not the rightmost entry. Then the entry left of it is the client,
+# skipping any further CDN hops; Fastly-Client-IP is read only when no entry is left. Someone who connects through
+# a CDN address of their own can still pick a key: the global buckets above are the limit no header changes.
+# RADAR_CLIENT_HOPS=k (an integer) pins the choice to the entry k places left of the rightmost, once the deployed
+# header shape is known (/health shows it without any address). An IPv6 client is keyed by its /64.
 PROXY_NETS = [ipaddress.ip_network(n) for n in (
     # Fastly, https://api.fastly.com/public-ip-list (read 12 Dec 2026)
     "23.235.32.0/20", "43.249.72.0/22", "90.98.0.0/17", "90.98.128.0/18", "103.244.50.0/24", "103.245.222.0/23",
@@ -1469,7 +1495,7 @@ def client_of(headers, peer):
         ip, how = _ip(peer or ""), "socket"
     elif os.environ.get("RADAR_CLIENT_HOPS", "").isdigit():
         ip, how = xff[max(0, len(xff) - 1 - int(os.environ["RADAR_CLIENT_HOPS"]))], "pinned"
-    elif _is_proxy(xff[-1]) or headers.get("Fastly-Client-IP"):
+    elif _is_proxy(xff[-1]):   # the platform's own entry, which the client cannot write
         i = len(xff) - 2
         for _ in range(3):   # further CDN hops (an edge and a shield), if any
             if i > 0 and _is_proxy(xff[i]):
@@ -1663,6 +1689,11 @@ def _num(qs, name, lo, hi):
     return v
 
 
+def _point_ok(p):
+    """A [lat, lon] pair of finite numbers on the globe (POST /route)."""
+    return len(p) == 2 and all(math.isfinite(v) for v in p) and -90 <= p[0] <= 90 and -180 <= p[1] <= 180
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = "RadarDengue/0.1"
 
@@ -1771,8 +1802,14 @@ class Handler(SimpleHTTPRequestHandler):
 
     def send_head(self):
         """A static file: its cache policy (static_cache), and the gzipped body when the browser takes it. The rest
-        (404, the 301 to add a "/", 304 from If-Modified-Since, headers) is the standard handler's."""
+        (404, 304 from If-Modified-Since, headers) is the standard handler's; the 301 that adds a "/" is redirect()."""
         path, url = self.translate_path(self.path), urllib.parse.urlsplit(self.path).path
+        if ".." in urllib.parse.unquote(url).replace("\\", "/").split("/"):   # e.g. /demo/..%2f..%2fapi/server.py
+            self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+            return None
+        if os.path.isdir(path) and not url.endswith("/"):   # the standard handler's 301, as a path (redirect)
+            self.redirect(301, url + "/", urllib.parse.urlsplit(self.path).query)
+            return None
         if os.path.isdir(path) and url.endswith("/"):
             path = os.path.join(path, "index.html")   # what the standard handler serves for a folder
         if os.path.isfile(path) and not self.static_ok(path):
@@ -1851,6 +1888,16 @@ class Handler(SimpleHTTPRequestHandler):
         log(f"{where} failed: {type(ex).__name__}{at}")
         return self.send_json(500, dict(status="error", message="Algo deu errado do nosso lado. Tente de novo em instantes."))
 
+    def redirect(self, code, to, query=""):
+        """A redirect within this site. Location is always a path on the same host ("/..."), never an absolute URL
+        built from the Host header, so no answer sends a browser to the service's run.app address."""
+        if not to.startswith("/") or to.startswith(("//", "/\\")):
+            return self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+        self.send_response(code)
+        self.send_header("Location", to + ("?" + query if query else ""))
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_OPTIONS(self):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -1860,12 +1907,9 @@ class Handler(SimpleHTTPRequestHandler):
         u = urllib.parse.urlsplit(self.path)
         qs = urllib.parse.parse_qs(u.query)
         if u.path == self.OLD_LANDING or u.path.startswith(self.OLD_LANDING + "/"):
-            to = self.LANDING + u.path[len(self.OLD_LANDING):].lstrip("/") + ("?" + u.query if u.query else "")
-            self.send_response(302)
-            self.send_header("Location", to)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
+            return self.redirect(302, self.LANDING + u.path[len(self.OLD_LANDING):].lstrip("/"), u.query)
+        if u.path + "/" in dict(self.MOUNTS):   # /demo and /landing: the folder, with its "/"
+            return self.redirect(301, u.path + "/", u.query)
         gmap = u.path.startswith("/gmap/")
         if (u.path in COSTLY_PATHS or gmap) and self.cross_site():
             return self.send_json(403, dict(status="forbidden", message="Origem não permitida."))
@@ -1911,13 +1955,14 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(200, dict(results=geocode(q) if len(q) >= 3 else []))
             if u.path == "/care":
                 lat, lon = round_point(_num(qs, "lat", -35, 6), _num(qs, "lon", -75, -34))
-                return self.send_json(*care_status(lat, lon))
+                client = self.client()[0]
+                return self.send_json(*care_status(lat, lon, admit=lambda: take_limit("care", client)))
             if u.path == "/health":
                 # client: which X-Forwarded-For rule picked the client (client_of), xff: how many entries the header
                 # had; never an address. Shows the deployed header shape, e.g. after a change in front of the service.
                 xff = [e for e in ",".join(self.headers.get_all("X-Forwarded-For") or []).split(",") if e.strip()]
                 return self.send_json(200, dict(ok=True, google=bool(google_key()), client=self.client()[1], xff=len(xff),
-                                                commit=commit()))
+                                                detector=detector_status(), commit=commit()))
             if u.path.startswith("/gmap/"):
                 return self.send_gmap(u.path[len("/gmap/"):])
             if u.path == "/context":
@@ -1955,8 +2000,14 @@ class Handler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(n))
             start = [round(float(v), 6) for v in body["start"]][:2]
             stops = [[round(float(p[0]), 6), round(float(p[1]), 6)] for p in body["stops"]][:400]
+            if not all(_point_ok(p) for p in [start] + stops):
+                raise ValueError("point")
         except Exception:
             return self.send_json(400, dict(status="error", message="Pedido de rota inválido."))
+        if not route_known(start, stops):   # only a route not cached yet asks OSRM
+            no = take_limit("route", self.client()[0])
+            if no:
+                return self.send_json(*no)
         try:
             return self.send_json(200, route_cached(start, stops))
         except Exception as ex:
@@ -2039,12 +2090,39 @@ def _warm_pysheds():
         log(f"pysheds not loaded ({type(ex).__name__})")
 
 
+# Where a scan's pool and water-tank detection runs, for /health and the start-up log: "modal" (RADAR_MODAL_APP set:
+# a Modal GPU, with this process as the fallback), "rf-detr" (the trained detectors are loaded here), "loading"
+# (the start-up warm-up is loading them), "colour-fallback" (they could not be loaded: scans use the colour rule),
+# "not-loaded" (no warm-up ran; the first scan loads them). Read from state that exists; never loads a model.
+_detector_here = ["not-loaded"]
+
+
+def detector_here():
+    if scanner._DETECTOR is not None:
+        return "rf-detr"
+    weights = all((r / "checkpoint_best_total.pth").exists() for r in scanner.DETECTOR_RUNS)
+    if _detector_here[0] == "not-loaded" and not weights:
+        return "colour-fallback"   # no weights (scanner/detector/get_weights.sh): a load could only fail
+    return _detector_here[0]
+
+
+def detector_status():
+    return "modal" if scanner.MODAL_APP else detector_here()
+
+
+def _detector_log():
+    here = detector_here()
+    log(f"detector: modal (here as fallback: {here})" if scanner.MODAL_APP else f"detector: {here}")
+
+
 def _warm_detector():
     try:
         scanner.detector_model()
-        log("detector models loaded")
-    except Exception as ex:
-        log(f"detector models not loaded ({type(ex).__name__}); scans fall back to the colour rule")
+        _detector_here[0] = "rf-detr"
+    except (Exception, SystemExit) as ex:   # infer.load_run exits on a missing file
+        _detector_here[0] = "colour-fallback"
+        log(f"detector models not loaded ({type(ex).__name__})")
+    _detector_log()
 
 
 def warm_models():
@@ -2056,6 +2134,8 @@ def warm_models():
     registers, area context) and only blocks in scan.run_detector(), on detector_model()'s own lock, if the
     models are still loading when its mosaic is ready.
     """
+    _detector_here[0] = "loading"
+    _detector_log()
     for target in (_warm_pysheds, _warm_detector):
         threading.Thread(target=target, daemon=True).start()
 
