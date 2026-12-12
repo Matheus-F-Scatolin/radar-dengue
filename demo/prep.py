@@ -20,7 +20,7 @@ from pyproj import Transformer
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scanner"))
 from context import RES, context  # noqa: E402
-from scan import global_ll, global_px, mosaic  # noqa: E402
+from scan import MOSAIC_MARGIN_M, global_ll, global_px, mosaic  # noqa: E402
 
 OUT = ROOT / "demo" / "shared"
 (OUT / "crops").mkdir(parents=True, exist_ok=True)
@@ -47,7 +47,7 @@ KINDS = {
 
 im, ox, oy, _ = mosaic(lat, lon, r, z)
 gx_c, gy_c = global_px(lat, lon, z)
-half = int((r + 60) / mpp)  # aerial square: 2 x 560 m
+half = int((r + MOSAIC_MARGIN_M) / mpp)  # aerial square: 2 x 560 m, inside the mosaic
 x0, y0 = int(gx_c - ox - half), int(gy_c - oy - half)
 square = im[y0:y0 + 2 * half, x0:x0 + 2 * half]
 SIZE = 2048

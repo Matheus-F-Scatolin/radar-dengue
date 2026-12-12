@@ -50,6 +50,7 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 - `/` redirects to the landing page, <http://localhost:8765/landing/>; its buttons open the demo at
   `/demo/`. A plain static server shows the page, but the demo then has no API.
 
+- Tests (no network): `.venv/bin/python -m unittest discover -s api -p 'test_*.py'`.
 - Scans are cached in `api/cache/` (gitignored). Bump the data version when the scan output changes, so old
   cached scans run again.
 - Google Maps: with `GOOGLE_MAPS_API_KEY` (the repo's `.env`, gitignored; on Cloud Run the secret
