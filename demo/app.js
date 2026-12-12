@@ -1360,6 +1360,7 @@
     // Choosing a spot shows the plain image: the last scan's heat and low-ground layers belong to that scan.
     if (name === 'entry' || name === 'picker' || name === 'confirm') { setLayer('heat', false); setLayer('low', false); }
     app.setAttribute('data-screen', name);
+    $('.topbar .persona').hidden = name === 'entry';   // the start screen has its own switch; text extractors read one
     if (D === EXAMPLE) setAerial(aerialUrl(BASE, D.image.src));   // leaving the start screen: the full image
     setAttrib();
     $$('.screen').forEach(function (s) {
@@ -1608,12 +1609,12 @@
   // On a phone the field moves to the top while it has focus and the results open below it, in the space
   // above the keyboard. A list opening upwards from a field at the bottom made Safari pan the page to show
   // the field, and a drag on the list then panned the page or picked a result instead of scrolling.
-  var entryEl = $('#s-entry'), phoneQ = window.matchMedia('(max-width: 959px)');
+  var entryEl = $('#s-entry'), entryScroll = $('#entryScroll'), phoneQ = window.matchMedia('(max-width: 959px)');
   function searching() { return entryEl.classList.contains('searching'); }
   function startSearch() {
     if (!phoneQ.matches) return;
     entryEl.classList.add('searching');
-    window.scrollTo(0, 0);
+    window.scrollTo(0, 0); entryScroll.scrollTop = 0;
   }
   function endSearch() { entryEl.classList.remove('searching'); }
   if (window.visualViewport) {
@@ -1762,6 +1763,11 @@
   $('#pickMap').addEventListener('click', function () { buzz(6); go('picker'); });
   function useExample() { chooseSpot(EXAMPLE.center, 'Exemplo', true); }
   $('#tryExample').addEventListener('click', function () { buzz(8); useExample(); });
+  // Below the start screen's fold: scrolled to in place, so the hash (which names the screens) is left alone
+  $('.entry-more-link').addEventListener('click', function (e) {
+    e.preventDefault();
+    $('#sobre').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
+  });
   $('#pickGo').addEventListener('click', function () {
     buzz(8);
     var p = S.pick || { x: S.cam.cx, y: S.cam.cy };
@@ -3259,6 +3265,8 @@
   }
 
   /* ---------- Persona ---------- */
+  // The other persona's words are hidden from screen readers and text extractors too, not only from sight
+  function syncPersonaText() { $$('[data-for]').forEach(function (el) { el.hidden = el.getAttribute('data-for') !== S.persona; }); }
   $$('.persona button, .seg-entry button').forEach(function (b) {
     b.addEventListener('click', function () { setPersona(b.getAttribute('data-persona')); });
   });
@@ -3267,6 +3275,7 @@
     S.persona = p;
     try { localStorage.setItem('rd-persona', p); } catch (e) { /* private mode: not kept */ }
     app.setAttribute('data-persona', p);
+    syncPersonaText();
     $$('.persona button, .seg-entry button').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-persona') === p)); });
     buzz(8);
     if (S.screen !== 'entry') toast(p === 'agent' ? 'Modo agente de saúde' : 'Modo morador');
@@ -3493,6 +3502,7 @@
   /* ---------- Boot ---------- */
   var bootPending = readPending(location.hash);   // before go('entry') rewrites the hash
   fillIcons();
+  syncPersonaText();
   setData(EXAMPLE, 'shared/');
   go('entry');
   setCam(CAM.entry, true);
