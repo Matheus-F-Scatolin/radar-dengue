@@ -83,3 +83,4 @@ $G run deploy $SERVICE --image "$IMAGE" --region $REGION --service-account $SA \
   --allow-unauthenticated
 
 $G run services describe $SERVICE --region $REGION --format 'value(status.url)'
+bash deploy/smoke.sh   # /health reports this commit, the example and a cached scan load; starts no scan

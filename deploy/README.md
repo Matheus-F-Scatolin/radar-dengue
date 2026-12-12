@@ -30,6 +30,18 @@ stage copies, about 20 MB. `gcloud run services update --image` changes only the
 setting, so the service must have been set up once by `deploy.sh`; run `deploy.sh` again after changing a setting
 in it. Last, a new Firebase Hosting release empties the CDN, so the change shows at once.
 
+## Smoke check after a deploy
+
+```bash
+bash deploy/smoke.sh                  # BASE=<url> checks another address; SMOKE_SCAN=0 skips the cached scan
+```
+
+`quick.sh` and `deploy.sh` run it last. It fails when `/health` does not report this checkout's
+`git rev-parse --short HEAD` (retried for about a minute), when `/demo/` or the bundled example does not load, or
+when the cached scan at -19.817, -43.956 (580 m) does not answer 200 from the cache. It never starts a scan: `/scan`
+is asked only after that point's files answer under `/scans/<key>/`. After bumping `DATA_V` in `api/server.py`
+every cached scan is scanned again on request, so run it with `SMOKE_SCAN=0` that time.
+
 ## Before a deploy
 
 The image needs two things that are not in git:
