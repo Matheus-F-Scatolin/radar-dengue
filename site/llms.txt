@@ -20,6 +20,9 @@ Radar Dengue é um app web gratuito, em português, feito para o Hack Brasil 202
 - A pessoa compartilha um local. O ponto exato não sai do navegador: o servidor recebe um ponto arredondado e não guarda coordenadas nos registros.
 - O scan lê várias fontes ao mesmo tempo, e os lugares chegam ao app conforme cada fonte termina.
 - Piscinas e caixas d'água são achadas por detectores RF-DETR treinados pela equipe. Borracharias, ferros-velhos e obras vêm do OpenStreetMap e de cadastros de empresas.
+- Nas imagens de teste do conjunto UFMG BH-Pools e BH-WaterTanks (uma separação da equipe, não a da UFMG), o detector de piscinas teve precisão 0,90 e recall 0,89, e o de caixas d'água, precisão 0,76 e recall 0,66 (scanner/detector/README.md no GitHub).
+- A imagem aérea é a Esri World Imagery. Num ponto dentro de São Paulo ou do Rio de Janeiro, o scan lê as ortofotos abertas das prefeituras: Ortofoto 2020 da Prefeitura de São Paulo (GeoSampa, CC BY-SA 4.0, 40 cm por pixel) e Mosaico 2024 do Instituto Pereira Passos (Prefeitura do Rio, CC BY 4.0, 15 cm por pixel).
+- O exemplo pronto, em Venda Nova (Belo Horizonte), lista 104 lugares para checar: 24 piscinas e 39 caixas d'água na imagem Esri de 25 dez 2025, e 41 oficinas, borracharias e ferros-velhos dos cadastros de empresas.
 - O calor do chão vem do Landsat; o terreno baixo perto de córrego, do relevo do Copernicus DEM.
 - A rota a pé segue as ruas (OSRM).
 

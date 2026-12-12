@@ -21,7 +21,8 @@ low ground near streams). A health agent gets the same places as a walking route
 | Evidence for the why-now | `research/el-nino/` | Python, matplotlib |
 | Satellite research write-ups | `research/satellite/` | Markdown only |
 
-Deploy: Cloud Run, one service for pages and API (`Dockerfile`, `deploy/README.md`). Public address
+Deploy: Cloud Run, one service for pages and API (`Dockerfile`, `deploy/README.md`); `deploy/quick.sh` for a
+code-only change (about a minute). Public address
 <https://radardengue.web.app/>: Firebase Hosting in front, which cuts requests at 60 s, so long work answers `202`
 and the page polls.
 

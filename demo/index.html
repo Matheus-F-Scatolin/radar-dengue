@@ -35,6 +35,18 @@
  "audience": [{"@type": "Audience", "audienceType": "Moradores"}, {"@type": "Audience", "audienceType": "Agentes de saúde"}],
  "image": "https://radardengue.web.app/landing/og.jpg"}
 </script>
+<!-- The same questions and answers as the "Perguntas" section below the start screen; keep them in step -->
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "pt-BR", "mainEntity": [
+ {"@type": "Question", "name": "O que o Radar Dengue encontra?", "acceptedAnswer": {"@type": "Answer", "text": "Piscinas e caixas-d'água vistas na imagem aérea, achadas por dois detectores RF-DETR treinados por nós; lagos vistos no Sentinel-2; borracharias, ferros-velhos, oficinas e obras do OpenStreetMap e dos cadastros de empresas. Cada um é um lugar para checar. Mostra também as unidades de saúde por perto. Nas imagens de teste do conjunto UFMG BH-Pools e BH-WaterTanks (uma separação nossa, não a da UFMG), o detector de piscinas teve precisão 0,90 e recall 0,89, e o de caixas-d'água, precisão 0,76 e recall 0,66."}},
+ {"@type": "Question", "name": "Qual a diferença entre morador e agente de saúde?", "acceptedAnswer": {"@type": "Answer", "text": "O morador vê os lugares a partir do mais perto de casa e decide, um por um, o que já checou. O agente de saúde recebe os mesmos lugares em ordem de rota a pé pelas ruas, com uma lista de visitas para seguir na microárea."}},
+ {"@type": "Question", "name": "Que dados e imagens ele usa?", "acceptedAnswer": {"@type": "Answer", "text": "Imagens: Esri World Imagery. Mapa de ruas e endereços: Google Maps, com o OpenStreetMap quando o Google não responde. Lugares: OpenStreetMap, o cadastro municipal de atividades econômicas (PBH) e Overture Maps Places. Calor do chão: temperatura da superfície, Landsat 8/9. Terreno baixo: Copernicus DEM (altura acima do córrego) e ESA WorldCover (área construída). Lagos: Sentinel-2. Rota a pé: OSRM."}},
+ {"@type": "Question", "name": "Onde entram as ortofotos de alta resolução?", "acceptedAnswer": {"@type": "Answer", "text": "Num ponto dentro de São Paulo ou do Rio de Janeiro, o scan lê as ortofotos abertas das prefeituras em vez da Esri: Ortofoto 2020, Prefeitura de São Paulo (GeoSampa, CC BY-SA 4.0), com 40 cm por pixel, e Mosaico 2024, Instituto Pereira Passos (Prefeitura do Rio, CC BY 4.0), com 15 cm por pixel. No resto do Brasil, a imagem é a da Esri."}}
+]}
+</script>
+<!-- Esri: the map's tiles are <img> without CORS (one connection pool), its tilemaps are fetch() (the other) -->
+<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
+<link rel="preconnect" href="https://server.arcgisonline.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -49,7 +61,8 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-name">Radar Dengue</span>
     </a>
-    <div class="persona" role="radiogroup" aria-label="Quem está usando">
+    <a class="about-link" href="/">Sobre o projeto</a>
+    <div class="persona" role="radiogroup" hidden aria-label="Quem está usando">
       <button role="radio" aria-checked="true" data-persona="resident">Morador</button>
       <button role="radio" aria-checked="false" data-persona="agent">Agente de saúde</button>
       <span class="persona-thumb" aria-hidden="true"></span>
@@ -105,6 +118,8 @@
 
     <!-- 1. Entry -->
     <section class="screen entry" id="s-entry" aria-labelledby="h-entry">
+     <div class="entry-scroll" id="entryScroll">
+      <div class="entry-fold">
       <div class="entry-radar" aria-hidden="true"><canvas id="entryRadar"></canvas></div>
       <div class="entry-card">
         <div class="seg-entry" role="radiogroup" aria-label="Quem está usando">
@@ -113,12 +128,13 @@
         </div>
         <h1 id="h-entry" class="entry-title" tabindex="-1">
           <span data-for="resident">O que perto da sua casa pode virar criadouro do mosquito?</span>
-          <span data-for="agent">Planeje suas visitas vendo de cima.</span>
+          <span data-for="agent" hidden>Planeje suas visitas vendo de cima.</span>
         </h1>
         <p class="entry-sub">
-          <span data-for="resident">Compartilhe uma localização. Olhamos de cima os 500 m em volta e mostramos lugares para checar.</span>
-          <span data-for="agent">Compartilhe um ponto de partida. Achamos lugares para checar num raio de 500 m e montamos uma rota a pé.</span>
+          <span data-for="resident">Compartilhe uma localização. Olhamos de cima os 500 m em volta e apontamos piscinas, caixas-d'água, trechos mais quentes e terreno baixo que vale checar.</span>
+          <span data-for="agent" hidden>Sem saber onde olhar, a visita vira porta em porta. Compartilhe um ponto de partida: listamos os lugares para checar num raio de 500 m e montamos uma rota a pé.</span>
         </p>
+        <p class="entry-why">Por que 500 m: no Rio, 90% das fêmeas do <i>Aedes aegypti</i> voaram até 500 m (<a href="https://doi.org/10.1590/S0034-89102009000100002" target="_blank" rel="noopener">Maciel-de-Freitas e Lourenço-de-Oliveira, 2009</a>).</p>
 
         <div class="entry-actions">
           <button class="btn btn-light btn-lg" id="useLoc"><span class="ic-slot" data-icon="locate"></span><span class="lbl">Usar minha localização</span></button>
@@ -132,11 +148,50 @@
 
           <div class="entry-row">
             <button class="btn btn-ghost" id="pickMap"><span class="ic-slot" data-icon="map"></span>Escolher no mapa</button>
-            <button class="btn btn-ghost" id="tryExample"><span class="ic-slot" data-icon="play"></span>Ver um exemplo</button>
+            <button class="btn btn-ghost" id="tryExample" aria-describedby="exampleNote"><span class="ic-slot" data-icon="play"></span>Ver um exemplo</button>
           </div>
+          <!-- Counts of the bundled example (demo/shared/data.js, within 500 m); tests/test_demo_page.py keeps them in step -->
+          <p class="entry-example" id="exampleNote">Venda Nova, BH: <b>104 lugares para checar</b>, com 24 piscinas e 39 caixas-d'água (imagem Esri de 25 dez 2025) e 41 oficinas, borracharias e ferros-velhos.</p>
         </div>
+        <ol class="entry-how" aria-label="Como funciona">
+          <li><b>1</b>Você escolhe um ponto</li>
+          <li><b>2</b>Olhamos de cima os 500 m em volta</li>
+          <li><b>3</b><span data-for="resident">Você checa os lugares, do mais perto</span><span data-for="agent" hidden>Você segue a rota a pé</span></li>
+        </ol>
         <p class="entry-attrib"></p>
+        <a class="entry-more-link" href="#sobre">Sobre o Radar Dengue e perguntas</a>
       </div>
+      </div>
+
+      <!-- Below the fold: what the product is, in plain words, for people and for crawlers -->
+      <div class="entry-more" id="sobre">
+        <section aria-labelledby="h-about">
+          <h2 id="h-about">Sobre o Radar Dengue</h2>
+          <p>O Radar Dengue é um app web gratuito que procura, num raio de 500 m de um ponto no Brasil, lugares onde o mosquito da dengue pode nascer. Ele olha de cima, em imagens aéreas e de satélite, e lê mapas abertos e cadastros de empresas. Para quem mora ali, mostra piscinas, caixas-d'água e lagos, mais borracharias, ferros-velhos, oficinas e obras: cada um é um lugar para checar. Para o agente de saúde, os mesmos lugares viram uma rota a pé pelas ruas. Sobre a área, mostra dois traços que andaram junto com mais dengue em cidades brasileiras: chão construído mais quente que o entorno e casas em terreno baixo perto de um córrego. Foi feito para o Hack Brasil 2026, na trilha Saúde &amp; bem-estar.</p>
+        </section>
+        <section aria-labelledby="h-faq">
+          <h2 id="h-faq">Perguntas</h2>
+          <details>
+            <summary>O que o Radar Dengue encontra?</summary>
+            <p>Piscinas e caixas-d'água vistas na imagem aérea, achadas por dois detectores RF-DETR treinados por nós; lagos vistos no Sentinel-2; borracharias, ferros-velhos, oficinas e obras do OpenStreetMap e dos cadastros de empresas. Cada um é um lugar para checar. Mostra também as unidades de saúde por perto.</p>
+            <p>Nas imagens de teste do conjunto UFMG BH-Pools e BH-WaterTanks (uma separação nossa, não a da UFMG), o detector de piscinas teve precisão 0,90 e recall 0,89, e o de caixas-d'água, precisão 0,76 e recall 0,66 (<a href="https://github.com/matheus-f-scatolin/radar-dengue/blob/main/scanner/detector/README.md" target="_blank" rel="noopener">scanner/detector</a>).</p>
+          </details>
+          <details>
+            <summary>Qual a diferença entre morador e agente de saúde?</summary>
+            <p>O morador vê os lugares a partir do mais perto de casa e decide, um por um, o que já checou. O agente de saúde recebe os mesmos lugares em ordem de rota a pé pelas ruas, com uma lista de visitas para seguir na microárea.</p>
+          </details>
+          <details>
+            <summary>Que dados e imagens ele usa?</summary>
+            <p>Imagens: Esri World Imagery. Mapa de ruas e endereços: Google Maps, com o OpenStreetMap quando o Google não responde. Lugares: OpenStreetMap, o cadastro municipal de atividades econômicas (PBH) e Overture Maps Places. Calor do chão: temperatura da superfície, Landsat 8/9. Terreno baixo: Copernicus DEM (altura acima do córrego) e ESA WorldCover (área construída). Lagos: Sentinel-2. Rota a pé: OSRM.</p>
+          </details>
+          <details>
+            <summary>Onde entram as ortofotos de alta resolução?</summary>
+            <p>Num ponto dentro de São Paulo ou do Rio de Janeiro, o scan lê as ortofotos abertas das prefeituras em vez da Esri: Ortofoto 2020, Prefeitura de São Paulo (GeoSampa, CC BY-SA 4.0), com 40 cm por pixel, e Mosaico 2024, Instituto Pereira Passos (Prefeitura do Rio, CC BY 4.0), com 15 cm por pixel. No resto do Brasil, a imagem é a da Esri.</p>
+          </details>
+        </section>
+        <p class="entry-more-links"><a href="/">Página do projeto</a> · <a href="https://github.com/matheus-f-scatolin/radar-dengue" target="_blank" rel="noopener">Código no GitHub</a> · <a href="https://youtu.be/sy8A1FjOBZY" target="_blank" rel="noopener">Vídeo</a></p>
+      </div>
+     </div>
     </section>
 
     <!-- 1b. Picker -->
@@ -155,7 +210,7 @@
       <div class="sc-body">
         <div class="pad">
           <p class="eyebrow" id="confirmVia">Achamos você</p>
-          <h2 id="h-confirm" tabindex="-1"><span data-for="resident">É este o seu ponto?</span><span data-for="agent">É este o seu ponto de partida?</span></h2>
+          <h2 id="h-confirm" tabindex="-1"><span data-for="resident">É este o seu ponto?</span><span data-for="agent" hidden>É este o seu ponto de partida?</span></h2>
           <p class="place-line"><span class="ic-slot" data-icon="pin"></span><span id="confirmPlace"></span></p>
           <p class="place-warn" id="confirmWarn" role="alert" hidden></p>
           <div class="row-btns">
@@ -172,7 +227,7 @@
         <div class="pad scan-pad">
           <div class="scan-head">
             <h2 id="h-scan" tabindex="-1">
-              <span data-for="resident">Olhando em volta de você</span><span data-for="agent">Fazendo a varredura da sua microárea</span>
+              <span data-for="resident">Olhando em volta de você</span><span data-for="agent" hidden>Fazendo a varredura da sua microárea</span>
             </h2>
             <button class="text-btn" id="scanSkip">Pular</button>
             <button class="text-btn" id="scanCancel" hidden>Cancelar</button>
@@ -238,9 +293,9 @@
           <div class="spacer-cta"></div>
         </div>
         <div class="cta-bar">
-          <button class="btn btn-outline" id="resultMap"><span class="ic-slot" data-icon="map"></span><span data-for="resident">Mapa</span><span data-for="agent">Rota</span></button>
+          <button class="btn btn-outline" id="resultMap"><span class="ic-slot" data-icon="map"></span><span data-for="resident">Mapa</span><span data-for="agent" hidden>Rota</span></button>
           <button class="btn btn-primary grow" id="resultGo">
-            <span data-for="resident">Começar pelo mais perto</span><span data-for="agent">Começar o roteiro</span>
+            <span data-for="resident">Começar pelo mais perto</span><span data-for="agent" hidden>Começar o roteiro</span>
             <span class="ic-slot" data-icon="next"></span>
           </button>
         </div>
@@ -257,7 +312,7 @@
           </div>
           <div class="deck-tools">
             <button class="icon-btn" id="undoBtn" aria-label="Desfazer a última decisão" disabled><span class="ic-slot" data-icon="undo"></span></button>
-            <button class="icon-btn" id="listBtn" data-for="agent" aria-label="Mostrar lista de visitas" aria-pressed="false"><span class="ic-slot" data-icon="list"></span></button>
+            <button class="icon-btn" id="listBtn" data-for="agent" hidden aria-label="Mostrar lista de visitas" aria-pressed="false"><span class="ic-slot" data-icon="list"></span></button>
             <button class="icon-btn" id="viewBtn" aria-label="Mostrar mapa"><span class="ic-slot" data-icon="map"></span></button>
             <button class="text-btn" id="finishBtn">Concluir</button>
           </div>

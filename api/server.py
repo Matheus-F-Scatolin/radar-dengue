@@ -20,10 +20,16 @@ what gets scanned, cached on disk and sent to other services. Request logs never
 
 Limits (see "abuse limits" below): radius 500 or 580 only; new scans per client, in all and at once; search, place
 and map-tile requests per client and in all; cross-site browser requests to the costly endpoints get 403.
+
+Errors: a bad parameter is 400, another service that fails (Google, Overpass, OSRM, Nominatim, Photon, Esri) is 502,
+anything else is a bug here and 500. Every response carries the security headers (security_headers below); static
+files are served only for the extensions in STATIC_EXT.
 """
 import argparse
+import base64
 import concurrent.futures as cf
 import hashlib
+import html
 import http.client
 import ipaddress
 import json
@@ -32,6 +38,7 @@ import os
 import queue
 import re
 import ssl
+import subprocess
 import sys
 import datetime as dt
 import gzip
@@ -39,8 +46,10 @@ import threading
 import time
 import unicodedata
 import traceback
+import urllib.error
 import urllib.parse
 import urllib.request
+from collections import OrderedDict
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -169,12 +178,78 @@ NOMI_T, OSRM_T = Throttle(1.1), Throttle(1.0)   # Nominatim policy: max 1 reques
 PHOTON_T = Throttle(0.25)                       # the page already waits for a pause in typing
 
 
+class UpstreamError(RuntimeError):
+    """Another service (Google, Overpass, OSRM, Nominatim, Photon, Esri, ...) failed or gave an answer that cannot be
+    used. The HTTP handler answers 502 for it. Its message names the service and the kind of failure, never a key, a
+    query or a point."""
+
+
+# What counts as another service failing, raised as it is by urllib and http.client. Anything else from a request
+# handler is a bug here (500).
+UPSTREAM = (UpstreamError, urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError, ssl.SSLError)
+
+
 def http_json(url, throttle, timeout=30):
     throttle.wait()
     # Place names as people there say them ("Centro", not "Centre"); the UI copy around them is English.
     req = urllib.request.Request(url, headers=dict(UA, **{"Accept-Language": "pt-BR,pt"}))
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read())
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+        return json.loads(raw)
+    except (*UPSTREAM, json.JSONDecodeError, UnicodeDecodeError) as ex:   # a busy server can answer with an HTML page
+        raise UpstreamError(f"{urllib.parse.urlsplit(url).netloc}: {type(ex).__name__}") from None
+
+
+# ---------- in-memory caches: bounded ----------
+
+_MISS = object()
+
+
+class LRU:
+    """A small thread-safe cache: at most `size` entries, the least recently used dropped first. Reads go through
+    get() (one lock), not `k in c` then c[k], since another thread may drop the entry in between. Item assignment
+    works as on a dict (api/build_example.py sets _place_cache[(lat, lon)])."""
+
+    def __init__(self, size):
+        self.size, self._d, self._lock = size, OrderedDict(), threading.Lock()
+
+    def get(self, k, default=None):
+        with self._lock:
+            v = self._d.get(k, _MISS)
+            if v is _MISS:
+                return default
+            self._d.move_to_end(k)
+            return v
+
+    def __getitem__(self, k):
+        v = self.get(k, _MISS)
+        if v is _MISS:
+            raise KeyError(k)
+        return v
+
+    def __setitem__(self, k, v):
+        with self._lock:
+            self._d[k] = v
+            self._d.move_to_end(k)
+            while len(self._d) > self.size:
+                self._d.popitem(last=False)
+
+    def __contains__(self, k):
+        with self._lock:
+            return k in self._d
+
+    def __len__(self):
+        with self._lock:
+            return len(self._d)
+
+    def pop(self, k, default=None):
+        with self._lock:
+            return self._d.pop(k, default)
+
+    def clear(self):
+        with self._lock:
+            self._d.clear()
 
 
 # ---------- health units nearby (OpenStreetMap) ----------
@@ -198,7 +273,7 @@ try:   # maps.mail.ru's root (HARICA 2021) is in certifi's bundle, not in macOS'
     _CARE_SSL = ssl.create_default_context(cafile=certifi.where())
 except Exception:
     _CARE_SSL = None
-_care_cache = {}
+_care_cache = LRU(512)   # rounded point -> up to 20 units (a few KB); also on disk
 _care_jobs, _care_jobs_lock = {}, threading.Lock()   # key -> "running" | "error"
 _CARE_KINDS = [   # first match wins
     ("upa", re.compile(r"\bUPA\b|pronto[ -]atendimento", re.I)),
@@ -240,7 +315,7 @@ def _care_overpass(q):
         except Exception as e:
             err = type(e).__name__
         log(f"health units: {'overpass-api.de' if url is None else urllib.parse.urlsplit(url).netloc} failed ({err})")
-    raise RuntimeError(f"overpass: {err}")
+    raise UpstreamError(f"overpass: {err}")
 
 
 def care_status(lat, lon):
@@ -249,12 +324,13 @@ def care_status(lat, lon):
     waits on Overpass: Firebase Hosting, in front of the service, cuts any request at 60 s. A failed lookup is
     reported once with 502; the next request starts a fresh one. Cached in memory and in api/cache/care/."""
     key = f"{lat:.{ROUND}f}_{lon:.{ROUND}f}"
-    if key in _care_cache:
-        return 200, _care_cache[key]
+    known = _care_cache.get(key)
+    if known is not None:
+        return 200, known
     f = CACHE / "care" / f"{key}.json"
     if f.exists():
-        _care_cache[key] = json.loads(f.read_text())
-        return 200, _care_cache[key]
+        known = _care_cache[key] = json.loads(f.read_text())
+        return 200, known
     with _care_jobs_lock:
         state = _care_jobs.get(key)
         if state == "error":
@@ -307,17 +383,18 @@ def _care_units(lat, lon, key):
 
 # ---------- place names ----------
 
-_place_cache = {}
+_place_cache = LRU(2048)   # rounded point -> {name, city, state, where}
 
 
 def place_name(lat, lon):
     k = (lat, lon)
-    if k in _place_cache:
-        return _place_cache[k]
+    known = _place_cache.get(k)
+    if known is not None:
+        return known
     if google_key():
         try:
-            _place_cache[k] = google_place_name(lat, lon)
-            return _place_cache[k]
+            p = _place_cache[k] = google_place_name(lat, lon)
+            return p
         except Exception as ex:
             log("place name: Google failed, Nominatim instead: " + str(ex)[:60])
     q = urllib.parse.urlencode(dict(lat=lat, lon=lon, format="jsonv2", zoom=16, addressdetails=1))
@@ -334,17 +411,18 @@ def place_name(lat, lon):
     return p
 
 
-_geo_cache = {}
+_geo_cache = LRU(1024)   # typed address -> up to 5 results
 
 
 def geocode(q):
     q = " ".join(q.split())[:120]
-    if q.lower() in _geo_cache:
-        return _geo_cache[q.lower()]
+    known = _geo_cache.get(q.lower())
+    if known is not None:
+        return known
     if google_key():
         try:
-            _geo_cache[q.lower()] = google_search(q)
-            return _geo_cache[q.lower()]
+            out = _geo_cache[q.lower()] = google_search(q)
+            return out
         except Exception as ex:
             log("address search: Google failed, Nominatim instead: " + str(ex)[:60])
     p = urllib.parse.urlencode(dict(q=q, format="jsonv2", addressdetails=1, limit=5, countrycodes="br"))
@@ -363,7 +441,7 @@ def geocode(q):
     return out
 
 
-_sug_cache = {}
+_sug_cache = LRU(2048)   # (typed text, bias) -> up to 6 suggestions
 SKIP_PLACES = {("highway", "bus_stop"), ("highway", "platform"), ("public_transport", "platform"),
                ("public_transport", "stop_position"), ("amenity", "bicycle_parking"), ("amenity", "parking_entrance")}
 
@@ -375,8 +453,9 @@ def suggest(q, bias=None, session=None):
     /pick for the point of the one chosen, in the same session, so Google bills the session once."""
     q = " ".join(q.split())[:120]
     k = (q.lower(), bias)
-    if k in _sug_cache:
-        return _sug_cache[k]
+    known = _sug_cache.get(k)
+    if known is not None:
+        return known
     out = None
     if google_key() and time.time() >= _places_off[0]:
         try:
@@ -387,8 +466,6 @@ def suggest(q, bias=None, session=None):
             log("search as you type: Google failed, Photon instead: " + str(ex)[:60])
     if out is None:
         out = photon_suggest(q, bias)
-    if len(_sug_cache) > 2000:
-        _sug_cache.clear()
     _sug_cache[k] = out
     return out
 
@@ -493,7 +570,7 @@ def street_route(start, stops):
     coords = ";".join(f"{lon:.6f},{lat:.6f}" for lat, lon in seq)
     r = http_json(f"{OSRM}/route/v1/foot/{coords}?{opts}", OSRM_T, timeout=60)
     if r.get("code") != "Ok":
-        raise RuntimeError(f"osrm: {r.get('code')}")
+        raise UpstreamError(f"osrm: {r.get('code')}")
     named = _streets(r["waypoints"][1:])                    # route waypoints come in visiting order
     streets = [None] * len(stops)
     for j, i in enumerate(order):
@@ -501,14 +578,15 @@ def street_route(start, stops):
     return dict(source="osrm-route-foot", order=order, legs=_legs(r["routes"][0]["legs"]), streets=streets)
 
 
-_route_cache = {}
+_route_cache = LRU(64)   # route of up to 400 stops with its leg paths: can reach a few MB
 
 
 def route_cached(start, stops):
     h = hashlib.sha1(json.dumps([start, stops]).encode()).hexdigest()
-    if h not in _route_cache:
-        _route_cache[h] = street_route(start, stops)
-    return _route_cache[h]
+    out = _route_cache.get(h)
+    if out is None:
+        out = _route_cache[h] = street_route(start, stops)
+    return out
 
 
 # ---------- addresses (optional: Google Geocoding API) ----------
@@ -557,9 +635,9 @@ def gmap_session(kind):
             try:
                 with urllib.request.urlopen(req, timeout=20) as r:
                     d = json.loads(r.read())
-            except Exception as ex:
-                raise RuntimeError("map session failed: " + type(ex).__name__) from None
-            tok, exp = d["session"], float(d.get("expiry") or time.time() + 86400)
+                tok, exp = d["session"], float(d.get("expiry") or time.time() + 86400)
+            except Exception as ex:   # the URL holds the key: only the kind of failure goes on
+                raise UpstreamError("map session failed: " + type(ex).__name__) from None
             _gmap_sessions[kind] = (tok, exp)
         return tok
 
@@ -580,7 +658,7 @@ def gmap_fetch(path):
             r = conn.getresponse()
             data = r.read()
             if r.status != 200:
-                raise RuntimeError(f"tiles: HTTP {r.status}")
+                raise UpstreamError(f"tiles: HTTP {r.status}")
             if _gmap_conns.qsize() < 12:
                 _gmap_conns.put(conn)
             else:
@@ -589,10 +667,10 @@ def gmap_fetch(path):
         except RuntimeError:
             conn.close()
             raise
-        except Exception:
+        except Exception as ex:
             conn.close()
-            if attempt:
-                raise
+            if attempt:   # DNS, TLS, a reset or a timeout, twice
+                raise UpstreamError("tiles: " + type(ex).__name__) from None
 
 
 def google_geocode(**params):
@@ -602,9 +680,9 @@ def google_geocode(**params):
         with urllib.request.urlopen("https://maps.googleapis.com/maps/api/geocode/json?" + q, timeout=20) as r:
             res = json.loads(r.read())
     except Exception as ex:   # the URL holds the key: never let it reach a log or a traceback
-        raise RuntimeError("geocoding failed: " + type(ex).__name__) from None
+        raise UpstreamError("geocoding failed: " + type(ex).__name__) from None
     if res.get("status") not in ("OK", "ZERO_RESULTS"):
-        raise RuntimeError("geocoding: " + str(res.get("status")))
+        raise UpstreamError("geocoding: " + str(res.get("status")))
     return res.get("results") or []
 
 
@@ -656,7 +734,7 @@ PLACES = "https://places.googleapis.com/v1"
 GOOGLE_AREA = {"locality", "sublocality", "sublocality_level_1", "neighborhood", "postal_code", "political",
                "administrative_area_level_1", "administrative_area_level_2", "administrative_area_level_3",
                "administrative_area_level_4"}
-_pick_cache = {}
+_pick_cache = LRU(2048)   # Google place id -> its point
 _places_off = [0.0]   # until when search as you type skips Google after it refused the key
 
 
@@ -675,9 +753,9 @@ def google_places(path, body=None, fields=None):
             why = json.loads(ex.read()).get("error", {}).get("status", "")
         except Exception:
             why = ""
-        raise RuntimeError(f"places: HTTP {ex.code} {why}") from None
+        raise UpstreamError(f"places: HTTP {ex.code} {why}") from None
     except Exception as ex:
-        raise RuntimeError("places failed: " + type(ex).__name__) from None
+        raise UpstreamError("places failed: " + type(ex).__name__) from None
 
 
 def google_suggest(q, bias=None, session=None):
@@ -708,13 +786,14 @@ def google_suggest(q, bias=None, session=None):
 
 def google_pick(pid, session=None):
     """The point of one autocomplete result (Place Details, location only). Closes the autocomplete session."""
-    if pid in _pick_cache:
-        return _pick_cache[pid]
+    known = _pick_cache.get(pid)
+    if known is not None:
+        return known
     qs = urllib.parse.urlencode(dict(languageCode="pt-BR", **({"sessionToken": session} if session else {})))
     loc = google_places(f"/places/{urllib.parse.quote(pid)}?{qs}", fields="location").get("location") or {}
+    if "latitude" not in loc or "longitude" not in loc:
+        raise UpstreamError("places: no location")
     out = dict(lat=round(loc["latitude"], 6), lon=round(loc["longitude"], 6))
-    if len(_pick_cache) > 2000:
-        _pick_cache.clear()
     _pick_cache[pid] = out
     return out
 
@@ -752,7 +831,8 @@ def site_address(key, sid):
 
 # ---------- city and weather context: official numbers, each with its source ----------
 
-_ibge, _ctx_cache = {}, {}
+_ibge = {}               # IBGE's municipality table, read once (about 5,570 entries)
+_ctx_cache = LRU(512)    # (rounded point, day) -> dengue level and rain
 
 
 def _norm(s):
@@ -776,8 +856,9 @@ def city_context(lat, lon):
     Dengue: InfoDengue's weekly alert for the municipality (its level 1 to 4 and the reported cases, never its
     model estimates). Rain: Open-Meteo's daily totals at the rounded point for the last 14 days. No forecast."""
     k = (lat, lon, dt.date.today().isoformat())
-    if k in _ctx_cache:
-        return _ctx_cache[k]
+    known = _ctx_cache.get(k)
+    if known is not None:
+        return known
     out = dict(dengue=None, rain=None)
     try:
         p = place_name(lat, lon)
@@ -1291,6 +1372,7 @@ JOB_KEEP_S = 3600                # a finished job is forgotten after this long (
 QUERY_MAX = 200                  # characters of a search query
 BUSY_MSG = "Muitas buscas agora. Tente de novo em um minuto."
 BUSY_CLIENT_MSG = "Muitas buscas seguidas deste endereço. Tente de novo em alguns minutos."
+MAPS_DOWN_MSG = "O serviço de mapas não respondeu. Tente de novo em instantes."   # 502: another service failed
 
 
 class Bucket:
@@ -1423,9 +1505,118 @@ COSTLY_PATHS = GOOGLE_PATHS + ("/scan", "/care", "/route")
 # are not fingerprinted, so the times stay short. demo/shared/ holds the bundled example's Esri pixels: "private",
 # never in a shared cache (AGENTS.md). Everything else the static handler serves stays "no-cache".
 CC_PAGE = "public, max-age=300, s-maxage=600"      # pages, and the demo's code, which must match the API
+# Pages only: once stale, a browser or the CDN may show the old page for up to a day while it fetches the new one.
+# Not the demo's code: an app.js a day old could disagree with the API.
+CC_HTML = CC_PAGE + ", stale-while-revalidate=86400"
 CC_ASSET = "public, max-age=3600, s-maxage=3600"   # the landing's scripts, models, texture; icons
 GZIP_EXT = {".html", ".htm", ".css", ".js", ".mjs", ".json", ".svg", ".txt", ".xml", ".glb", ".wasm", ".csv", ".kml"}
-_GZ = {}   # (path, mtime_ns, size) -> gzipped bytes, or None when gzip does not pay; each file compressed once
+_GZ = LRU(256)   # (path, mtime_ns, size) -> gzipped bytes, or None when gzip does not pay; each file compressed once
+# The only kinds of file the static handler serves from demo/ and landing/ (what the two pages load). Anything else
+# there (landing/prep.py, the build scripts, a stray .env) is a 404. The crawler files in site/ are served by name
+# (Handler.SITE_FILES), whatever their extension.
+STATIC_EXT = {".html", ".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico", ".glb", ".woff2"}
+
+
+# ---------- security headers ----------
+# Sent on every response, the API's JSON and the error pages included. The Content-Security-Policy allows what the
+# landing page and the demo load: three.js and the Draco decoder from jsDelivr (pinned to three@0.170.0; the decoder
+# runs in a blob: worker and compiles WebAssembly, hence 'wasm-unsafe-eval'), Google Fonts, Esri's imagery tiles and
+# tilemaps, OpenStreetMap's tiles, and this server (the API, /gmap/ for Google's tiles, /scans/, /tiles/). Inline
+# scripts are allowed by their hashes, read from the pages themselves (inline_hashes), so editing one needs no change
+# here; inline styles stay allowed (the demo writes style attributes). RADAR_CSP_REPORT_ONLY=1 sends the policy as
+# Content-Security-Policy-Report-Only instead, an escape hatch if a browser breaks on it.
+THREE_CDN = "https://cdn.jsdelivr.net/npm/three@0.170.0/"
+CSP = (
+    ("default-src", "'self'"),
+    ("script-src", f"'self' {THREE_CDN} 'wasm-unsafe-eval'"),   # + the inline hashes
+    ("style-src", "'self' 'unsafe-inline' https://fonts.googleapis.com"),
+    ("font-src", "'self' https://fonts.gstatic.com"),
+    ("img-src", "'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org"),
+    ("connect-src", f"'self' blob: data: https://server.arcgisonline.com {THREE_CDN}"),
+    ("worker-src", "'self' blob:"),
+    ("object-src", "'none'"),
+    ("base-uri", "'self'"),
+    ("form-action", "'self'"),
+    ("frame-ancestors", "'self'"),
+)
+SECURITY_HEADERS = (("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "strict-origin-when-cross-origin"),
+                    ("X-Frame-Options", "SAMEORIGIN"))
+_SCRIPT_RE = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.S | re.I)
+_TAG_RE = re.compile(r"<[a-zA-Z][^>]*>")
+_HANDLER_RE = re.compile(r"""\son[a-z]+\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
+_SCRIPT_TYPES = ("", "module", "importmap", "text/javascript", "application/javascript")
+_csp = {}   # "key" -> (mtimes of the pages, header value)
+
+
+def _sha256(text):
+    return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode("utf-8")).digest()).decode() + "'"
+
+
+def inline_hashes(page):
+    """(script hashes, event-handler hashes) of one HTML page: each inline script the browser runs (classic, module,
+    import map; not JSON-LD), and each on...="" attribute, which CSP allows only with 'unsafe-hashes'."""
+    text = Path(page).read_text(encoding="utf-8")
+    scripts = set()
+    for attrs, body in _SCRIPT_RE.findall(text):
+        if re.search(r"\bsrc\s*=", attrs, re.I):
+            continue
+        m = re.search(r"""\btype\s*=\s*["']?([^"'\s>]*)""", attrs, re.I)
+        if (m.group(1).lower() if m else "") in _SCRIPT_TYPES:
+            scripts.add(_sha256(body))
+    handlers = {_sha256(html.unescape(a or b)) for tag in _TAG_RE.findall(_SCRIPT_RE.sub(lambda m: f"<script{m.group(1)}>", text))
+                for a, b in _HANDLER_RE.findall(tag)}
+    return scripts, handlers
+
+
+def csp_header():
+    """The Content-Security-Policy value, with the hashes of every inline script in the pages this server sends.
+    Rebuilt when a page changes on disk."""
+    pages = sorted(p for d in (ROOT / "landing", DEMO, ROOT / "site") for p in d.glob("*.html"))
+    stamp = tuple((str(p), p.stat().st_mtime_ns) for p in pages if p.is_file())
+    if _csp.get("stamp") != stamp:
+        scripts, handlers = set(), set()
+        for p in pages:
+            try:
+                a, b = inline_hashes(p)
+            except (OSError, UnicodeDecodeError):
+                continue
+            scripts |= a
+            handlers |= b
+        extra = " ".join(sorted(scripts) + (["'unsafe-hashes'"] + sorted(handlers) if handlers else []))
+        _csp["value"] = "; ".join(f"{k} {v} {extra}" if k == "script-src" and extra else f"{k} {v}" for k, v in CSP)
+        _csp["stamp"] = stamp
+    return _csp["value"]
+
+
+def security_headers():
+    """(name, value) pairs for every response."""
+    name = "Content-Security-Policy-Report-Only" if os.environ.get("RADAR_CSP_REPORT_ONLY") == "1" else "Content-Security-Policy"
+    return SECURITY_HEADERS + ((name, csp_header()),)
+
+
+# ---------- the deployed commit ----------
+
+_commit = []
+
+
+def commit():
+    """The commit this server runs: RADAR_COMMIT (deploy/deploy.sh bakes it into the image), else what git says of
+    this checkout, with "-dirty" when tracked files changed, else "unknown". Read once; never raises. main() reads it
+    before the model threads start: on macOS a fork after torch has loaded can crash the child (git got SIGSEGV)."""
+    if not _commit:
+        c = os.environ.get("RADAR_COMMIT", "").strip()
+        if not c or c == "unknown":
+            try:
+                run = dict(cwd=ROOT, capture_output=True, text=True, timeout=5)
+                head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], **run)
+                dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], **run)
+                c = head.stdout.strip() if head.returncode == 0 else ""
+                if c and dirty.returncode == 0 and dirty.stdout.strip():
+                    c += "-dirty"
+            except Exception:
+                c = ""
+        _commit.append(c if re.fullmatch(r"[0-9a-f]{4,40}(-dirty)?", c or "") else "unknown")
+    return _commit[0]
 
 
 def static_cache(path):
@@ -1433,9 +1624,9 @@ def static_cache(path):
     if p.is_relative_to(DEMO / "shared"):
         return "private, no-cache"
     if p.is_relative_to(DEMO):
-        return CC_PAGE if p.suffix in (".html", ".htm", ".js", ".css") else CC_ASSET
+        return CC_HTML if p.suffix in (".html", ".htm") else CC_PAGE if p.suffix in (".js", ".css") else CC_ASSET
     if p.is_relative_to(ROOT / "landing"):
-        return CC_PAGE if p.suffix in (".html", ".htm") else CC_ASSET
+        return CC_HTML if p.suffix in (".html", ".htm") else CC_ASSET
     return None
 
 
@@ -1450,17 +1641,25 @@ def accepts_gzip(headers):
 def gzipped(path):
     st = os.stat(path)
     k = (path, st.st_mtime_ns, st.st_size)
-    if k not in _GZ:
+    gz = _GZ.get(k, _MISS)
+    if gz is _MISS:
         raw = Path(path).read_bytes()
         gz = gzip.compress(raw, 9, mtime=0)
-        _GZ[k] = gz if len(gz) < len(raw) * 0.9 else None
-    return _GZ[k]
+        gz = _GZ[k] = gz if len(gz) < len(raw) * 0.9 else None
+    return gz
+
+
+class BadParam(ValueError, KeyError):
+    """A request parameter missing or out of range: 400. A ValueError and a KeyError, as _num raised before."""
 
 
 def _num(qs, name, lo, hi):
-    v = float(qs[name][0])
+    try:
+        v = float(qs[name][0])
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise BadParam(name) from None
     if not (lo <= v <= hi) or math.isnan(v):
-        raise ValueError(name)
+        raise BadParam(name)
     return v
 
 
@@ -1559,9 +1758,11 @@ class Handler(SimpleHTTPRequestHandler):
 
     def parse_request(self):   # per request: a kept-alive connection reuses this handler
         self._static = self._gz = None
+        self._started = False
         return super().parse_request()
 
     def send_response(self, code, message=None):
+        self._started = True   # an error after this cannot send another answer (fail)
         if code != 200:
             self._gz = None
             if code != 304:
@@ -1574,6 +1775,9 @@ class Handler(SimpleHTTPRequestHandler):
         path, url = self.translate_path(self.path), urllib.parse.urlsplit(self.path).path
         if os.path.isdir(path) and url.endswith("/"):
             path = os.path.join(path, "index.html")   # what the standard handler serves for a folder
+        if os.path.isfile(path) and not self.static_ok(path):
+            self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+            return None
         if os.path.isfile(path):   # not for "file/", a folder without its "/" or a folder listing
             gz_ok = os.path.splitext(path)[1].lower() in GZIP_EXT
             self._static = (static_cache(path), gz_ok)
@@ -1583,6 +1787,11 @@ class Handler(SimpleHTTPRequestHandler):
                 except OSError:
                     pass
         return super().send_head()
+
+    def static_ok(self, path):
+        """Whether the static handler may send this file: an extension in STATIC_EXT, or one of SITE_FILES."""
+        p = Path(path)
+        return p.suffix.lower() in STATIC_EXT or p.resolve() in {f.resolve() for f in self.SITE_FILES.values()}
 
     def copyfile(self, source, outputfile):
         if getattr(self, "_gz", None) is not None:
@@ -1608,6 +1817,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        for k, v in security_headers():
+            self.send_header(k, v)
         super().end_headers()
 
     def send_json(self, code, obj):
@@ -1624,6 +1835,21 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def fail(self, where, ex, upstream_msg):
+        """Answer an exception from a request: 502 with upstream_msg when another service failed (UPSTREAM), else 500
+        (a bug here). Logs the kind of error and, for a bug, the line it came from; never its message, which may hold
+        a query or a point. Nothing is sent when the answer had already started (the client went away mid-answer)."""
+        if getattr(self, "_started", False):   # e.g. BrokenPipeError: the answer had begun when the client left
+            log(f"{where} failed while answering: {type(ex).__name__}")
+            return None
+        if isinstance(ex, UPSTREAM):
+            log(f"{where} failed: {type(ex).__name__} (another service)")
+            return self.send_json(502, dict(status="error", message=upstream_msg))
+        tb = traceback.extract_tb(ex.__traceback__)
+        at = f" at {Path(tb[-1].filename).name}:{tb[-1].lineno}" if tb else ""
+        log(f"{where} failed: {type(ex).__name__}{at}")
+        return self.send_json(500, dict(status="error", message="Algo deu errado do nosso lado. Tente de novo em instantes."))
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -1652,7 +1878,7 @@ class Handler(SimpleHTTPRequestHandler):
                 lat, lon = round_point(_num(qs, "lat", -60, 60), _num(qs, "lon", -180, 180))
                 r = _num(qs, "radius", 100, 1000) if "radius" in qs else 500
                 if r != int(r) or int(r) not in SCAN_RADII:
-                    raise ValueError("radius")
+                    raise BadParam("radius")
                 r, client = int(r), self.client()[0]
 
                 def admit():   # only a new scan gets here: polls and cached answers are never counted
@@ -1666,7 +1892,7 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/suggest":
                 q = (qs.get("q") or [""])[0].strip()
                 if len(q) > QUERY_MAX:
-                    raise ValueError("q")
+                    raise BadParam("q")
                 bias = None
                 if "lat" in qs and "lon" in qs:
                     bias = (round(_num(qs, "lat", -35, 6), 1), round(_num(qs, "lon", -75, -34), 1))
@@ -1681,7 +1907,7 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/geocode":
                 q = (qs.get("q") or [""])[0].strip()
                 if len(q) > QUERY_MAX:
-                    raise ValueError("q")
+                    raise BadParam("q")
                 return self.send_json(200, dict(results=geocode(q) if len(q) >= 3 else []))
             if u.path == "/care":
                 lat, lon = round_point(_num(qs, "lat", -35, 6), _num(qs, "lon", -75, -34))
@@ -1690,7 +1916,8 @@ class Handler(SimpleHTTPRequestHandler):
                 # client: which X-Forwarded-For rule picked the client (client_of), xff: how many entries the header
                 # had; never an address. Shows the deployed header shape, e.g. after a change in front of the service.
                 xff = [e for e in ",".join(self.headers.get_all("X-Forwarded-For") or []).split(",") if e.strip()]
-                return self.send_json(200, dict(ok=True, google=bool(google_key()), client=self.client()[1], xff=len(xff)))
+                return self.send_json(200, dict(ok=True, google=bool(google_key()), client=self.client()[1], xff=len(xff),
+                                                commit=commit()))
             if u.path.startswith("/gmap/"):
                 return self.send_gmap(u.path[len("/gmap/"):])
             if u.path == "/context":
@@ -1706,11 +1933,10 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_tile(u.path[len("/tiles/"):])
             if u.path.startswith("/scans/"):
                 return self.send_scan_file(urllib.parse.unquote(u.path[len("/scans/"):]))
-        except (KeyError, ValueError, IndexError):
+        except BadParam:
             return self.send_json(400, dict(status="error", message="Parâmetros inválidos."))
-        except Exception as ex:
-            log(f"{u.path} failed: {type(ex).__name__}")
-            return self.send_json(502, dict(status="error", message="Um serviço externo não respondeu."))
+        except Exception as ex:   # the path's first part only: a tile or scan address is a place
+            return self.fail("/" + u.path.split("/")[1], ex, MAPS_DOWN_MSG)
         return super().do_GET()
 
     def do_POST(self):
@@ -1734,8 +1960,7 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             return self.send_json(200, route_cached(start, stops))
         except Exception as ex:
-            log(f"route failed: {type(ex).__name__}")
-            return self.send_json(502, dict(status="error", message="O serviço de rotas não respondeu."))
+            return self.fail("/route", ex, "O serviço de rotas não respondeu. Tente de novo em instantes.")
 
     def send_gmap(self, rest):
         """A Google map tile (road map, or the street names alone for over the aerial image), passed through with
@@ -1746,9 +1971,9 @@ class Handler(SimpleHTTPRequestHandler):
         kind, z, x, y = m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4))
         try:
             data, ctype, _ = gmap_fetch(f"/v1/2dtiles/{z}/{x}/{y}?session={gmap_session(kind)}&key={google_key()}")
-        except Exception as ex:   # the URL holds the key
+        except UPSTREAM as ex:   # the URL holds the key: only the kind of failure is logged
             log("map tile failed: " + type(ex).__name__)
-            return self.send_json(502, dict(status="error"))
+            return self.send_json(502, dict(status="error", message=MAPS_DOWN_MSG))
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         # "private": the browser may keep it, a shared cache (Firebase Hosting's CDN, in front of the service) may not
@@ -1846,6 +2071,7 @@ def main():
     ThreadingHTTPServer.request_queue_size = 128
     Handler.allow_file = a.host in ("127.0.0.1", "localhost", "::1")
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    log(f"commit {commit()}")
     warm_models()
     log(f"Radar Dengue demo on http://localhost:{a.port}/")
     try:

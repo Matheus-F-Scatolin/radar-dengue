@@ -268,9 +268,10 @@
   // Load a scan (the bundled example or one from the scanner) into the page.
   // A live scan's aerial.jpg is 4096 px, 64 MB once decoded; with the map's mask (since removed) and the scan's
   // fade on top, an iPhone ran out of memory and Safari killed the tab (black screen, or the start screen after a
-  // reload). Phones and tablets take the scanner's 2048 px copy, the size of the bundled example's image.
+  // reload). Phones and tablets take the scanner's 2048 px copy. The bundled example's aerial.jpg is 2048 px
+  // already; its phone copy (api/build_example.py) is 1536 px, 0.8 MB instead of 1.4 MB.
   var SMALL_IMG = window.matchMedia('(pointer: coarse), (max-width: 959px)').matches;
-  function aerialUrl(base, src) { return SMALL_IMG && src === 'aerial.jpg' && base !== 'shared/' ? base + 'aerial-2k.jpg' : base + src; }
+  function aerialUrl(base, src) { return SMALL_IMG && src === 'aerial.jpg' ? base + 'aerial-2k.jpg' : base + src; }
   // The start screen shows the example's image dark and blurred: it gets a small copy made for that
   // (api/build_example.py), so opening the page does not fetch the 1.4 MB image. Any other screen gets the full one,
   // and a start screen that already has it keeps it. The small copy is dropped before the full one is asked for, so
@@ -794,7 +795,11 @@
     }
     return { z: zz, x: x, y: y };
   }
+  // The start screen shows only the example's dark, blurred image, which covers the whole screen: the map's
+  // tiles (about 35 Esri tiles, 800 KB on a phone) start once the person leaves it, and then stay on.
+  var mapLive = false;
   function renderTiles() {
+    if (!mapLive) { if (S.screen === 'entry') return; mapLive = true; }
     var p = F && camPlace(S.cam), m = mapSize();
     if (!p) return;
     app.setAttribute('data-base', baseNow());
@@ -1355,6 +1360,7 @@
     // Choosing a spot shows the plain image: the last scan's heat and low-ground layers belong to that scan.
     if (name === 'entry' || name === 'picker' || name === 'confirm') { setLayer('heat', false); setLayer('low', false); }
     app.setAttribute('data-screen', name);
+    $('.topbar .persona').hidden = name === 'entry';   // the start screen has its own switch; text extractors read one
     if (D === EXAMPLE) setAerial(aerialUrl(BASE, D.image.src));   // leaving the start screen: the full image
     setAttrib();
     $$('.screen').forEach(function (s) {
@@ -1603,12 +1609,12 @@
   // On a phone the field moves to the top while it has focus and the results open below it, in the space
   // above the keyboard. A list opening upwards from a field at the bottom made Safari pan the page to show
   // the field, and a drag on the list then panned the page or picked a result instead of scrolling.
-  var entryEl = $('#s-entry'), phoneQ = window.matchMedia('(max-width: 959px)');
+  var entryEl = $('#s-entry'), entryScroll = $('#entryScroll'), phoneQ = window.matchMedia('(max-width: 959px)');
   function searching() { return entryEl.classList.contains('searching'); }
   function startSearch() {
     if (!phoneQ.matches) return;
     entryEl.classList.add('searching');
-    window.scrollTo(0, 0);
+    window.scrollTo(0, 0); entryScroll.scrollTop = 0;
   }
   function endSearch() { entryEl.classList.remove('searching'); }
   if (window.visualViewport) {
@@ -1757,6 +1763,11 @@
   $('#pickMap').addEventListener('click', function () { buzz(6); go('picker'); });
   function useExample() { chooseSpot(EXAMPLE.center, 'Exemplo', true); }
   $('#tryExample').addEventListener('click', function () { buzz(8); useExample(); });
+  // Below the start screen's fold: scrolled to in place, so the hash (which names the screens) is left alone
+  $('.entry-more-link').addEventListener('click', function (e) {
+    e.preventDefault();
+    $('#sobre').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
+  });
   $('#pickGo').addEventListener('click', function () {
     buzz(8);
     var p = S.pick || { x: S.cam.cx, y: S.cam.cy };
@@ -3254,6 +3265,8 @@
   }
 
   /* ---------- Persona ---------- */
+  // The other persona's words are hidden from screen readers and text extractors too, not only from sight
+  function syncPersonaText() { $$('[data-for]').forEach(function (el) { el.hidden = el.getAttribute('data-for') !== S.persona; }); }
   $$('.persona button, .seg-entry button').forEach(function (b) {
     b.addEventListener('click', function () { setPersona(b.getAttribute('data-persona')); });
   });
@@ -3262,6 +3275,7 @@
     S.persona = p;
     try { localStorage.setItem('rd-persona', p); } catch (e) { /* private mode: not kept */ }
     app.setAttribute('data-persona', p);
+    syncPersonaText();
     $$('.persona button, .seg-entry button').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-persona') === p)); });
     buzz(8);
     if (S.screen !== 'entry') toast(p === 'agent' ? 'Modo agente de saúde' : 'Modo morador');
@@ -3398,7 +3412,7 @@
   // coming back another day, opens it again instead of the start screen. It stays on the device: nothing new
   // is sent, the scanner still gets only the rounded point. The example never replaces a real scan.
   var SAVE_KEY = 'rd-last-scan', SAVE_FMT = 1;
-  var SCAN_V = 8;   // DATA_V in api/server.py: a scan saved under another version is ignored (the server drops it too)
+  var SCAN_V = 9;   // DATA_V in api/server.py: a scan saved under another version is ignored (the server drops it too)
   var SAVE_AT = { scan: 1, result: 1, deck: 1, end: 1 }, saveT = 0;   // scan: once it has finished (S.scanned)
   function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveScan, 250); }
   function saveScan() {
@@ -3488,6 +3502,7 @@
   /* ---------- Boot ---------- */
   var bootPending = readPending(location.hash);   // before go('entry') rewrites the hash
   fillIcons();
+  syncPersonaText();
   setData(EXAMPLE, 'shared/');
   go('entry');
   setCam(CAM.entry, true);

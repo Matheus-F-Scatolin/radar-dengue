@@ -1237,3 +1237,45 @@ those edges sat up to about 19 m off.
   places near the circle's edge are found in aerial.jpg within 1 px of their pins), which fails on the old
   geometry; and on a real Esri mosaic at the point above (191 px spare on the east, 196 px on the south).
   DATA_V is 9, so cached scans run again.
+
+## Server hardening: static allow-list, bounded caches, security headers, SRI, 502 vs 500, commit (12 Dec 2026)
+
+- **Static files.** `api/server.py` serves from `demo/` and `landing/` only the extensions in `STATIC_EXT` (html, css,
+  js, svg, png, jpg, jpeg, webp, ico, glb, woff2: what the two pages load). Anything else is the 404 page, e.g.
+  `/landing/prep.py` and the scene build scripts, which were downloadable before. The crawler files in `site/` are
+  served by name, so `.txt` and `.xml` stay out of the list.
+- **Caches.** Every in-memory cache is an `LRU` (an `OrderedDict` behind a lock): places 2048, address search 1024,
+  suggestions 2048, Google picks 2048, routes 64 (a route of 400 stops can be a few MB), city context 512, health
+  units 512, gzipped files 256. Before, `_sug_cache` and `_pick_cache` were cleared whole at 2000 and the others grew
+  without a limit. Reads use `get()`, not `in` then `[]`, which another thread could break.
+- **Headers on every response** (pages, files, JSON, 202, 304, 404, errors): `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`, and an enforced
+  `Content-Security-Policy`. Scripts: this origin, `cdn.jsdelivr.net/npm/three@0.170.0/` only (not all of jsDelivr),
+  `'wasm-unsafe-eval'` for the Draco decoder (a `blob:` worker that compiles WebAssembly), and the sha256 of each
+  inline script; no `'unsafe-inline'` for scripts. The hashes are read from the HTML files themselves when one
+  changes (`csp_header`), so editing an inline script needs no server change. The landing's `onerror` on its module
+  script is allowed by its hash with `'unsafe-hashes'`. Styles keep `'unsafe-inline'`: the demo writes `style`
+  attributes in its HTML strings. Images: this origin, `data:`, `blob:` (the models' textures), Esri, OpenStreetMap;
+  Google's tiles come through `/gmap/`. `frame-ancestors 'self'`, `object-src 'none'`, `base-uri 'self'`.
+  `RADAR_CSP_REPORT_ONLY=1` sends it as report-only, if a browser ever breaks on it.
+- **Checked** with Playwright (Chromium headless shell, desktop and iPhone 13) on `/`, `/landing/`, `/demo/` (map
+  picker opened, base map switched), `/demo/?start=example` and the 404 page: no CSP violation, no console error, the
+  3D scene came up. An inline script injected into the demo and an image from another host were refused. Safari
+  and Firefox were not run; Safari before 16 lacks `'wasm-unsafe-eval'`, where the Draco models would fail and the
+  landing shows its story without the scene (`sceneFail`).
+- **Subresource Integrity.** The ten three.js modules carry sha384 hashes on their `modulepreload` tags and in the
+  import map's `"integrity"` map, which covers modules reached by relative imports too. Hashes computed from the
+  exact jsDelivr URLs. A module changed by one byte stops the scene (checked: the page falls back to `nogl`). The
+  Draco decoder (`draco_wasm_wrapper.js`, `draco_decoder.wasm`) has none: `DRACOLoader` fetches it from script,
+  and an `integrity` on its `preload` alone would not match that fetch.
+- **502 against 500.** Another service failing (Google, Overpass, OSRM, Nominatim, Photon, a map session or tile) is
+  an `UpstreamError` or a network error, answered 502 with `{"status": "error", "message": "O serviço de mapas não
+  respondeu. Tente de novo em instantes."}` (routes: "O serviço de rotas..."). A bad parameter is `BadParam`, 400.
+  Anything else is a bug: 500, logged with its exception type and line, never its message (it may hold a query or a
+  point). Before, every exception in a GET was 502, and a `KeyError` from a service's odd answer was 400.
+- **Commit in `/health`.** `deploy/deploy.sh` writes a Cloud Build config to a temp file outside the repo (what
+  `builds submit --tag` runs, plus `--build-arg RADAR_COMMIT=<short sha>[-dirty]`; `--tag` cannot pass one) and the
+  Dockerfile's last stage turns it into `ENV RADAR_COMMIT`. Local runs ask git once at start-up, before the model
+  threads: on macOS a fork after torch has loaded killed `git` with SIGSEGV. Otherwise "unknown". A dirty tree
+  deploys as before, tagged `-dirty`. `deploy/quick.sh` builds no Docker image; `deploy/push_app.py` sets
+  `RADAR_COMMIT` in the image's environment instead.

@@ -10,7 +10,10 @@ SERVICE=${SERVICE:-radar-dengue}
 REPO=radar
 BUCKET="$PROJECT-scan-cache"
 SA="$SERVICE-run@$PROJECT.iam.gserviceaccount.com"
-IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/$SERVICE:$(git rev-parse --short HEAD)$(git diff --quiet || echo -dirty)"
+# The commit, with -dirty when tracked files differ from it (staged or not): the image tag, and RADAR_COMMIT in the
+# image, which /health shows. A dirty tree is deployed as it is, never refused.
+COMMIT="$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- 2>/dev/null || echo -dirty)"
+IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/$SERVICE:$COMMIT"
 G="gcloud --project $PROJECT --quiet"
 
 for f in checkpoint_best_total.pth detector_meta.json; do
@@ -33,7 +36,20 @@ $G iam service-accounts describe $SA >/dev/null 2>&1 ||
   $G iam service-accounts create $SERVICE-run --display-name "Radar Dengue on Cloud Run"
 $G storage buckets add-iam-policy-binding gs://$BUCKET --member serviceAccount:$SA --role roles/storage.objectUser >/dev/null
 
-$G builds submit --tag "$IMAGE" --machine-type e2-highcpu-8 --timeout 40m .
+# What `builds submit --tag` runs, plus the build argument RADAR_COMMIT (--tag cannot pass one). The config is a temp
+# file outside the repo, with the values written in: nothing in it is a Cloud Build $substitution.
+BUILD=$(mktemp -t radar-cloudbuild.XXXXXX)
+trap 'rm -f "$BUILD"' EXIT
+cat > "$BUILD" <<YAML
+steps:
+- name: gcr.io/cloud-builders/docker
+  args: [build, --network, cloudbuild, --no-cache, --build-arg, "RADAR_COMMIT=$COMMIT", -t, "$IMAGE", .]
+images: ["$IMAGE"]
+options:
+  machineType: E2_HIGHCPU_8
+timeout: 2400s
+YAML
+$G builds submit --config "$BUILD" .
 
 # Detectors on a Modal GPU (deploy/modal_detector.py), with this instance's CPU as the fallback. On when the
 # Secret Manager secrets modal-token-id and modal-token-secret exist (MODAL=0 turns it off); see deploy/README.md.
