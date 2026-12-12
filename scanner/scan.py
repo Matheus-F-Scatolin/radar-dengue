@@ -178,10 +178,16 @@ def esri_metadata(lat, lon):
     return dict(date=d, source_res_m=a.get("SRC_RES"), provider=a.get("NICE_DESC"), max_level=a.get("MaxMapLevel"))
 
 
+# Margin of the mosaic beyond the scan radius, metres. The demo's aerial square (api/server.py aerial_square) is
+# (r + MOSAIC_MARGIN_M) each side of the centre, so the mosaic holds all of it and aerial.jpg is never stretched;
+# it also covers the gallery crops at the edge.
+MOSAIC_MARGIN_M = 60
+
+
 def tile_range(lat, lon, r, z):
-    """Zoom-z tiles (tx0, ty0, tx1, ty1, inclusive) of the mosaic around a point: r plus a 40 m margin for the
-    gallery crops at the edge."""
-    s, w, n, e = bbox(lat, lon, r + 40)
+    """Zoom-z tiles (tx0, ty0, tx1, ty1, inclusive) of the mosaic around a point: r plus MOSAIC_MARGIN_M, rounded
+    out to whole tiles."""
+    s, w, n, e = bbox(lat, lon, r + MOSAIC_MARGIN_M)
     gx0, gy0 = global_px(n, w, z)
     gx1, gy1 = global_px(s, e, z)
     return int(gx0 // 256), int(gy0 // 256), int(gx1 // 256), int(gy1 // 256)

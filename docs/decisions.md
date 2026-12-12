@@ -1213,3 +1213,21 @@ The owner asked to remove the row of close-ups that filled the bottom-left corne
 The scan screen no longer loads any close-up, so the phone memory fix for that strip (14 crops instead of about
 120) is moot. Checked with the bundled example in the browser pane: the scan runs to the result with no errors.
 A live scan was not run (no local API).
+
+## Aerial square inside the mosaic (12 Dec 2026)
+
+The demo's aerial square was r + 60 m each side of the centre (`api/server.py` `aerial_square`), but the scanner's
+mosaic covered only r + 40 m, rounded out to whole tiles (`scanner/scan.py` `tile_range`). In a scan at
+-23.561, -46.656 with r = 500 the square ran 69 px past the mosaic on the east and 63 px on the south;
+`write_aerial` resized the shorter crop to 4096 x 4096, stretching `aerial.jpg` by up to about 1.7%, so pins near
+those edges sat up to about 19 m off.
+
+- **The mosaic grows, not the square.** Both now read `scan.MOSAIC_MARGIN_M` (60 m). Shrinking the square instead
+  would make the demo's frame jump: during a live scan the page frames 2 x (r + 60) m before demo.json arrives
+  (`demo/app.js`). The cost is at most one more row and column of tiles (289 tiles instead of 256 at that point).
+- **No resize of a non-square crop.** `aerial_crop` always returns 2 x half pixels a side, black where the mosaic
+  does not reach (a pixel of rounding at most), so both axes scale alike and `image.side_m` and the pins' x, y hold.
+- **Checked** by `api/test_aerial.py` (fake mosaics at three latitudes, zoom 18 and 19, r 300 and 500; dots drawn at
+  places near the circle's edge are found in aerial.jpg within 1 px of their pins), which fails on the old
+  geometry; and on a real Esri mosaic at the point above (191 px spare on the east, 196 px on the south).
+  DATA_V is 9, so cached scans run again.
