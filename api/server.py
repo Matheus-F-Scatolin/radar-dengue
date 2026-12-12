@@ -112,11 +112,12 @@ STRATEGIC_SRC = {
     "pbh-atividade-economica": ("Prefeitura de Belo Horizonte", "Consta no cadastro de atividades econômicas da prefeitura"),
     "overture": ("Overture Maps", "Consta no Overture Maps Places"),
 }
-DATA_V = 8           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
+DATA_V = 9           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
                      # reflectance; 4: no colour tarps without the detector, sentinel2_note, detector reason;
                      # 5: copy in Portuguese; 6: fp16 detector, which moves a few water-tank hits;
                      # 7: municipal orthophotos, 4096 px aerial, 720 px close-ups, image.tiles;
-                     # 8: zoom from Esri's tilemap, blank "Map data not yet available" tiles filled from above)
+                     # 8: zoom from Esri's tilemap, blank "Map data not yet available" tiles filled from above;
+                     # 9: the mosaic covers the whole aerial square, so aerial.jpg is no longer stretched)
 STAGES = ["image", "pool", "tarp", "pond", "osm", "heat", "low", "build"]
 
 
@@ -913,16 +914,30 @@ def write_crop(path, crop):
 
 
 def aerial_square(im, ox, oy, z, mpp, lat, lon, r):
-    """The square of the mosaic the demo shows: (r + 60) m each side of the scan centre."""
+    """The square of the mosaic the demo shows: (r + scanner.MOSAIC_MARGIN_M) m each side of the scan centre. The
+    scanner builds its mosaic with the same margin, so the square lies inside it."""
     gx_c, gy_c = scanner.global_px(lat, lon, z)
-    half = int((r + 60) / mpp)
+    half = int((r + scanner.MOSAIC_MARGIN_M) / mpp)
     x0, y0 = int(gx_c - ox - half), int(gy_c - oy - half)
     return dict(z=z, mpp=mpp, ox=ox, oy=oy, x0=x0, y0=y0, half=half, side_m=2 * half * mpp)
 
 
+def aerial_crop(im, sq):
+    """The aerial square's pixels: always 2 * half a side, black where the mosaic does not reach (a pixel of
+    rounding at most), so resizing it to AERIAL_PX scales both axes alike and x, y and image.side_m hold."""
+    x0, y0, side = sq["x0"], sq["y0"], 2 * sq["half"]
+    h, w = im.shape[:2]
+    if x0 >= 0 and y0 >= 0 and x0 + side <= w and y0 + side <= h:
+        return im[y0:y0 + side, x0:x0 + side]
+    square = np.zeros((side, side) + im.shape[2:], im.dtype)
+    ax, ay, bx, by = max(0, x0), max(0, y0), min(w, x0 + side), min(h, y0 + side)
+    if bx > ax and by > ay:
+        square[ay - y0:by - y0, ax - x0:bx - x0] = im[ay:by, ax:bx]
+    return square
+
+
 def write_aerial(out, im, sq):
-    x0, y0, half = sq["x0"], sq["y0"], sq["half"]
-    square = im[max(0, y0):y0 + 2 * half, max(0, x0):x0 + 2 * half]
+    square = aerial_crop(im, sq)
     tmp = out / "aerial.tmp.jpg"
     grow = square.shape[0] < AERIAL_PX
     cv2.imwrite(str(tmp), cv2.resize(square, (AERIAL_PX, AERIAL_PX), interpolation=cv2.INTER_CUBIC if grow else cv2.INTER_AREA),
