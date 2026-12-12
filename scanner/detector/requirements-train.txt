@@ -1,0 +1,8 @@
+# Detector training (scanner/detector/train.py fit). Install on top of requirements.txt and this folder's
+# requirements.txt:
+#   uv pip install --python .venv/bin/python -r scanner/detector/requirements-train.txt
+# rfdetr[train] depends on a pre-release (torch-hungarian 0.1.0rc0); pinning it here lets uv install it
+# without --prerelease=allow. Never the [plus] extra (see requirements.txt).
+-r requirements.txt
+rfdetr[train]==1.12.1
+torch-hungarian==0.1.0rc0

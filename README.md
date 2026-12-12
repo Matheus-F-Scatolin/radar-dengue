@@ -73,11 +73,29 @@ O filme da inscrição foi renderizado por um path tracer em Metal escrito para 
 ```bash
 uv venv --python 3.13 .venv
 uv pip install --python .venv/bin/python -r requirements.txt -r scanner/detector/requirements.txt
-bash scanner/detector/get_weights.sh   # pesos dos detectores, cerca de 255 MB; precisa de `gh auth login`
+bash scanner/detector/get_weights.sh   # pesos dos detectores, cerca de 255 MB (com `gh` ou `curl`)
+mkdir -p ~/.config/radar-dengue && cp .env.example ~/.config/radar-dengue/.env   # opcional: chave do Google Maps
 .venv/bin/python -I api/server.py      # http://localhost:8765/
 ```
 
-Sem os pesos, o app roda com o pipeline de cores antigo. Os detalhes de cada parte estão em [AGENTS.md](AGENTS.md).
+Opcional, os cadastros de empresas (Overture Places e Prefeitura de Belo Horizonte), que trazem borracharias,
+ferros-velhos e oficinas:
+
+```bash
+uv pip install --python .venv/bin/python -r scanner/places/requirements-build.txt
+.venv/bin/python -I scanner/places.py build   # cerca de 4 min
+```
+
+Sem os pesos, o app roda com o pipeline de cores antigo. Sem os cadastros, sem a chave do Google e sem a Modal,
+ele também roda: com o OpenStreetMap, os detectores na CPU e sem os lugares dos cadastros.
+
+Testes:
+
+```bash
+.venv/bin/python -m unittest discover -s tests -t .
+```
+
+Os detalhes de cada parte estão em [AGENTS.md](AGENTS.md).
 
 | Pasta | O quê |
 |---|---|

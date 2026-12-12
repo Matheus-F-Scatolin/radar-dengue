@@ -1,0 +1,19 @@
+# Radar Dengue: every page is open to search engines and AI crawlers.
+# The API paths below only answer the app (scans, map tiles, address search); crawling them would start scans and
+# spend map quota, and they hold no page text.
+User-agent: *
+Allow: /
+Disallow: /scan
+Disallow: /scans/
+Disallow: /tiles/
+Disallow: /gmap/
+Disallow: /route
+Disallow: /suggest
+Disallow: /pick
+Disallow: /geocode
+Disallow: /place
+Disallow: /care
+Disallow: /context
+Disallow: /address
+
+Sitemap: https://radardengue.web.app/sitemap.xml

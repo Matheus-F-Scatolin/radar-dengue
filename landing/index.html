@@ -2,12 +2,40 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<!-- "/" serves this page too: keep its relative URLs (files, ../demo/ links, the module imports) on /landing/ -->
+<base href="/landing/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Radar Dengue · Veja os seus 500 m</title>
 <meta name="description" content="O mosquito da dengue costuma nascer a poucos quarteirões de quem ele pica. Veja os lugares para checar nos 500 m em volta de você.">
+<link rel="canonical" href="https://radardengue.web.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Radar Dengue">
+<meta property="og:title" content="Radar Dengue · Veja os seus 500 m">
+<meta property="og:description" content="O mosquito da dengue costuma nascer a poucos quarteirões de quem ele pica. Veja os lugares para checar nos 500 m em volta de você.">
+<meta property="og:url" content="https://radardengue.web.app/">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:image" content="https://radardengue.web.app/landing/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Uma caixa-d'água azul com a tampa entreaberta numa laje, um mosquito na borda, e o título “Ela nasceu aqui.”">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Radar Dengue · Veja os seus 500 m">
+<meta name="twitter:description" content="O mosquito da dengue costuma nascer a poucos quarteirões de quem ele pica. Veja os lugares para checar nos 500 m em volta de você.">
+<meta name="twitter:image" content="https://radardengue.web.app/landing/og.jpg">
+<meta name="twitter:image:alt" content="Uma caixa-d'água azul com a tampa entreaberta numa laje, um mosquito na borda, e o título “Ela nasceu aqui.”">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "@id": "https://radardengue.web.app/#app",
+ "name": "Radar Dengue", "url": "https://radardengue.web.app/", "inLanguage": "pt-BR",
+ "description": "Compartilhe a sua localização e veja, de cima, os lugares a checar nos 500 m ao seu redor.",
+ "applicationCategory": "HealthApplication", "operatingSystem": "Web", "isAccessibleForFree": true,
+ "offers": {"@type": "Offer", "price": "0", "priceCurrency": "BRL"},
+ "audience": [{"@type": "Audience", "audienceType": "Moradores"}, {"@type": "Audience", "audienceType": "Agentes de saúde"}],
+ "image": "https://radardengue.web.app/landing/og.jpg"}
+</script>
 <meta name="theme-color" content="#0A0908">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,15 +87,20 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 </div>
 
 <!-- Straight to the app, for whoever does not want the story: fixed over the scene for the whole scroll -->
-<a class="topdemo" href="../demo/index.html?from=historia"><i></i>Abrir a demo <span aria-hidden="true">→</span></a>
+<a class="topdemo" href="../demo/index.html?from=historia"><i></i>Abrir o Radar Dengue <span aria-hidden="true">→</span></a>
 
 <!-- One section per beat. The camera in app.js is keyed to T = screens scrolled; a card in a 100vh section is
      centred on screen at T = the section's index. Keep the section heights in sync with KEYS and BEATS in app.js. -->
 <main>
   <section class="step hero">
     <div class="card bare">
-      <p class="eyebrow">Dengue</p>
+      <p class="eyebrow">Dengue,</p>
       <h1>Ela nasceu aqui.</h1>
+      <p class="lede">Compartilhe a sua localização e veja, de cima, os lugares onde o mosquito pode nascer nos 500&nbsp;m ao seu redor. Para quem mora ali e para o agente de saúde.</p>
+      <div class="actions hero-actions">
+        <a class="btn primary" href="../demo/index.html?start=locate&amp;from=historia">Ver os meus 500&nbsp;m</a>
+        <a class="btn ghost" href="../demo/index.html?start=example&amp;as=agent&amp;from=historia">Sou agente de saúde</a>
+      </div>
       <p class="hint"><span class="go">Role para ver <i>↓</i></span><span class="wait" role="status">Carregando a cena<span id="waitN"></span></span></p>
       <div class="wait-bar" aria-hidden="true"><i id="waitBar"></i></div>
       <p class="wait-slow">Está demorando? <a href="../demo/index.html?from=historia">Abra a demo direto</a> →</p>
@@ -155,10 +188,15 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
       </span>
     </a>
     <div class="card">
-      <p>Compartilhe um local. O Radar Dengue olha de cima os 500 m em volta e mostra lugares para checar, se o chão ali esquenta mais que em volta e quanto da área fica em terreno baixo perto de córrego.</p>
+      <ul class="who">
+        <li><b>Para quem mora ali:</b> os lugares para checar nos 500&nbsp;m em volta.</li>
+        <li><b>Para o agente de saúde:</b> os mesmos lugares viram uma rota a pé.</li>
+        <li><b>Sobre a área:</b> se o chão esquenta mais que em volta e quanto fica em terreno baixo perto de córrego.</li>
+      </ul>
       <p class="fine">O ponto exato que você compartilha não sai do seu navegador.</p>
       <div class="actions">
         <a class="btn ghost" href="../demo/index.html?start=example&amp;from=historia">Ver um exemplo</a>
+        <a class="btn ghost" href="../demo/index.html?start=example&amp;as=agent&amp;from=historia">Sou agente de saúde</a>
         <a class="btn ghost" href="https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/d/dengue" target="_blank" rel="noopener">Sintomas: Ministério da Saúde</a>
       </div>
       <p class="credits-line">Hack Brasil 2026 · <button type="button" id="creditsBtn" aria-controls="foot" aria-expanded="false">Créditos</button></p>

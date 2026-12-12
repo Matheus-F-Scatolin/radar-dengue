@@ -824,6 +824,8 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 .app[data-screen="entry"] { background: var(--frame); }
 .app[data-screen="entry"] .map { top: 0; bottom: 0; right: 0; height: auto !important; transition: none; cursor: default; }
 .app[data-screen="entry"] .aerial { filter: grayscale(.6) brightness(.55) blur(2px); }
+/* The start screen's small copy of the example (app.js, setAerial) has the grayscale and brightness baked in */
+.app[data-screen="entry"] .aerial[src$="aerial-entry.jpg"] { filter: blur(2px); }
 .app[data-screen="entry"] .map-hint { display: none !important; }
 .app[data-screen="entry"] .map::after { display: none !important; }
 .app[data-screen="entry"] .screens { background: transparent; border-color: transparent; }

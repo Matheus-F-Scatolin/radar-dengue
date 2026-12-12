@@ -311,6 +311,12 @@ it, and a large specular highlight over it. It is now a plain Earth in the dark,
   Blue Marble Next Generation, topography and bathymetry, December 2004
   (<https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/>), resized by NASA's image
   service from `world.topo.bathy.200412.3x5400x2700.jpg`. NASA imagery is public domain; credited in the footer.
+  Since 12 Dec 2026 the file is 3072x1536 (JPEG q80, 473 KB) and phones and slow machines (`QUALITY` "low") get
+  `earth-bluemarble-2004-12-2k.jpg`, 2048x1024 (q85, 311 KB), both resized from the 4096 px file with Lanczos. The
+  globe is drawn into a 1536 px target (1024 for "low"), about 10.7 px per degree at its centre, so the 4096 px
+  texture (11.4 px/degree) was barely used beyond that. Headless screenshots at 1920x1080 and 1440x900 (2x) and
+  on an iPhone 13 showed no visible difference with 3072 px at 1:1 and even zoomed 3x; 2048 px was a little softer
+  on the Andes coast at 3x zoom on desktop, so it is kept for the smaller target only.
 - **Copy.** "o retângulo no reflexo" became "o retângulo no globo".
 - **Untested.** Real phones, Safari and Firefox; the headless screenshots use software GL.
 
