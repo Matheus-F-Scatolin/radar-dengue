@@ -120,6 +120,7 @@ ambiente (`set -a; . ~/.config/radar-dengue/.env; set +a` antes de subir o servi
 | `RADAR_ORIGINS` | Outros sites que podem chamar a API, separados por vírgula | vazia |
 | `RADAR_CLIENT_HOPS` | Qual entrada do `X-Forwarded-For` é o cliente, para os limites de uso | vazia: escolha automática |
 | `RADAR_COMMIT` | Commit que o `deploy/deploy.sh` grava na imagem; o `/health` o devolve em `commit` | o commit local do git, ou `unknown` |
+| `RADAR_CSP_REPORT_ONLY` | `1` envia a política de segurança (CSP) só como relatório, sem bloquear; serve para testar uma política mais estrita | vazia: CSP aplicada |
 
 O deploy no Google Cloud (Cloud Run, Firebase Hosting e as cotas diárias da chave do Google) está em
 [deploy/README.md](deploy/README.md).

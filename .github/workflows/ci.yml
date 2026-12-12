@@ -1,7 +1,7 @@
 # Byte-compiles the Python code and runs the unit tests (tests/). Installs only requirements.txt: the tests need
 # neither the detectors (PyTorch, RF-DETR), nor the network, nor any key.
-# Then audits the pinned dependencies with pip-audit, report only: findings go to the job summary and never fail the
-# build. It reads the lock files (requirements.lock, scanner/detector/requirements.lock) without installing them,
+# Then audits the pinned dependencies with pip-audit: a known advisory fails the build (findings also go to the job
+# summary). It reads the lock files (requirements.lock, scanner/detector/requirements.lock) without installing them,
 # so PyTorch is audited without being downloaded.
 name: CI
 
@@ -34,8 +34,7 @@ jobs:
         run: .venv/bin/python -m compileall -q api scanner deploy
       - name: Unit tests
         run: .venv/bin/python -m unittest discover -s tests -t . -v
-      - name: Audit dependencies (pip-audit, report only)
-        continue-on-error: true
+      - name: Audit dependencies (pip-audit, fails on findings)
         run: |
           found=0
           for f in requirements.lock scanner/detector/requirements.lock; do
@@ -45,7 +44,7 @@ jobs:
             else
               found=1
               cat audit.md | tee -a "$GITHUB_STEP_SUMMARY"
-              echo "::warning file=$f::pip-audit reported advisories or could not run (see the job summary); the build does not fail on it"
+              echo "::error file=$f::pip-audit reported advisories or could not run (see the job summary)"
             fi
           done
           exit $found
