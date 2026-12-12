@@ -1335,9 +1335,12 @@ Acting on scoring runs mRWzFLn5qw5R (repository) and 8nxDQvnkYn81 (the live `/de
 - **The client key.** `client_of` took the CDN branch when the rightmost `X-Forwarded-For` entry was a known proxy
   *or* when the request carried `Fastly-Client-IP`. A direct caller to the run.app address could send that header
   with a forged `X-Forwarded-For` and pick its own key (the judge confirmed it live). The branch now triggers on
-  the rightmost entry alone; `Fastly-Client-IP` is only a value inside it. If Hosting's egress ever came from
-  outside `PROXY_NETS`, every visitor would share one key: `/health` still shows `client` and `xff`, and
-  `RADAR_CLIENT_HOPS` pins the entry.
+  the rightmost entry alone; `Fastly-Client-IP` is only a value inside it. The first deploy of this showed
+  `client: direct` through the public address: Firebase Hosting now reaches Cloud Run from Google's own service
+  ranges (66.102.0.0/20 in the request log), not Fastly's, so every visitor shared one key until those ranges
+  joined `PROXY_NETS` (the front-end and fetcher blocks of goog.json that are not in cloud.json; not the whole
+  difference, which also lists ISP blocks of real users). `/health` shows `client` and `xff` to check it after a
+  deploy, and `RADAR_CLIENT_HOPS` pins the entry if the egress moves again.
 - **Ingress stays open, on purpose.** The judge suggested restricting Cloud Run ingress so only Firebase Hosting
   reaches the service. Firebase Hosting's rewrite to Cloud Run needs the service public
   (`--allow-unauthenticated`, ingress `all`), and Hosting cannot add a secret request header the server could

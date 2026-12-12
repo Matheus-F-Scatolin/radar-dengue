@@ -1471,6 +1471,12 @@ PROXY_NETS = [ipaddress.ip_network(n) for n in (
     "185.31.16.0/22", "199.27.72.0/21", "199.232.0.0/16", "2a04:4e40::/32", "2a04:4e42::/31", "2a04:4e44::/32",
     # Google front ends (the ranges Google's load balancers and proxies connect from)
     "35.191.0.0/16", "130.211.0.0/22",
+    # Google's own service ranges (in https://www.gstatic.com/ipranges/goog.json, not in cloud.json; read 12 Dec
+    # 2026). Firebase Hosting reaches Cloud Run from these (66.102.0.0/20 seen live), and no customer VM sends from
+    # them. Only the front-end and fetcher blocks: goog.json minus cloud.json also lists ISP blocks of real users.
+    "64.233.160.0/19", "66.102.0.0/20", "66.249.64.0/19", "72.14.192.0/18", "74.125.0.0/16", "108.177.0.0/17",
+    "142.250.0.0/15", "172.217.0.0/16", "172.253.0.0/16", "173.194.0.0/16", "209.85.128.0/17", "216.58.192.0/19",
+    "216.239.32.0/19", "2001:4860::/32", "2404:6800::/32", "2607:f8b0::/32", "2800:3f0::/32", "2a00:1450::/32",
     # internal hops: RFC 1918, carrier-grade NAT, unique local IPv6 (loopback and link-local are checked apart)
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7")]
 

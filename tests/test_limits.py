@@ -334,7 +334,12 @@ class LimitsTest(unittest.TestCase):
         self.assertEqual(who("6.6.6.6, 203.0.113.7, 151.101.10.1"), ("203.0.113.7", "cdn"))
         self.assertEqual(who("203.0.113.7, 151.101.10.1, 35.191.3.4"), ("203.0.113.7", "cdn"))
         # Fastly-Client-IP alone never makes a request look like it came through the CDN: the last hop decides
-        self.assertEqual(who("203.0.113.7, 66.249.1.1", Fastly_Client_IP="203.0.113.7"), ("66.249.1.1", "direct"))
+        self.assertEqual(who("203.0.113.7, 198.51.100.9", Fastly_Client_IP="203.0.113.7"), ("198.51.100.9", "direct"))
+        # Firebase Hosting today: one Google service-range hop (seen live from 66.102.0.0/20) after the visitor
+        self.assertEqual(who("203.0.113.7, 66.102.8.33"), ("203.0.113.7", "cdn"))
+        self.assertEqual(who("6.6.6.6, 203.0.113.7, 66.102.8.33"), ("203.0.113.7", "cdn"))
+        # a Google Cloud VM (cloud.json) is not a proxy: a direct caller from one is keyed on itself
+        self.assertEqual(who("6.6.6.6, 34.95.1.2"), ("34.95.1.2", "direct"))
         self.assertEqual(who("151.101.10.1", Fastly_Client_IP="203.0.113.7"), ("203.0.113.7", "cdn"))
         self.assertEqual(who("2001:db8:1:2:aaaa::1")[0], "2001:db8:1:2::/64")
         self.assertEqual(who("garbage, nonsense"), ("invalid", "direct"))
