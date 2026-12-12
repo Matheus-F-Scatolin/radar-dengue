@@ -76,6 +76,17 @@ class Definition(unittest.TestCase):
         self.assertNotRegex(text(HTML).lower(), r"\bfocos?\b")
 
 
+class WhereWeAre(unittest.TestCase):
+    def test_field_sentences_as_in_the_deck(self):
+        # Word for word as on the slide deck; no names of people or institutions, no usage numbers
+        block = re.search(r'<section class="block" id="onde-estamos".*?</section>', HTML, re.S).group(0)
+        self.assertIn("Já testamos os roteiros a pé, nós mesmos. Próximo marco: agentes de saúde usando os roteiros "
+                      "de janeiro a março.", text(block))
+        self.assertIn("Conversamos com especialistas em endemias, pessoas ligadas ao Ministério da Saúde e agentes de "
+                      "saúde, que pediram para não ser identificados.", text(block))
+        self.assertLess(HTML.index('id="onde-estamos"'), HTML.index("<footer"))
+
+
 class ExampleNumbers(unittest.TestCase):
     def test_counts_match_the_bundled_example(self):
         d, kept = example()

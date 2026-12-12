@@ -428,16 +428,29 @@
     $('#resultEyebrow').textContent = placeName() + ' · 500 m em volta do seu ponto';
     syncExampleLabel();
   }
-  // The bundled example is a stored scan, not one made now: while it is open its screens say when it was made
-  // (data.js "built", written by api/build_example.py), and its plan and reports carry that day instead of today.
+  // The bundled example is a stored scan, not one made now: while it is open its screens say what each of its two
+  // dates is, the day it was scanned (data.js "built", written by api/build_example.py) and the day of its aerial
+  // image, and its plan and reports carry those instead of today.
   function exampleBuilt() { return D && D === EXAMPLE && /^\d{4}-\d\d-\d\d$/.test(EXAMPLE.built || '') ? EXAMPLE.built : ''; }
-  function exampleLabel() { var b = exampleBuilt(); return b ? 'Exemplo salvo em ' + fmtDate(b) : ''; }
+  var CITY_SHORT = { 'Belo Horizonte': 'BH', 'São Paulo': 'SP', 'Rio de Janeiro': 'Rio' };
+  function exampleDates() {
+    var b = exampleBuilt(), im = (D && D.image) || {};
+    if (!b) return '';
+    var img = im.date_label || (im.date ? fmtDate(im.date) : '');
+    return 'varredura de ' + fmtDate(b) + (img ? ' · imagem de ' + img : '');
+  }
+  function exampleLabel() {
+    var t = exampleDates(), p = (D && D.place) || {};
+    if (!t) return '';
+    var city = CITY_SHORT[p.city] || p.city;
+    return 'Exemplo' + (p.name ? ' de ' + p.name + (city ? ', ' + city : '') : '') + ' · ' + t;
+  }
   function syncExampleLabel() {
     var t = exampleLabel();
     $$('[data-ex-label]').forEach(function (el) { el.textContent = t; el.hidden = !t; });
   }
   // The day a plan or a report is about: the example's day, or today for a scan made now
-  function planDay() { var b = exampleBuilt(); return b ? 'exemplo salvo em ' + fmtDate(b) : today(); }
+  function planDay() { var t = exampleDates(); return t ? 'exemplo · ' + t : today(); }
 
   /* ---------- Decisions ---------- */
   var DEFS = {
@@ -2234,8 +2247,7 @@
         ? 'Na ordem da caminhada: ' + km(routeLen) + (routeSrc === 'street' ? ' pelas ruas' : ' em linha reta') + '. Cerca de ' + nProps + (nProps === 1 ? ' imóvel' : ' imóveis') +
           ', ' + (nDays() === 1 ? '1 dia' : nDays() + ' dias') + ' de um agente a ' + PER_DAY + ' imóveis por dia (Diretrizes Nacionais, Ministério da Saúde, 2009).'
         : (n > STEP ? 'Comece pelos ' + STEP + ' mais perto de você. ' : 'O mais perto primeiro. ') + 'Um cartão por vez: é seu, de outra pessoa ou nem é criadouro.';
-    var goLbl = $('#resultGo [data-for="resident"]');
-    if (goLbl) goLbl.textContent = n > STEP ? 'Começar pelos ' + STEP + ' mais perto' : 'Começar pelo mais perto';
+    setResidentText($('#resultGoLbl'), n > STEP ? 'Começar pelos ' + STEP + ' mais perto' : 'Começar pelo mais perto');
     $('#foundGroups').innerHTML = n ? foundGroupsHTML() : '';
     renderRun();
     wantContext();
@@ -3304,7 +3316,7 @@
     var txt = supText();
     openSheet(
       '<h2 id="sheetTitle">Enviar ao supervisor</h2>' +
-      '<p class="muted small">O roteiro de hoje, pronto para copiar ou compartilhar. O Radar Dengue não envia nada.</p>' +
+      '<p class="muted small">' + (exampleBuilt() ? 'O roteiro do exemplo' : 'O roteiro de hoje') + ', pronto para copiar ou compartilhar. O Radar Dengue não envia nada.</p>' +
       h`<pre class="share-msg">${txt}</pre>` +
       sendButtons('Compartilhar'),
       'sheet-share'
@@ -3313,9 +3325,20 @@
   }
 
   /* ---------- Persona ---------- */
-  // The other persona's words are hidden from screen readers and text extractors too, not only from sight
-  // (aria-hidden as well as hidden: some extractors read hidden text but skip aria-hidden)
+  // Text that differs by persona: the served HTML holds the resident's words (the default persona) and the agent's
+  // wait in data-agent, so a crawler or screen reader meets one text, never both glued together. The resident's
+  // words are kept on the element (_res) the first time, and textContent swaps between the two.
+  // Elements that belong to one persona only (#listBtn, data-for) are hidden from sight, screen readers and text
+  // extractors (aria-hidden as well as hidden: some extractors read hidden text but skip aria-hidden).
+  function personaText(el) {
+    if (el._res == null) el._res = el.textContent;
+    var t = S.persona === 'agent' ? el.getAttribute('data-agent') : el._res;
+    if (el.textContent !== t) el.textContent = t;
+  }
+  // The resident's words of a data-agent element, set from code (renderResult's start button)
+  function setResidentText(el, t) { el._res = t; personaText(el); }
   function syncPersonaText() {
+    $$('[data-agent]').forEach(personaText);
     $$('[data-for]').forEach(function (el) {
       var off = el.getAttribute('data-for') !== S.persona;
       el.hidden = off;

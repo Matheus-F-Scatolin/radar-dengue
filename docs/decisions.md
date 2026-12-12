@@ -1369,3 +1369,30 @@ Acting on scoring runs mRWzFLn5qw5R (repository) and 8nxDQvnkYn81 (the live `/de
   is false: the detectors run wherever zoom-19 imagery exists; São Paulo and Rio only switch to the municipal
   orthophotos. Splitting `api/server.py` and `demo/app.js` into modules, installing from hashed lock files, a
   Makefile and a stricter CSP wait for the owner.
+
+## Third judge round: headings with text, one persona text per element, the example's two dates, field notes on the landing (12 Dec 2026)
+
+Kept in step with the slide deck as updated on 12 Dec 2026.
+
+- **No empty heading in the served HTML.** `#h-result` and `#h-deck` reached crawlers empty, filled only by
+  `app.js`. They now carry the resident's text for the bundled example ("104 lugares para checar", "1 de 10"),
+  which `app.js` overwrites as before. `#endPad` holds a placeholder `#h-end` ("Seu plano") so the end section's
+  `aria-labelledby` points at a real heading until `renderEnd` replaces it.
+- **One text per element, the agent's in an attribute.** The pairs `<span data-for="resident">` / `<span
+  data-for="agent" hidden>` inside headings, buttons and list items made extractors read both texts glued ("É
+  este o seu ponto? É este o seu ponto de partida?"). The HTML now holds the resident's words only (the default
+  persona) and the agent's in `data-agent`; `syncPersonaText` keeps the resident's words on the element and swaps
+  `textContent` both ways. No hidden duplicate is left, so there is nothing to hide from screen readers.
+  `data-for` stays only for elements of one persona (`#listBtn`, agent only, `hidden` and `aria-hidden`).
+- **The example's two dates, named.** "Exemplo salvo em 19 nov 2026" next to an aerial image of 25 dez 2025 read
+  as inconsistent. The label now says what each date is: "Exemplo de Venda Nova, BH · varredura de 19 nov 2026 ·
+  imagem de 25 dez 2025"; plans, the end report and the supervisor text use "exemplo · varredura de … · imagem de
+  …", and the supervisor sheet says "O roteiro do exemplo". The example was not rebuilt: its numbers match the
+  deck (104 places within 500 m: 24 pools, 39 water tanks, 41 listed; 13,2 km route; 4 days of one agent),
+  checked in `data.js` and in the running demo. `data.js` holds 106 sites and a 106-stop route; the page keeps
+  the 104 within 500 m of the centre and routes those.
+- **Field notes on the landing.** A section "Onde estamos" (`#onde-estamos`, before the FAQ) carries the deck's
+  two sentences word for word: the walking routes tested by the team, agents using them from January to March as
+  the next milestone, and the conversations with endemic-disease specialists, people linked to the Health
+  Ministry and health agents, who asked not to be named. No names, no usage metrics, no field results beyond
+  that. The section's eyebrow, heading and card titles are ours.
