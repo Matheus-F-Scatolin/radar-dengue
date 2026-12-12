@@ -98,10 +98,10 @@ accumulation output as a `Raster` when passing it to `compute_hand`.
   jury (owner, 29 Nov 2026). Code, comments, the other docs and findings stay in English; run details go here.
 - A detected object is "a place to check", never "a focus". Most breeding sites are invisible from above: never
   claim that no visible sites means no risk, but the demo UI carries no caveat notes (owner, 17 Nov 2026). The
-  exceptions, all full-screen notices: when a spot has no zoom-19 imagery (owner, 27 Nov 2026); on a phone, once per
-  tab before the demo, recommending a computer; on a phone after the page crashed, instead of resuming the scan
-  (both owner, 30 Nov 2026); and when the browser refuses the location, saying where to turn it on (owner, 30 Nov
-  2026; `docs/decisions.md`).
+  exceptions, all full-screen notices: when a spot has no zoom-19 imagery (owner, 27 Nov 2026); on a phone after the
+  page crashed, instead of resuming the scan (owner, 30 Nov 2026); and when the browser refuses the location,
+  saying where to turn it on (owner, 30 Nov 2026; `docs/decisions.md`). The phone notice before the demo that
+  recommended a computer was removed (owner, 12 Dec 2026).
 - No risk percentages or forecasts: no validated model supports them (`research/satellite/`,
   `research/el-nino/what-if-2027/`).
 - Health guidance is only the Health Ministry's text, quoted verbatim with a link (`docs/narrative.md`).

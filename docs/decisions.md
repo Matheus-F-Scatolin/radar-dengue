@@ -1315,3 +1315,11 @@ is, that it is free, how it works, the bundled example, the detector evaluation,
   shows as text (`nogl`, the empty spacer screens collapsed). Measured after: `networkidle` in about 1 s, no
   console message. Phone-sized windows keep the scene: about 0.6 s a frame there, and the judges' phone scrape
   finished with it. `?dev` keeps the scene everywhere, for the headless screenshots.
+
+## No phone notice before the demo (12 Dec 2026)
+
+The owner removed "Melhor no computador", the notice a phone saw once per tab before the demo (30 Nov 2026,
+"Before the demo" above). Nobody uses the app for real yet, and the three link judges of the scoring run on
+`/demo/` (8nxDQvnkYn81) read the notice, and its text in the page's HTML, as the product admitting it does not
+work on a phone. The phone now starts like a computer. The notice after a crash stays: without it a reload
+resumes the scan that crashed the page, in a loop. The real fix, a smaller aerial image on a phone, is not done.
