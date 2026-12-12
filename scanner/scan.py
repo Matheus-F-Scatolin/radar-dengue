@@ -313,13 +313,16 @@ def merc_m(lat, lon):
     return lon / 360 * M_WORLD, math.asinh(math.tan(math.radians(lat))) / (2 * math.pi) * M_WORLD
 
 
-def ortho_chunk(source, z, cx, cy):
+def ortho_chunk(source, z, cx, cy, fetch=True):
     """Path of one cached request: ORTHO_CHUNK zoom-z tiles a side, at twice the pixels (the zoom z+1 grid).
     Fetched once. Everything shown later (mosaic, close-ups, detail tiles) is cut from these files, so a scan
-    costs the city's server about 25 requests and looking at it costs none."""
+    costs the city's server about 25 requests and looking at it costs none. fetch=False: None when the chunk
+    is not cached, and nothing is asked of the city (the server's detail tiles, whose x/y anyone can choose)."""
     n, c = 2 ** z, ORTHO_CHUNK
     p = CACHE / f"{source}{z}" / f"{cx}_{cy}.jpg"
     if not p.exists():
+        if not fetch:
+            return None
         with _CHUNK_LOCK:
             if not p.exists():
                 p.parent.mkdir(parents=True, exist_ok=True)
@@ -336,19 +339,27 @@ def ortho_chunk(source, z, cx, cy):
 _CHUNK_LOCK = threading.Lock()   # one request at a time to an orthophoto service
 
 
+def _chunk_px(source, z, cx, cy, fetch=True):
+    p = ortho_chunk(source, z, cx, cy, fetch)
+    return None if p is None else _chunk_read(str(p))   # a missing chunk is not remembered: a scan may fetch it
+
+
 @functools.lru_cache(maxsize=12)
-def _chunk_px(source, z, cx, cy):
-    return cv2.imread(str(ortho_chunk(source, z, cx, cy)))
+def _chunk_read(path):
+    return cv2.imread(path)
 
 
-def ortho_cut(source, z, x0, y0, w, h):
-    """w x h pixels of the zoom z+1 global pixel grid, from (x0, y0), cut from the cached chunks of zoom z."""
+def ortho_cut(source, z, x0, y0, w, h, fetch=True):
+    """w x h pixels of the zoom z+1 global pixel grid, from (x0, y0), cut from the cached chunks of zoom z.
+    fetch=False: None when a chunk it needs is not cached; never a request to the city."""
     side = 512 * ORTHO_CHUNK
     out = np.zeros((h, w, 3), np.uint8)
     for cx in range(x0 // side, (x0 + w - 1) // side + 1):
         for cy in range(y0 // side, (y0 + h - 1) // side + 1):
-            t = _chunk_px(source, z, cx, cy)
+            t = _chunk_px(source, z, cx, cy, fetch)
             if t is None:
+                if not fetch:
+                    return None
                 continue
             ax, ay = max(x0, cx * side), max(y0, cy * side)
             bx, by = min(x0 + w, (cx + 1) * side), min(y0 + h, (cy + 1) * side)

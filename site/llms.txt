@@ -1,0 +1,49 @@
+# Radar Dengue
+
+> Compartilhe a sua localização e veja, de cima, os lugares a checar nos 500 m ao seu redor.
+
+Radar Dengue é um app web gratuito, em português, feito para o Hack Brasil 2026 (trilha Saúde & bem-estar). A pessoa escolhe um local no Brasil, e o app olha de cima os 500 m em volta, em imagens aéreas e mapas abertos, atrás de lugares onde o mosquito da dengue (Aedes aegypti) pode nascer.
+
+## Para quem
+
+- Morador: vê os lugares para checar perto de casa.
+- Agente de saúde: recebe os mesmos lugares como uma rota a pé pelas ruas.
+
+## O que entrega
+
+- Piscinas, caixas d'água e lagos vistos em imagens aéreas e de satélite, mais borracharias, ferros-velhos e obras de mapas abertos e cadastros de empresas. Cada um é um lugar para checar.
+- Para o agente de saúde, os mesmos lugares viram uma rota a pé pelas ruas.
+- Sobre a área, dois traços que andaram junto com mais dengue em cidades brasileiras: chão construído mais quente que o entorno e casas em terreno baixo perto de um córrego.
+
+## Como funciona
+
+- A pessoa compartilha um local. O ponto exato não sai do navegador: o servidor recebe um ponto arredondado e não guarda coordenadas nos registros.
+- O scan lê várias fontes ao mesmo tempo, e os lugares chegam ao app conforme cada fonte termina.
+- Piscinas e caixas d'água são achadas por detectores RF-DETR treinados pela equipe. Borracharias, ferros-velhos e obras vêm do OpenStreetMap e de cadastros de empresas.
+- O calor do chão vem do Landsat; o terreno baixo perto de córrego, do relevo do Copernicus DEM.
+- A rota a pé segue as ruas (OSRM).
+
+## Limites
+
+- Cada lugar mostrado é só um lugar para checar. A imagem de cima não diz se ali há água parada ou larvas.
+- A maioria dos criadouros não se vê de cima (vasos, garrafas, lixo, o que fica sob um telhado). Não achar lugares para checar não quer dizer que não há risco.
+- O Radar Dengue não dá nota nem porcentagem de risco e não faz previsão: nenhum modelo validado sustenta isso.
+- As imagens aéreas podem ter meses ou anos; não mostram o dia de hoje.
+- Orientação de saúde: só o texto do Ministério da Saúde, citado ao pé da letra, com link.
+
+## Fontes principais
+
+- Imagens: Esri World Imagery (só no protótipo), ortofotos de São Paulo (GeoSampa 2020, CC BY-SA 4.0) e do Rio (IPP 2024, CC BY 4.0).
+- Satélite e relevo: Sentinel-2, Landsat 8/9, Copernicus DEM e ESA WorldCover, via Microsoft Planetary Computer.
+- Mapas e lugares: OpenStreetMap (Overpass, Nominatim, Photon, OSRM), cadastro de empresas da Prefeitura de Belo Horizonte (CC-BY), Overture Places.
+- Treino dos detectores: UFMG BH-Pools e BH-WaterTanks (imagens © Google Earth).
+- Dengue e clima: InfoDengue, Open-Meteo (ERA5), NOAA Oceanic Niño Index e Ministério da Saúde.
+
+## Links
+
+- [Radar Dengue](https://radardengue.web.app/): página inicial, com a história e a entrada no app
+- [Abrir o app](https://radardengue.web.app/demo/): escolha um local e veja os lugares para checar
+- [Ver um exemplo](https://radardengue.web.app/demo/?start=example): um scan pronto, sem compartilhar a localização
+- [Vídeo](https://youtu.be/sy8A1FjOBZY): o filme da inscrição no Hack Brasil 2026
+- [Código no GitHub](https://github.com/matheus-f-scatolin/radar-dengue): scanner, servidor, app e os estudos por trás de cada afirmação
+- [Dengue, Ministério da Saúde](https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/d/dengue): sintomas e orientação oficial

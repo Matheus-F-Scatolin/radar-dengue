@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  // The bundled Venda Nova scan (demo/prep.py) is the example; any other point is scanned by api/server.py.
+  // The bundled Venda Nova scan (api/build_example.py) is the example; any other point is scanned by api/server.py.
   var EXAMPLE = window.DEMO;
   var API = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
   var ESRI_TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
@@ -271,6 +271,18 @@
   // reload). Phones and tablets take the scanner's 2048 px copy, the size of the bundled example's image.
   var SMALL_IMG = window.matchMedia('(pointer: coarse), (max-width: 959px)').matches;
   function aerialUrl(base, src) { return SMALL_IMG && src === 'aerial.jpg' && base !== 'shared/' ? base + 'aerial-2k.jpg' : base + src; }
+  // The start screen shows the example's image dark and blurred: it gets a small copy made for that
+  // (api/build_example.py), so opening the page does not fetch the 1.4 MB image. Any other screen gets the full one,
+  // and a start screen that already has it keeps it. The small copy is dropped before the full one is asked for, so
+  // it never shows, enlarged and without the start screen's filter, while that one loads.
+  var ENTRY_IMG = 'shared/aerial-entry.jpg';
+  function setAerial(url) {
+    var im = $('#aerial'), cur = im.getAttribute('src');
+    var src = S.screen === 'entry' && D === EXAMPLE && cur !== url ? ENTRY_IMG : url;
+    if (src === cur) return;
+    if (cur === ENTRY_IMG) im.removeAttribute('src');
+    im.src = src;
+  }
   function setData(d, base) {
     D = d; BASE = base;
     setFrame({ lat: d.center.lat, lon: d.center.lon, side: d.image.side_m }, VIEW_R);
@@ -305,7 +317,7 @@
     // The scanner's route covers every site it listed; when the page keeps fewer (the 500 m circle around your
     // own spot), that order does not fit and the page asks for a street route of the stops it kept.
     if (!(d.route && d.route.order && applyStreetRoute(d.route) && d.route.streets) && sites.length) requestStreetRoute();
-    $('#aerial').src = aerialUrl(base, d.image.src);
+    setAerial(aerialUrl(base, d.image.src));
     setOverlay('#ovHeat', d.overlays.heat); setOverlay('#ovLow', d.overlays.low);
     app.classList.toggle('heat-flat', !heatHot());
     buildPins();
@@ -1343,6 +1355,7 @@
     // Choosing a spot shows the plain image: the last scan's heat and low-ground layers belong to that scan.
     if (name === 'entry' || name === 'picker' || name === 'confirm') { setLayer('heat', false); setLayer('low', false); }
     app.setAttribute('data-screen', name);
+    if (D === EXAMPLE) setAerial(aerialUrl(BASE, D.image.src));   // leaving the start screen: the full image
     setAttrib();
     $$('.screen').forEach(function (s) {
       var on = s.id === 's-' + name;
@@ -1903,6 +1916,7 @@
     }
   };
   var RETRY_MS = [2000, 4000, 8000, 15000, 15000];
+  var BUSY_MSG = 'Muitas buscas agora. Tente de novo em um minuto.';
   function clock(sec) { sec = Math.max(0, Math.floor(sec)); return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
   function liveScan() {
     var my = scanReq, c = D.center, stageEls = renderStages(STAGES), sweep = $('#sweep'), timeEl = $('#scanTime');
@@ -1994,6 +2008,8 @@
             landScan(b, stageEls); return;
           }
           if (b && (b.status === 'error' || b.status === 'refused')) { failScan(b.message || 'A varredura falhou. Tente de novo em um minuto.'); return; }
+          // 429: too many scans at once, or from this address (api/server.py, SCAN_LIMITS)
+          if (res.st === 429) { failScan((b && b.message) || BUSY_MSG); return; }
           retry();   // a 5xx or a reply that is not ours: the server may be restarting
         })
         .catch(function () { if (my === scanReq && n === pollN) retry(); });
@@ -2317,7 +2333,10 @@
       var c = D.center;
       // fresh=1: the scanner drops its cached answer for this point and scans again
       fetch(API + '/scan?lat=' + c.lat.toFixed(ROUND) + '&lon=' + c.lon.toFixed(ROUND) + '&radius=' + SCAN_R + '&fresh=1')
-        .then(function () { clearData(c); go('scan'); })
+        .then(function (r) {
+          if (r.status === 429) return r.json().then(function (b) { toast(b.message || BUSY_MSG); }, function () { toast(BUSY_MSG); });
+          clearData(c); go('scan');
+        })
         .catch(function () { toast('Sem contato com o scanner. Tente de novo.'); });
     });
     // A step that did not run is an error state, said before the list. (No caveat notes: owner, 17 Nov 2026.)

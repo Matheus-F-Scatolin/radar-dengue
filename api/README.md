@@ -10,14 +10,17 @@ optional callbacks, `on_mosaic` and `on_sites`, that feed the live progress belo
 .venv/bin/python -I api/server.py            # --port 8765 by default
 ```
 
-Open <http://localhost:8765/>: it redirects to the landing page, <http://localhost:8765/landing/>,
-whose buttons open the demo on this server. The server also serves `demo/` at `/demo/`, so nothing else needs to
-run, and `/landing/` serves the landing page. Old links to `/prototypes/7-tampa/` redirect there.
+Open <http://localhost:8765/>: it serves the landing page (also at <http://localhost:8765/landing/>; a
+`<base href="/landing/">` keeps its relative URLs there), whose buttons open the demo on this server. The server
+also serves `demo/` at `/demo/`, so nothing else needs to run. Old links to `/prototypes/7-tampa/` redirect to
+`/landing/`. `/robots.txt`, `/sitemap.xml` and `/llms.txt` (for search engines and AI crawlers) come from `site/`,
+and a missing page gets `site/404.html`, in Portuguese.
 It loads the pool and water-tank detectors at start-up (about 5 s locally, about 30 s on a cold Cloud Run
 instance; log line "detector models loaded"). A scan asked for meanwhile starts at once and waits for the
 models only when its aerial image is ready for them.
 Opening `demo/index.html` from disk still works: the example plays from `demo/shared/`, and any other
-point is sent to `http://127.0.0.1:8765` (CORS is open for that case).
+point is sent to `http://127.0.0.1:8765` (allowed only while the server listens on a loopback address, the default;
+see "Abuse limits").
 
 A new point takes under a minute the first time (Esri tiles, detectors, Sentinel-2, OSM and business
 registers, about 10 Landsat scenes). These sources run at the same time, so the scan lasts about as long as
@@ -29,21 +32,21 @@ The same point again is instant: results are cached in `api/cache/` (gitignored)
 
 ## The bundled example
 
-`demo/shared/` (data.js, aerial.jpg, heat.png, low.png, crops/; all committed) is built by
+`demo/shared/` (data.js, aerial.jpg, aerial-entry.jpg, heat.png, low.png, crops/; all committed) is built by
 
 ```bash
 .venv/bin/python -I api/build_example.py
 ```
 
 It runs the same `build_scan` as the server for the fixed public example (-19.8165, -43.9555, 500 m), so
-the example and a live scan have the same shape. It replaces `demo/prep.py`, which still builds the old
-v1 shape.
+the example and a live scan have the same shape. It replaced `demo/prep.py` (the old v1 shape), deleted on
+12 Dec 2026.
 
 ## Endpoints
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/scan?lat=&lon=&radius=500` | `202` with the live progress below while the scan runs; `200` with the demo JSON when done; `502` once if it failed (the next call retries); `422` `{status: "refused", message}` for a point outside Brazil or at sea (checked with Nominatim before a new scan starts; if Nominatim does not answer, the scan runs). |
+| GET | `/scan?lat=&lon=&radius=580[&fresh=1]` | `202` with the live progress below while the scan runs; `200` with the demo JSON when done; `502` once if it failed (the next call retries); `422` `{status: "refused", message}` for a point outside Brazil or at sea (checked with Nominatim before a new scan starts; if Nominatim does not answer, the scan runs). `radius` is 580 (what the page sends) or 500 (the default), else `400`. A new scan can get `429` `{status: "busy", message, retry_s}` with `Retry-After` (see "Abuse limits"). `fresh=1` ("Varrer de novo") scans a cached point again when a step of it failed or it is over an hour old; otherwise the cached answer comes back. |
 | POST | `/route` | Body `{"start": [lat, lon], "stops": [[lat, lon], ...]}`. Returns the visiting order and each leg's path along streets. |
 | GET | `/suggest?q=[&lat=&lon=&s=]` | Search as you type, Brazil only: streets, neighbourhoods, cities and named places (shops, malls, clinics). Up to 6 results `{lat, lon, main, sub, kind}` from Photon, or `{id, main, sub, kind}` from Google (no point until picked), `kind` one of `street`, `area`, `place`, `address`. `lat`/`lon` only rank nearby results first and are rounded to 1 decimal. `s` is the page's session token for Google. |
 | GET | `/pick?id=[&s=]` | `{lat, lon}` of one Google result from `/suggest`, with the same session token. `404` without a Google key. |
@@ -51,7 +54,7 @@ v1 shape.
 | GET | `/place?lat=&lon=` | Neighbourhood, city and state for a point, plus `where`: `br` (a place in Brazil), `abroad` or `sea` (Nominatim names no town or district, as for open water). The demo warns and blocks the scan on the confirm screen for `abroad` and `sea`. |
 | GET | `/scans/<key>/<file>` | `aerial.jpg` (4096 px), `aerial-2k.jpg` (2048 px, for phones), `heat.png`, `low.png` or `crops/<id>.jpg` of a finished scan. |
 | GET | `/care?lat=&lon=` | Health units within 3 km of the point (rounded like a scan): hospitals, UPAs, emergency rooms and basic health units from OpenStreetMap, nearest first, up to 20: `{units: [{name, kind, lat, lon, public, emergency}], radius_m, source}`. `kind` is one of `upa`, `ps`, `ubs`, `hospital`. Cached in `api/cache/care/`. Private clinics and unnamed places are left out. When overpass-api.de fails or times out, the mirrors in `CARE_MIRRORS` are tried once each (2 min budget); `502` only when all fail. The lookup runs in a background thread: while it runs the answer is `202 {status: "pending"}` and the page asks again every 3 s, so no request waits on Overpass (Firebase Hosting, in front of the service, cuts requests at 60 s). A failure is reported once with `502`; the next request starts a fresh lookup. |
-| GET | `/health` | `{"ok": true}`. |
+| GET | `/health` | `{ok: true, google, client, xff}`: whether a Google key is set, which rule picked the client for the limits (`socket`, `direct`, `cdn`, `pinned`) and how many `X-Forwarded-For` entries the request had. Never an address. |
 
 The demo JSON has the same shape as `window.DEMO` in `demo/shared/data.js`, plus `key`, `route` and
 `context.error`. `overlays.heat` or `overlays.low` is `null` when that layer could not be built.
@@ -150,6 +153,31 @@ any the final list does not have. Partial sites are never logged.
 - What someone types in the search box is sent to Google with a key, else Photon (or Nominatim on the
   fallback), to find it, and kept
   only in memory. Only queries of 3 or more characters are sent.
+
+## Abuse limits
+
+The service is public, has one instance and calls services that bill per request (the Google key) or are for
+light use. The limits live in memory (`api/server.py`, "abuse limits"), are never written anywhere and log no
+address.
+
+- **Scans.** A new scan (not a poll of a running one, not a cached answer) is refused with `429` when 3 are
+  already queued or running, after 10 new scans from one client in 10 minutes, or after 30 in all in 10 minutes
+  (token buckets: a burst, then a steady refill). The page shows the message on the scan screen.
+- **Search, places and map tiles.** `/suggest`, `/pick`, `/geocode`, `/place`, `/context` and `/address`: 120 at
+  once then 2 a second per client, 600 a minute in all. `/gmap/`: 600 then 10 a second per client, 1,500 a minute
+  in all. The page waits 250 ms after the last key before it asks `/suggest`, so typing stays far below. `q` is at
+  most 200 characters (`400` above).
+- **Origins.** `Access-Control-Allow-Origin` echoes only the public site, its `firebaseapp.com` twin, the run.app
+  address, `localhost:8765`, `127.0.0.1:8765`, a page on the request's own host, and the origins in
+  `RADAR_ORIGINS` (comma-separated). The costly endpoints (the ones above, `/scan`, `/care`, `POST /route`) answer
+  `403` to a browser request from another site (`Sec-Fetch-Site: cross-site` or an `Origin` not allowed). Requests
+  with neither header (curl, scripts) pass and meet the per-client limits.
+- **Who a client is.** Only the `X-Forwarded-For` entries the platform appends count: the rightmost on a direct
+  request to run.app, the one left of Firebase Hosting's CDN hop through the public address (the CDN is recognised by
+  Fastly's and Google's front-end ranges or its `Fastly-Client-IP` header). A direct caller can fake that header and
+  pick its own key; the limits in all are what no header changes. `RADAR_CLIENT_HOPS=k` pins the client to the entry
+  k places left of the rightmost. IPv6 clients count per /64. People behind one address (an office, a venue's
+  Wi-Fi) share its per-client limits.
 
 ## Limits
 

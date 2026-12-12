@@ -151,10 +151,12 @@ Arithmetic, not a measurement:
 
 ## 4. Scripts
 
-Install (adds PyTorch and RF-DETR to the repo's `.venv`):
+Install (adds PyTorch and RF-DETR to the repo's `.venv`). Inference needs `requirements.txt`; training
+(`train.py fit`) needs `requirements-train.txt`, which adds `rfdetr[train]`:
 
 ```bash
-uv pip install --python .venv/bin/python -r scanner/detector/requirements.txt
+uv pip install --python .venv/bin/python -r scanner/detector/requirements.txt         # inference
+uv pip install --python .venv/bin/python -r scanner/detector/requirements-train.txt   # training
 ```
 
 `train.py prepare` resamples each image to `--target-mpp`, cuts 512 px tiles with 64 px overlap, keeps 20 % of

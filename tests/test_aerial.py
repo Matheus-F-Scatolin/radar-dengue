@@ -1,6 +1,6 @@
 """The aerial square and its pins line up: no resize distortion in aerial.jpg.
 
-Run: .venv/bin/python -m unittest discover -s api -p 'test_*.py'
+Run with the rest: .venv/bin/python -m unittest discover -s tests -t .
 No network: the mosaics are fake (zeros the size scan.mosaic would return for the same tile range).
 """
 import sys
@@ -11,7 +11,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "api"))
 import server  # noqa: E402
 from server import AERIAL_PX, aerial_crop, aerial_square, scanner, site_xy, write_aerial  # noqa: E402
 

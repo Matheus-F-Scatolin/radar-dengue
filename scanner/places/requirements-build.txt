@@ -1,0 +1,4 @@
+# Only for `scanner/places.py build` (the Overture Places extract reads Overture's public S3 bucket with DuckDB).
+# The scan itself reads the local extracts with the standard library. Install on top of requirements.txt:
+#   uv pip install --python .venv/bin/python -r scanner/places/requirements-build.txt
+duckdb==2.0.0

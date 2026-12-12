@@ -39,7 +39,8 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 - Outputs in `scanner/out/` (gitignored): `sites.json`, CSV, KML, `map.jpg`, `gallery.jpg`, `context.png`.
 - Use `-I` when a script reads downloaded files.
 - Details, test runs and limits: `scanner/README.md`.
-- The detectors need `scanner/detector/requirements.txt` on top of the repo's requirements.
+- The detectors need `scanner/detector/requirements.txt` on top of the repo's requirements; training needs
+  `scanner/detector/requirements-train.txt`. `scanner/places.py build` needs `scanner/places/requirements-build.txt`.
 
 ## API and demo
 
@@ -47,13 +48,15 @@ uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requi
 .venv/bin/python -I api/server.py                          # http://localhost:8765/ = landing page; app at /demo/
 ```
 
-- `/` redirects to the landing page, <http://localhost:8765/landing/>; its buttons open the demo at
-  `/demo/`. A plain static server shows the page, but the demo then has no API.
+- Tests: `.venv/bin/python -m unittest discover -s tests -t .` (stdlib unittest, no network, no keys or weights);
+  CI (`.github/workflows/ci.yml`) runs them with `requirements.txt` only. Each test file stays independent.
+- `/` serves the landing page (also at <http://localhost:8765/landing/>, which declares `/` canonical); its
+  buttons open the demo at `/demo/`. `/robots.txt`, `/sitemap.xml`, `/llms.txt` and the 404 page live in
+  `site/`. A plain static server shows the page, but the demo then has no API.
 
-- Tests (no network): `.venv/bin/python -m unittest discover -s api -p 'test_*.py'`.
 - Scans are cached in `api/cache/` (gitignored). Bump the data version when the scan output changes, so old
   cached scans run again.
-- Google Maps: with `GOOGLE_MAPS_API_KEY` (the repo's `.env`, gitignored; on Cloud Run the secret
+- Google Maps: with `GOOGLE_MAPS_API_KEY` (`~/.config/radar-dengue/.env`, outside the repo, or `RADAR_ENV_FILE`; on Cloud Run the secret
   `google-maps-api-key`) the street map, place names, address search, addresses and search as you type come from
   Google, each falling back to OpenStreetMap. The key is in project `radar-dengue-515913`, restricted to Map Tiles,
   Geocoding and Places. Listed places, health units and the walking route stay on Overpass and OSRM

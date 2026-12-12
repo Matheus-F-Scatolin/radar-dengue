@@ -1,6 +1,6 @@
 # deploy: Radar Dengue on Google Cloud
 
-One Cloud Run service runs everything `api/server.py` runs locally: the landing page (`/` →
+One Cloud Run service runs everything `api/server.py` runs locally: the landing page (`/`, also at
 `/landing/`), the app (`/demo/`) and the API with the
 scanner and its two detectors. Project `radar-dengue-515913`, region `southamerica-east1` (São Paulo).
 Public address since 30 Nov 2026: <https://radardengue.web.app/>, a Firebase Hosting site that sends every request
@@ -73,7 +73,7 @@ bash deploy/deploy.sh                           # sees the secrets, sets RADAR_M
 
 Cloud Run cannot map a custom domain in `southamerica-east1`, so the short address is the Firebase Hosting site
 `radardengue` in the same project, with one rewrite: every path goes to the Cloud Run service `radar-dengue`. It
-was set up on 30 Nov 2026 with the Hosting REST API (no `firebase.json`, no files); to set it again:
+was set up on 30 Nov 2026 with the Hosting REST API (no files uploaded); to set it again:
 
 ```bash
 T=$(gcloud auth print-access-token); S=https://firebasehosting.googleapis.com/v1beta1/sites/radardengue
@@ -85,11 +85,21 @@ curl -s -X PATCH "${H[@]}" -d '{"status":"FINALIZED"}' "https://firebasehosting.
 curl -s -X POST "${H[@]}" "$S/releases?versionName=$V"
 ```
 
+`firebase.json` and `.firebaserc` at the repo root declare the same site, project and rewrite, so
+`firebase deploy --only hosting` (Firebase CLI) sets the same thing; either way works. Its `public` folder,
+`deploy/firebase-public/`, holds only a `.gitkeep` (ignored), so no files are uploaded, as with the REST setup.
+
 - A new Cloud Run deploy needs nothing here: the rewrite follows the service.
 - Firebase Hosting cuts a request at 60 s. No request waits that long: a scan and `/care` answer `202` at once and
   the page polls.
-- Its CDN caches what the service marks cacheable. Demo files are `no-cache` and JSON `no-store`; tiles and scan
-  images are `private`, so no Esri pixel sits in a shared cache.
+- Its CDN caches what the service marks cacheable (`static_cache` in `api/server.py`). The landing page and the
+  demo's pages and code are `public`: pages and the demo's scripts and styles for 10 minutes at the CDN (5 in the
+  browser), the landing's scripts, models and texture and the icons for an hour. The files are not fingerprinted,
+  so after a deploy that changes them the old copies can show for up to that long; a new Hosting release (the
+  commands above) empties the CDN at once. The bundled example in `demo/shared/` is `private, no-cache`, JSON
+  `no-store`, tiles and scan images `private`, so no Esri pixel sits in a shared cache.
+- The service gzips text files (pages, scripts, styles, JSON, the landing's models) for browsers that accept it;
+  Firebase Hosting keys its cache on `Accept-Encoding` (its `Vary` header), so each kind is kept apart.
 - A custom domain (e.g. a `.com.br`) can be added to the same site in the Firebase console.
 
 ## Cost (rough, Nov 2026 list prices)
@@ -107,7 +117,7 @@ falling back to OpenStreetMap when Google fails. The key needs the Map Tiles API
 (New). `GOOGLE=0 bash deploy/deploy.sh` deploys without it.
 
 ```bash
-grep -m1 '^GOOGLE_MAPS_API_KEY=' .env | cut -d= -f2- | tr -d '\n' |
+grep -m1 '^GOOGLE_MAPS_API_KEY=' ~/.config/radar-dengue/.env | cut -d= -f2- | tr -d '\n' |
   gcloud secrets create google-maps-api-key --data-file=- --project radar-dengue-515913
 bash deploy/deploy.sh                           # sees the secret and passes it to the service
 ```
@@ -117,5 +127,11 @@ bash deploy/deploy.sh                           # sees the secret and passes it 
 - Esri World Imagery is for the prototype (`AGENTS.md`). A public URL lets anyone start scans; scans run one at a
   time, which keeps tile requests to one small area at once, but a product needs licensed imagery.
 - The public OSRM, Nominatim, Photon and Overpass servers are for light use.
+- Abuse limits (`api/README.md`, "Abuse limits") are per instance and in memory, which `--max-instances 1` makes
+  exact. Which `X-Forwarded-For` entry is the client behind Firebase Hosting is not documented by Google; after a
+  deploy, `curl -s https://radardengue.web.app/health` should say `"client": "cdn"` and a direct
+  `curl -s <run.app URL>/health` `"client": "direct"`. If the public address says `direct`, every visitor would
+  share one key: set `RADAR_CLIENT_HOPS=1` on the service (`gcloud run services update radar-dengue --region
+  southamerica-east1 --update-env-vars RADAR_CLIENT_HOPS=1`). A custom domain needs its origin in `RADAR_ORIGINS`.
 - The privacy rules in `api/README.md` hold on Cloud Run: the server logs paths only, never query strings.
   Cloud Run's own request log does record full URLs, which carry the rounded point (3 decimals, about 110 m).

@@ -1,8 +1,16 @@
 # Everything the image does not need. The detector weights and the place-register extracts are the
 # exceptions to .gitignore: they are not in git but the scanner needs them.
 .git
+.github
 .claude
+# Secrets stay out of the image: on Cloud Run the Google key comes from Secret Manager (deploy/deploy.sh).
+.env
+.env.*
+!.env.example
 .venv
+tests
+.firebaserc
+firebase.json
 **/__pycache__
 **/.DS_Store
 *.log

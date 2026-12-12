@@ -1,8 +1,8 @@
 """Local backend for the Radar Dengue demo: scan any point, walking route by street, place names.
 
 Run:  .venv/bin/python -I api/server.py [--port 8765]
-Then open http://localhost:8765/: it redirects to the landing page, landing/, whose buttons open the
-demo at /demo/ on this same server.
+Then open http://localhost:8765/: it serves the landing page, landing/ (also at /landing/), whose buttons open
+the demo at /demo/ on this same server. /robots.txt, /sitemap.xml and /llms.txt come from site/.
 
 Endpoints
   GET  /scan?lat=&lon=&radius=500   202 + progress while the scan runs, 200 + the demo JSON when done
@@ -17,11 +17,15 @@ Endpoints
 
 Privacy: points are rounded to 3 decimals (~110 m) before anything else happens; that rounded point is
 what gets scanned, cached on disk and sent to other services. Request logs never include the query string.
+
+Limits (see "abuse limits" below): radius 500 or 580 only; new scans per client, in all and at once; search, place
+and map-tile requests per client and in all; cross-site browser requests to the costly endpoints get 403.
 """
 import argparse
 import concurrent.futures as cf
 import hashlib
 import http.client
+import ipaddress
 import json
 import math
 import os
@@ -30,6 +34,7 @@ import re
 import ssl
 import sys
 import datetime as dt
+import gzip
 import threading
 import time
 import unicodedata
@@ -513,12 +518,18 @@ ADDR_LOCK = threading.Lock()
 _google_key = []
 
 
+def env_file():
+    """The local secrets file: RADAR_ENV_FILE, else ~/.config/radar-dengue/.env. It lives outside the repo so
+    no build context (Cloud Build, Docker) can pick it up."""
+    return Path(os.environ.get("RADAR_ENV_FILE") or Path.home() / ".config" / "radar-dengue" / ".env").expanduser()
+
+
 def google_key():
-    """GOOGLE_MAPS_API_KEY from the environment or the repo's .env (gitignored). Without it the page shows only
-    the nearest street the router gives. The key stays on the server and is never logged."""
+    """GOOGLE_MAPS_API_KEY from the environment or the local secrets file (env_file). Without it the page shows
+    only the nearest street the router gives. The key stays on the server and is never logged."""
     if not _google_key:
         k = os.environ.get("GOOGLE_MAPS_API_KEY", "")
-        env = ROOT / ".env"
+        env = env_file()
         if not k and env.is_file():
             for line in env.read_text(encoding="utf-8").splitlines():
                 if line.strip().startswith("GOOGLE_MAPS_API_KEY="):
@@ -710,15 +721,20 @@ def google_pick(pid, session=None):
 
 def site_address(key, sid):
     """The street address nearest to one place of a finished scan: {address, street, number, exact}. Asked of
-    Google once, when the place's card is first shown, and kept in the scan's folder (addresses.json)."""
+    Google once, when the place's card is first shown, and kept in the scan's folder (addresses.json). None when
+    there is no such finished scan or place."""
     folder = CACHE / key
     f = folder / "addresses.json"
+    if not (folder / "demo.json").is_file():
+        return None
     with ADDR_LOCK:
         known = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
     if sid in known:
         return known[sid]
     d = json.loads((folder / "demo.json").read_text(encoding="utf-8"))
-    s = next(x for x in d["sites"] if x["id"] == sid)
+    s = next((x for x in d["sites"] if x["id"] == sid), None)
+    if s is None:
+        return None
     res = google_geocode(latlng=f"{s['lat']},{s['lon']}", result_type="street_address|premise")
     out = dict(address=None)
     if res:
@@ -793,20 +809,6 @@ def city_context(lat, lon):
     return out
 
 
-def drop_scan(lat, lon, r):
-    """Forget the cached answer for a point so the next request scans it again (the page's "Varrer de novo").
-    The old answer is kept beside it as demo.prev.json. A scan already running is left alone."""
-    key = scan_key(lat, lon, r)
-    with JOBS_LOCK:
-        job = JOBS.get(key)
-        if job and job.status in ("queued", "running"):
-            return
-        JOBS.pop(key, None)
-        done = CACHE / key / "demo.json"
-        if done.exists():
-            done.replace(CACHE / key / "demo.prev.json")
-
-
 # ---------- scan jobs ----------
 
 JOBS, JOBS_LOCK = {}, threading.RLock()   # re-entrant: scan_status calls job.progress() while holding it
@@ -817,7 +819,7 @@ class Job:
     def __init__(self, key, lat, lon, r):
         self.key, self.lat, self.lon, self.r = key, lat, lon, r
         self.status, self.stage, self.stage_t, self.error, self.t0 = "queued", "image", time.monotonic(), None, time.monotonic()
-        self.created = time.monotonic()
+        self.created, self.ended = time.monotonic(), None   # ended: when it finished (prune_jobs)
         # Live progress: the aerial square once the mosaic exists, and the places each source found so far.
         # Lists are replaced, never changed in place, so a progress reply never sees half an update.
         self.out, self.square, self.image, self.partial, self.batches = None, None, None, [], []
@@ -904,6 +906,7 @@ class Job:
                 traceback.print_exc(limit=3)
             finally:
                 self.mosaic = None
+                self.ended = time.monotonic()
 
 
 def write_crop(path, crop):
@@ -1145,7 +1148,7 @@ def build_scan(job, out=None, route=True):
 
 
 def draw_overlays(out, a, lat, lon, r, z, gx0, gy0, span_px):
-    """Heat and low-ground overlays resampled from the 30 m UTM grid onto the aerial square (as demo/prep.py)."""
+    """Heat and low-ground overlays resampled from the 30 m UTM grid onto the aerial square."""
     from pyproj import Transformer
     crs, tr, *_ = _grid(lat, lon, max(5000, r + 3000))
     ux0, uy1 = tr.c, tr.f
@@ -1190,32 +1193,269 @@ def where_refused(lat, lon):
     return None
 
 
-def scan_status(lat, lon, r):
+def fresh_allowed(d, done):
+    """Whether "fresh=1" may drop this cached answer and scan again. The page sends it only from "Varrer de novo",
+    which it shows when a step did not run (demo/app.js, STAGE_RESULT: Sentinel-2 or OSM failed, no low-ground
+    reading); that case is always allowed. Otherwise only an answer older than FRESH_MIN_AGE_S is scanned again, so
+    fresh=1 cannot be used to rerun the same scan over and over."""
+    src, ctx = d.get("sources") or {}, d.get("context") or {}
+    if src.get("sentinel2_error") or src.get("osm_error") or ctx.get("low_ground_share") is None:
+        return True
+    try:
+        return time.time() - done.stat().st_mtime > FRESH_MIN_AGE_S
+    except OSError:
+        return False
+
+
+def prune_jobs():
+    """Forget finished jobs after JOB_KEEP_S, so JOBS stays small. Call with JOBS_LOCK held."""
+    now = time.monotonic()
+    for k in [k for k, j in JOBS.items() if j.ended is not None and now - j.ended > JOB_KEEP_S]:
+        del JOBS[k]
+
+
+def active_jobs():
+    with JOBS_LOCK:
+        return sum(1 for j in JOBS.values() if j.status in ("queued", "running"))
+
+
+def scan_status(lat, lon, r, fresh=False, admit=None):
+    """(HTTP code, body) for a scan. A cached answer (200) and a job already queued or running (202) are answered
+    as they are. Only a new scan asks admit(), which returns None to go ahead or a (code, body) refusal (429:
+    too many scans, see SCAN_LIMITS). With fresh, a cached answer that fresh_allowed() lets go is scanned again;
+    it is set aside (demo.prev.json) only once the new scan is admitted."""
     key = scan_key(lat, lon, r)
     done = CACHE / key / "demo.json"
+    redo = None
     if done.exists():
         d = json.loads(done.read_text(encoding="utf-8"))
-        if d.get("v") == DATA_V:
+        if d.get("v") != DATA_V:
+            redo = "old"   # built by an older scanner (see DATA_V): scan again
+        elif fresh and fresh_allowed(d, done):
+            redo = "fresh"
+        else:
             return 200, d
-        done.unlink()   # built by an older scanner (see DATA_V): scan again
+    with JOBS_LOCK:
+        prune_jobs()
+        job = JOBS.get(key)
+        if job and job.status == "error":
+            del JOBS[key]   # report once; the next request starts a fresh scan
+            return 502, dict(status="error", message="A varredura falhou. Tente de novo em um minuto.")
+        if job and job.status in ("queued", "running"):
+            return 202, dict(job.progress(), key=key)   # a poll: never counted against any limit
+        if job and job.status == "done" and done.exists() and not redo:
+            return 200, json.loads(done.read_text(encoding="utf-8"))
+    # A new scan from here on.
+    if admit:
+        no = admit()
+        if no:
+            return no
     if key not in JOBS:
         why = where_refused(lat, lon)
         if why:
             return 422, dict(status="refused", message=why)
     with JOBS_LOCK:
         job = JOBS.get(key)
-        if job and job.status == "error":
-            del JOBS[key]   # report once; the next request starts a fresh scan
-            return 502, dict(status="error", message="A varredura falhou. Tente de novo em um minuto.")
-        if job and job.status == "done" and done.exists():
-            return 200, json.loads(done.read_text(encoding="utf-8"))
-        if not job or job.status == "done":
-            job = JOBS[key] = Job(key, lat, lon, r)
-            threading.Thread(target=job.run, daemon=True).start()
+        if job and job.status in ("queued", "running"):   # another request started it meanwhile
+            return 202, dict(job.progress(), key=key)
+        if sum(1 for j in JOBS.values() if j.status in ("queued", "running")) >= SCAN_ACTIVE_MAX:
+            return busy(BUSY_MSG, 60)
+        if redo == "fresh" and done.exists():
+            done.replace(done.with_name("demo.prev.json"))
+        elif redo == "old" and done.exists():
+            done.unlink()
+        job = JOBS[key] = Job(key, lat, lon, r)
+        threading.Thread(target=job.run, daemon=True).start()
         return 202, dict(job.progress(), key=key)
 
 
+# ---------- abuse limits ----------
+# The service is public and has one instance: scans hold it for minutes and call Esri, Planetary Computer and
+# Overpass; the search and map endpoints are billed to the Google key. Limits are token buckets (a burst of n, then
+# n per window), in memory, never written anywhere. A poll of a running scan and a cached answer are never counted.
+# Nothing here logs an address of any kind.
+
+SCAN_RADII = (500, 580)          # the server's default and documented value; the page always asks 580 (demo/app.js
+                                 # SCAN_R: 500 m around the exact spot plus the rounding to 3 decimals)
+SCAN_ACTIVE_MAX = 3              # scans queued or running: a 4th new one is refused (each takes 1 to 6 min)
+SCAN_LIMITS = dict(client=(10, 600), all=(30, 600))   # new scans: 10 per 10 min per client (a room on one Wi-Fi), 30 per 10 min in all
+# Search and place endpoints (Google with a key, else Nominatim and Photon). The page waits SUGGEST_MS = 250 ms after
+# the last key before it asks /suggest and cancels the one before, so even nonstop typing sends at most 4 a second,
+# and real typing (pauses between words) far fewer; 120 at once then 2 a second never stops a person.
+SEARCH_LIMITS = dict(client=(120, 60), all=(600, 60))
+# Map tiles through /gmap/: one view asks 20 to 40 at once, panning and zooming many more; the browser keeps each
+# for an hour.
+GMAP_LIMITS = dict(client=(600, 60), all=(1500, 60))
+FRESH_MIN_AGE_S = 3600           # fresh=1 on a scan with every step done waits this long (fresh_allowed)
+JOB_KEEP_S = 3600                # a finished job is forgotten after this long (prune_jobs)
+QUERY_MAX = 200                  # characters of a search query
+BUSY_MSG = "Muitas buscas agora. Tente de novo em um minuto."
+BUSY_CLIENT_MSG = "Muitas buscas seguidas deste endereço. Tente de novo em alguns minutos."
+
+
+class Bucket:
+    """Token buckets by key: n tokens at most, refilled at n per `per_s` seconds. At most max_keys keys are kept,
+    the least recently used dropped first (a dropped key starts full again, which is what it would be soon)."""
+
+    def __init__(self, n, per_s, max_keys=4096):
+        self.n, self.rate, self.max_keys = n, n / per_s, max_keys
+        self.keys = {}   # key -> (tokens, monotonic time); dicts keep insertion order: oldest use first
+
+    def _level(self, key, now):
+        tokens, t = self.keys.get(key, (self.n, now))
+        return min(self.n, tokens + (now - t) * self.rate)
+
+    def wait_s(self, key, now):
+        """0 if a token is there, else seconds until one is."""
+        return max(0.0, (1 - self._level(key, now)) / self.rate)
+
+    def take(self, key, now):
+        tokens = self._level(key, now) - 1
+        self.keys.pop(key, None)
+        self.keys[key] = (tokens, now)
+        while len(self.keys) > self.max_keys:
+            del self.keys[next(iter(self.keys))]
+
+    def reset(self):
+        self.keys.clear()
+
+
+LIMIT_LOCK = threading.Lock()
+LIMITS = {name: {k: Bucket(*v) for k, v in spec.items()}
+          for name, spec in (("scan", SCAN_LIMITS), ("search", SEARCH_LIMITS), ("gmap", GMAP_LIMITS))}
+
+
+def busy(message, retry_s):
+    return 429, dict(status="busy", message=message, retry_s=int(math.ceil(retry_s)))
+
+
+def take_limit(name, client):
+    """None if the client may go ahead (and the request is counted), else a (429, body) refusal. A request
+    refused by the global bucket does not use up the client's token, nor the other way round."""
+    b = LIMITS[name]
+    with LIMIT_LOCK:
+        now = time.monotonic()
+        mine, every = b["client"].wait_s(client, now), b["all"].wait_s(None, now)
+        if mine or every:
+            log(f"limit: {name} refused ({'client' if mine else 'all'})")
+            return busy(BUSY_CLIENT_MSG if mine else BUSY_MSG, max(mine, every))
+        b["client"].take(client, now)
+        b["all"].take(None, now)
+    return None
+
+
+# Who a request comes from, for the per-client limits. X-Forwarded-For can be written by the client, so only the
+# entries the platform appends count. Google's front end appends the address it took the connection from, the
+# rightmost entry (Cloud Run; the external HTTPS load balancer documents the same for its own two entries). Direct
+# requests to the run.app address therefore carry the client in the rightmost entry. Through Firebase Hosting the
+# connection comes from Hosting's CDN (Fastly: the live site answers with x-served-by: cache-..., x-timer), which
+# appends the client first, so the header ends "<client>, <Hosting's egress>". Hosting's egress is recognised by
+# address (Fastly's published ranges, Google's front-end ranges) or by the Fastly-Client-IP header the CDN adds;
+# then the entry left of it is the client, skipping any further CDN hops. A direct caller can fake that header to
+# pick its own key: the global buckets above are the limit no header changes. RADAR_CLIENT_HOPS=k (an integer) pins
+# the choice to the entry k places left of the rightmost, once the deployed header shape is known (/health shows
+# it without any address). An IPv6 client is keyed by its /64.
+PROXY_NETS = [ipaddress.ip_network(n) for n in (
+    # Fastly, https://api.fastly.com/public-ip-list (read 12 Dec 2026)
+    "23.235.32.0/20", "43.249.72.0/22", "90.98.0.0/17", "90.98.128.0/18", "103.244.50.0/24", "103.245.222.0/23",
+    "103.245.224.0/24", "104.156.80.0/20", "140.248.64.0/18", "140.248.128.0/17", "146.75.0.0/17", "151.101.0.0/16",
+    "157.52.64.0/18", "167.82.0.0/17", "167.82.128.0/20", "167.82.160.0/20", "167.82.224.0/20", "172.111.64.0/18",
+    "185.31.16.0/22", "199.27.72.0/21", "199.232.0.0/16", "2a04:4e40::/32", "2a04:4e42::/31", "2a04:4e44::/32",
+    # Google front ends (the ranges Google's load balancers and proxies connect from)
+    "35.191.0.0/16", "130.211.0.0/22",
+    # internal hops: RFC 1918, carrier-grade NAT, unique local IPv6 (loopback and link-local are checked apart)
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7")]
+
+
+def _ip(s):
+    try:
+        return ipaddress.ip_address(s.strip())
+    except ValueError:
+        return None
+
+
+def _is_proxy(ip):
+    return ip is not None and (ip.is_loopback or ip.is_link_local
+                               or any(ip in n for n in PROXY_NETS if n.version == ip.version))
+
+
+def client_of(headers, peer):
+    """(key, how) for a request: key is a client address as a string (never logged), how says which rule chose it
+    ("socket", "direct", "cdn", "pinned") for /health."""
+    xff = [_ip(e) for e in ",".join(headers.get_all("X-Forwarded-For") or []).split(",") if e.strip()]
+    if not xff:
+        ip, how = _ip(peer or ""), "socket"
+    elif os.environ.get("RADAR_CLIENT_HOPS", "").isdigit():
+        ip, how = xff[max(0, len(xff) - 1 - int(os.environ["RADAR_CLIENT_HOPS"]))], "pinned"
+    elif _is_proxy(xff[-1]) or headers.get("Fastly-Client-IP"):
+        i = len(xff) - 2
+        for _ in range(3):   # further CDN hops (an edge and a shield), if any
+            if i > 0 and _is_proxy(xff[i]):
+                i -= 1
+        ip = xff[i] if i >= 0 else (_ip(headers.get("Fastly-Client-IP") or "") or xff[-1])
+        how = "cdn"
+    else:
+        ip, how = xff[-1], "direct"
+    if ip is None:
+        return "invalid", how
+    if ip.version == 6:
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False)), how
+    return str(ip), how
+
+
+# Pages that may call the API from a browser: the public site, its Firebase twin, the service's own address
+# (deploy/README.md) and local runs; RADAR_ORIGINS adds more, comma-separated (e.g. a custom domain). A page on the
+# same host as the request is always allowed.
+ORIGINS = {"https://radardengue.web.app", "https://radardengue.firebaseapp.com",
+           "https://radar-dengue-118125344609.southamerica-east1.run.app",
+           "http://localhost:8765", "http://127.0.0.1:8765"}
+ORIGINS |= {o.strip().rstrip("/") for o in os.environ.get("RADAR_ORIGINS", "").split(",") if o.strip()}
+# Endpoints that cost something per call: billed to the Google key or sent to a public service. Cross-site browser
+# requests to them are refused.
+GOOGLE_PATHS = ("/suggest", "/pick", "/geocode", "/place", "/context", "/address")
+COSTLY_PATHS = GOOGLE_PATHS + ("/scan", "/care", "/route")
+
+
 # ---------- HTTP ----------
+
+# Static files: how long caches may keep them, and which are sent gzipped. Firebase Hosting's CDN in front keeps a
+# "public" response for s-maxage and is purged only by a new Hosting release, not by a Cloud Run deploy; the files
+# are not fingerprinted, so the times stay short. demo/shared/ holds the bundled example's Esri pixels: "private",
+# never in a shared cache (AGENTS.md). Everything else the static handler serves stays "no-cache".
+CC_PAGE = "public, max-age=300, s-maxage=600"      # pages, and the demo's code, which must match the API
+CC_ASSET = "public, max-age=3600, s-maxage=3600"   # the landing's scripts, models, texture; icons
+GZIP_EXT = {".html", ".htm", ".css", ".js", ".mjs", ".json", ".svg", ".txt", ".xml", ".glb", ".wasm", ".csv", ".kml"}
+_GZ = {}   # (path, mtime_ns, size) -> gzipped bytes, or None when gzip does not pay; each file compressed once
+
+
+def static_cache(path):
+    p = Path(path).resolve()
+    if p.is_relative_to(DEMO / "shared"):
+        return "private, no-cache"
+    if p.is_relative_to(DEMO):
+        return CC_PAGE if p.suffix in (".html", ".htm", ".js", ".css") else CC_ASSET
+    if p.is_relative_to(ROOT / "landing"):
+        return CC_PAGE if p.suffix in (".html", ".htm") else CC_ASSET
+    return None
+
+
+def accepts_gzip(headers):
+    for part in (headers.get("Accept-Encoding") or "").lower().split(","):
+        name, _, q = part.partition(";")
+        if name.strip() in ("gzip", "*"):
+            return q.strip().replace(" ", "") not in ("q=0", "q=0.0", "q=0.00", "q=0.000")
+    return False
+
+
+def gzipped(path):
+    st = os.stat(path)
+    k = (path, st.st_mtime_ns, st.st_size)
+    if k not in _GZ:
+        raw = Path(path).read_bytes()
+        gz = gzip.compress(raw, 9, mtime=0)
+        _GZ[k] = gz if len(gz) < len(raw) * 0.9 else None
+    return _GZ[k]
+
 
 def _num(qs, name, lo, hi):
     v = float(qs[name][0])
@@ -1227,17 +1467,50 @@ def _num(qs, name, lo, hi):
 class Handler(SimpleHTTPRequestHandler):
     server_version = "RadarDengue/0.1"
 
+    # A page opened from disk (file://, Origin "null") may call the API only when the server listens on a loopback
+    # address (main() sets this): the local case api/README.md describes, never the public service.
+    allow_file = False
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(DEMO), **kw)
 
-    # "/" redirects to the landing page (LANDING, the folder landing/). The demo is at /demo/, so one server runs both and
-    # the demo finds its API on the same origin. Other root paths still map to demo/, as before. The landing page lived
+    def client(self):
+        return client_of(self.headers, self.client_address[0] if self.client_address else "")
+
+    def origin_ok(self, origin):
+        if origin in ORIGINS:
+            return True
+        if origin == "null":
+            return self.allow_file
+        host = (self.headers.get("Host") or "").lower()
+        return bool(host) and urllib.parse.urlsplit(origin.lower()).netloc == host   # a page on this same host
+
+    def cross_site(self):
+        """A browser request made by a page we do not know: an Origin header outside origin_ok(), or Sec-Fetch-Site
+        "cross-site" without an allowed Origin. Requests with neither header (curl, scripts) pass, and meet the
+        per-client limits instead. The demo and the landing page call the API from their own origin."""
+        origin, site = self.headers.get("Origin"), (self.headers.get("Sec-Fetch-Site") or "").lower()
+        if origin is not None and not self.origin_ok(origin):
+            return True
+        return site == "cross-site" and origin is None
+
+    # "/" serves the landing page (the folder landing/, also at LANDING; its <base href> keeps its relative URLs on
+    # /landing/). The demo is at /demo/, so one server runs both and the demo finds its API on the same origin. Other
+    # root paths still map to demo/, as before, except the crawler files in site/ (SITE_FILES). The landing page lived
     # at /prototypes/7-tampa/ until 29 Nov 2026; links to it are redirected (OLD_LANDING).
     LANDING = "/landing/"
     OLD_LANDING = "/prototypes/7-tampa"
     MOUNTS = (("/demo/", DEMO), ("/landing/", ROOT / "landing"))
+    SITE = ROOT / "site"
+    SITE_FILES = {"/": ROOT / "landing" / "index.html", "/index.html": ROOT / "landing" / "index.html",
+                  "/robots.txt": SITE / "robots.txt", "/sitemap.xml": SITE / "sitemap.xml", "/llms.txt": SITE / "llms.txt"}
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
+                      ".txt": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8"}
 
     def translate_path(self, path):
+        exact = self.SITE_FILES.get(path.split("?", 1)[0].split("#", 1)[0])
+        if exact:
+            return str(exact)
         for prefix, folder in self.MOUNTS:
             if path.startswith(prefix):
                 saved = self.directory
@@ -1248,8 +1521,27 @@ class Handler(SimpleHTTPRequestHandler):
                     self.directory = saved
         return super().translate_path(path)
 
+    def list_directory(self, path):   # no folder listings (e.g. /demo/shared/): a folder without index.html is 404
+        self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+        return None
+
     def log_message(self, fmt, *args):  # path only: the query string can hold a location
         pass
+
+    def send_error(self, code, message=None, explain=None):
+        """A missing page gets a short page in Portuguese (site/404.html) instead of Python's English one. API paths
+        answer their own JSON errors (send_json) and never come here."""
+        page = self.SITE / "404.html"
+        if code != 404 or not page.is_file():
+            return super().send_error(code, message, explain)
+        body = page.read_bytes()
+        self.send_response(404)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def log_request(self, code="-", size="-"):
         path = self.path.split("?", 1)[0]
@@ -1260,21 +1552,75 @@ class Handler(SimpleHTTPRequestHandler):
     def send_header(self, keyword, value):
         if keyword.lower() == "cache-control":
             self._cache_set = True
+        elif keyword.lower() == "content-length" and getattr(self, "_gz", None) is not None:
+            value = str(len(self._gz))
+            super().send_header("Content-Encoding", "gzip")
         super().send_header(keyword, value)
 
+    def parse_request(self):   # per request: a kept-alive connection reuses this handler
+        self._static = self._gz = None
+        return super().parse_request()
+
+    def send_response(self, code, message=None):
+        if code != 200:
+            self._gz = None
+            if code != 304:
+                self._static = None
+        super().send_response(code, message)
+
+    def send_head(self):
+        """A static file: its cache policy (static_cache), and the gzipped body when the browser takes it. The rest
+        (404, the 301 to add a "/", 304 from If-Modified-Since, headers) is the standard handler's."""
+        path, url = self.translate_path(self.path), urllib.parse.urlsplit(self.path).path
+        if os.path.isdir(path) and url.endswith("/"):
+            path = os.path.join(path, "index.html")   # what the standard handler serves for a folder
+        if os.path.isfile(path):   # not for "file/", a folder without its "/" or a folder listing
+            gz_ok = os.path.splitext(path)[1].lower() in GZIP_EXT
+            self._static = (static_cache(path), gz_ok)
+            if gz_ok and "Range" not in self.headers and accepts_gzip(self.headers):
+                try:
+                    self._gz = gzipped(path)
+                except OSError:
+                    pass
+        return super().send_head()
+
+    def copyfile(self, source, outputfile):
+        if getattr(self, "_gz", None) is not None:
+            outputfile.write(self._gz)
+        else:
+            super().copyfile(source, outputfile)
+
+    def static_headers(self):
+        cc, gz_ok = getattr(self, "_static", None) or (None, False)
+        if cc and not getattr(self, "_cache_set", False):
+            self.send_header("Cache-Control", cc)
+        if gz_ok:
+            self.send_header("Vary", "Accept-Encoding")
+
     def end_headers(self):
+        self.static_headers()
         if not getattr(self, "_cache_set", False):
             self.send_header("Cache-Control", "no-cache")   # demo files: revalidate, so an edit shows on a plain reload
         self._cache_set = False
-        self.send_header("Access-Control-Allow-Origin", "*")   # the demo may also be opened from file://
+        headers = getattr(self, "headers", None)   # not there when the request line itself was bad
+        origin = headers.get("Origin") if headers else None
+        if origin and self.origin_ok(origin):   # only pages we know may read the answers (see ORIGINS)
+            self.send_header("Access-Control-Allow-Origin", origin)
+        self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         super().end_headers()
 
     def send_json(self, code, obj):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        gz = len(body) > 1024 and accepts_gzip(self.headers)   # a finished scan is tens to hundreds of KB
+        body = gzip.compress(body, 6) if gz else body
         self.send_response(code)
+        if code == 429 and isinstance(obj, dict) and obj.get("retry_s"):
+            self.send_header("Retry-After", str(obj["retry_s"]))
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -1287,26 +1633,40 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path)
         qs = urllib.parse.parse_qs(u.query)
-        old = u.path == self.OLD_LANDING or u.path.startswith(self.OLD_LANDING + "/")
-        if u.path in ("/", "/index.html") or old:
-            to = self.LANDING + (u.path[len(self.OLD_LANDING):].lstrip("/") + ("?" + u.query if u.query else "") if old else "")
+        if u.path == self.OLD_LANDING or u.path.startswith(self.OLD_LANDING + "/"):
+            to = self.LANDING + u.path[len(self.OLD_LANDING):].lstrip("/") + ("?" + u.query if u.query else "")
             self.send_response(302)
             self.send_header("Location", to)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        gmap = u.path.startswith("/gmap/")
+        if (u.path in COSTLY_PATHS or gmap) and self.cross_site():
+            return self.send_json(403, dict(status="forbidden", message="Origem não permitida."))
+        if u.path in GOOGLE_PATHS or gmap:
+            no = take_limit("gmap" if gmap else "search", self.client()[0])
+            if no:
+                return self.send_json(*no)
         try:
             if u.path == "/scan":
                 lat, lon = round_point(_num(qs, "lat", -60, 60), _num(qs, "lon", -180, 180))
-                r = int(_num(qs, "radius", 100, 1000)) if "radius" in qs else 500
-                if (qs.get("fresh") or [""])[0] == "1":
-                    drop_scan(lat, lon, r)
-                return self.send_json(*scan_status(lat, lon, r))
+                r = _num(qs, "radius", 100, 1000) if "radius" in qs else 500
+                if r != int(r) or int(r) not in SCAN_RADII:
+                    raise ValueError("radius")
+                r, client = int(r), self.client()[0]
+
+                def admit():   # only a new scan gets here: polls and cached answers are never counted
+                    if active_jobs() >= SCAN_ACTIVE_MAX:
+                        return busy(BUSY_MSG, 60)
+                    return take_limit("scan", client)
+                return self.send_json(*scan_status(lat, lon, r, fresh=(qs.get("fresh") or [""])[0] == "1", admit=admit))
             if u.path == "/place":
                 lat, lon = round_point(_num(qs, "lat", -90, 90), _num(qs, "lon", -180, 180))
                 return self.send_json(200, place_name(lat, lon))
             if u.path == "/suggest":
                 q = (qs.get("q") or [""])[0].strip()
+                if len(q) > QUERY_MAX:
+                    raise ValueError("q")
                 bias = None
                 if "lat" in qs and "lon" in qs:
                     bias = (round(_num(qs, "lat", -35, 6), 1), round(_num(qs, "lon", -75, -34), 1))
@@ -1320,12 +1680,17 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(200, google_pick(pid, s if re.match(r"^[0-9A-Za-z_-]{8,64}$", s) else None))
             if u.path == "/geocode":
                 q = (qs.get("q") or [""])[0].strip()
+                if len(q) > QUERY_MAX:
+                    raise ValueError("q")
                 return self.send_json(200, dict(results=geocode(q) if len(q) >= 3 else []))
             if u.path == "/care":
                 lat, lon = round_point(_num(qs, "lat", -35, 6), _num(qs, "lon", -75, -34))
                 return self.send_json(*care_status(lat, lon))
             if u.path == "/health":
-                return self.send_json(200, dict(ok=True, google=bool(google_key())))
+                # client: which X-Forwarded-For rule picked the client (client_of), xff: how many entries the header
+                # had; never an address. Shows the deployed header shape, e.g. after a change in front of the service.
+                xff = [e for e in ",".join(self.headers.get_all("X-Forwarded-For") or []).split(",") if e.strip()]
+                return self.send_json(200, dict(ok=True, google=bool(google_key()), client=self.client()[1], xff=len(xff)))
             if u.path.startswith("/gmap/"):
                 return self.send_gmap(u.path[len("/gmap/"):])
             if u.path == "/context":
@@ -1335,7 +1700,8 @@ class Handler(SimpleHTTPRequestHandler):
                 key, sid = (qs.get("key") or [""])[0], (qs.get("id") or [""])[0]
                 if not google_key() or not KEY_RE.match(key) or not re.match(r"^[0-9A-Za-z_-]{1,12}$", sid):
                     return self.send_json(404, dict(status="none"))
-                return self.send_json(200, site_address(key, sid))
+                a = site_address(key, sid)
+                return self.send_json(200, a) if a is not None else self.send_json(404, dict(status="none"))
             if u.path.startswith("/tiles/"):
                 return self.send_tile(u.path[len("/tiles/"):])
             if u.path.startswith("/scans/"):
@@ -1351,10 +1717,15 @@ class Handler(SimpleHTTPRequestHandler):
         u = urllib.parse.urlsplit(self.path)
         if u.path != "/route":
             return self.send_json(404, dict(status="error"))
+        if self.cross_site():
+            return self.send_json(403, dict(status="forbidden", message="Origem não permitida."))
         try:
-            n = int(self.headers.get("Content-Length") or 0)
-            if n > 200_000:
-                raise ValueError("too big")
+            n = int(self.headers.get("Content-Length") or "")   # missing: ValueError, as for a bad number
+            if not 0 < n <= 200_000:
+                raise ValueError("length")
+        except ValueError:
+            return self.send_json(400, dict(status="error", message="Pedido de rota inválido."))
+        try:
             body = json.loads(self.rfile.read(n))
             start = [round(float(v), 6) for v in body["start"]][:2]
             stops = [[round(float(p[0]), 6), round(float(p[1]), 6)] for p in body["stops"]][:400]
@@ -1398,8 +1769,11 @@ class Handler(SimpleHTTPRequestHandler):
         s_, w_, n_, e_ = scanner.ORTHO[src]["bbox"]
         if not (0 <= x < n and 0 <= y < n and s_ <= lat <= n_ and w_ <= lon <= e_):
             return self.send_json(404, dict(status="error"))
-        # zoom 20 is the pixel grid of the chunks a zoom-19 scan cached: cut from them, no request to the city
-        tile = scanner.ortho_cut(src, z - 1, x * 256, y * 256, 256, 256)
+        # zoom 20 is the pixel grid of the chunks a zoom-19 scan cached: cut from them, no request to the city.
+        # A chunk no scan cached is a 404 (the page then shows aerial.jpg under the gap), never a fetch.
+        tile = scanner.ortho_cut(src, z - 1, x * 256, y * 256, 256, 256, fetch=False)
+        if tile is None:
+            return self.send_json(404, dict(status="error"))
         data = cv2.imencode(".jpg", tile, [cv2.IMWRITE_JPEG_QUALITY, 88])[1].tobytes()
         self.send_response(200)
         self.send_header("Content-Type", "image/jpeg")
@@ -1470,6 +1844,7 @@ def main():
     # A map view asks for 20 to 40 tiles at once (map tiles pass through here); the default backlog of 5
     # refused some of them.
     ThreadingHTTPServer.request_queue_size = 128
+    Handler.allow_file = a.host in ("127.0.0.1", "localhost", "::1")
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     warm_models()
     log(f"Radar Dengue demo on http://localhost:{a.port}/")

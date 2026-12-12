@@ -632,7 +632,8 @@ Promise.all([
   // the Earth (shown in the dark, then mirrored by the water) and the water with the drop and the larvae
   if (waterMod && DATA) {
     try {
-      earth = waterMod.makeEarth({ sst: DATA.sst, dayUrl: "earth-bluemarble-2004-12.jpg",
+      // the texture matches the target: 3072 px for 1536, 2048 px for 1024 (docs/decisions.md, 12 Dec 2026)
+      earth = waterMod.makeEarth({ sst: DATA.sst, dayUrl: QUALITY === "high" ? "earth-bluemarble-2004-12.jpg" : "earth-bluemarble-2004-12-2k.jpg",
         size: QUALITY === "high" ? 1536 : 1024, anisotropy: renderer.capabilities.getMaxAnisotropy() });
       earthQuad.material.uniforms.uTex.value = earth.texture;
       earth.ready.catch((e) => { console.error("earth failed:", e); earth = null; });

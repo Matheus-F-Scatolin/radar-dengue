@@ -1,0 +1,33 @@
+# Byte-compiles the Python code and runs the unit tests (tests/). Installs only requirements.txt: the tests need
+# neither the detectors (PyTorch, RF-DETR), nor the network, nor any key.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements.txt
+      - name: Install (Python 3.13, requirements.txt)
+        run: |
+          uv venv --python 3.13 .venv
+          uv pip install --python .venv/bin/python -r requirements.txt
+      - name: Compile
+        run: .venv/bin/python -m compileall -q api scanner deploy
+      - name: Unit tests
+        run: .venv/bin/python -m unittest discover -s tests -t . -v

@@ -15,4 +15,4 @@ modal==1.6.4
 
 # Research (research/el-nino/). statsmodels is only needed to rerun rain-heat-lag/analysis.py.
 pandas==3.1.1
-statsmodels
+statsmodels==0.15.0
