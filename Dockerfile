@@ -27,3 +27,7 @@ RUN mkdir -p scanner/cache && python -c "import cv2, rasterio, pyproj, pysheds.g
 # The server reads PORT (Cloud Run sets it).
 ENV PORT=8080
 CMD ["python", "-I", "api/server.py", "--host", "0.0.0.0"]
+
+# The commit the image was built from: deploy/deploy.sh passes it, /health shows it.
+ARG RADAR_COMMIT=unknown
+ENV RADAR_COMMIT=$RADAR_COMMIT
