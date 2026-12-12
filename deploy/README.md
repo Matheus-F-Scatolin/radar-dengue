@@ -14,7 +14,21 @@ bash deploy/deploy.sh                 # MIN_INSTANCES=1 bash deploy/deploy.sh ke
 
 The script enables the APIs, creates what is missing (Artifact Registry repo `radar`, bucket
 `radar-dengue-515913-scan-cache`, service account `radar-dengue-run`), builds the image on Cloud Build and
-deploys. It prints the service URL at the end.
+deploys. It prints the service URL at the end. It takes 6 to 8 minutes: the whole image is built from scratch.
+
+## Quick deploy, for code-only changes
+
+```bash
+bash deploy/quick.sh                  # HOSTING=0 skips emptying the Firebase CDN
+```
+
+About a minute. The Dockerfile has a `base` stage with everything that changes rarely (packages, numba cache,
+detector weights, place extracts). `quick.sh` tags it `base-<hash of those inputs>` and builds it on Cloud Build
+only when that tag is missing (`deploy/cloudbuild-base.yaml`, about 5 minutes). Then `deploy/push_app.py` puts the
+code on top as one layer straight in Artifact Registry, with no Docker build: the same files the Dockerfile's last
+stage copies, about 20 MB. `gcloud run services update --image` changes only the image and keeps every other
+setting, so the service must have been set up once by `deploy.sh`; run `deploy.sh` again after changing a setting
+in it. Last, a new Firebase Hosting release empties the CDN, so the change shows at once.
 
 ## Before a deploy
 

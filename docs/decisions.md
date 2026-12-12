@@ -1277,4 +1277,5 @@ those edges sat up to about 19 m off.
   `builds submit --tag` runs, plus `--build-arg RADAR_COMMIT=<short sha>[-dirty]`; `--tag` cannot pass one) and the
   Dockerfile's last stage turns it into `ENV RADAR_COMMIT`. Local runs ask git once at start-up, before the model
   threads: on macOS a fork after torch has loaded killed `git` with SIGSEGV. Otherwise "unknown". A dirty tree
-  deploys as before, tagged `-dirty`.
+  deploys as before, tagged `-dirty`. `deploy/quick.sh` builds no Docker image; `deploy/push_app.py` sets
+  `RADAR_COMMIT` in the image's environment instead.
