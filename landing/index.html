@@ -41,6 +41,17 @@
   "Ortofotos abertas de São Paulo (GeoSampa) e do Rio (IPP) em vez da Esri dentro dessas cidades"],
  "image": "https://radardengue.web.app/landing/og.jpg"}
 </script>
+<!-- The same questions and answers as the "Perguntas" section below the story; keep them in step -->
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "pt-BR", "mainEntity": [
+ {"@type": "Question", "name": "O que o Radar Dengue encontra?", "acceptedAnswer": {"@type": "Answer", "text": "Piscinas e caixas-d'água vistas na imagem aérea, achadas por dois detectores RF-DETR treinados por nós; lagos vistos no Sentinel-2; borracharias, ferros-velhos, oficinas e obras do OpenStreetMap e dos cadastros de empresas. Cada um é um lugar para checar. Mostra também as unidades de saúde por perto. Nas imagens de teste do conjunto UFMG BH-Pools e BH-WaterTanks (uma separação nossa, não a da UFMG), o detector de piscinas teve precisão 0,90 e recall 0,89, e o de caixas-d'água, precisão 0,76 e recall 0,66."}},
+ {"@type": "Question", "name": "Qual a diferença entre morador e agente de saúde?", "acceptedAnswer": {"@type": "Answer", "text": "O morador vê os lugares a partir do mais perto de casa e decide, um por um, o que já checou. O agente de saúde recebe os mesmos lugares em ordem de rota a pé pelas ruas, com uma lista de visitas para seguir na microárea."}},
+ {"@type": "Question", "name": "Que dados e imagens ele usa?", "acceptedAnswer": {"@type": "Answer", "text": "Imagens: Esri World Imagery. Mapa de ruas e endereços: Google Maps, com o OpenStreetMap quando o Google não responde. Lugares: OpenStreetMap, o cadastro municipal de atividades econômicas (PBH) e Overture Maps Places. Calor do chão: temperatura da superfície, Landsat 8/9. Terreno baixo: Copernicus DEM (altura acima do córrego) e ESA WorldCover (área construída). Lagos: Sentinel-2. Rota a pé: OSRM."}},
+ {"@type": "Question", "name": "Onde entram as ortofotos de alta resolução?", "acceptedAnswer": {"@type": "Answer", "text": "Num ponto dentro de São Paulo ou do Rio de Janeiro, o scan lê as ortofotos abertas das prefeituras em vez da Esri: Ortofoto 2020, Prefeitura de São Paulo (GeoSampa, CC BY-SA 4.0), com 40 cm por pixel, e Mosaico 2024, Instituto Pereira Passos (Prefeitura do Rio, CC BY 4.0), com 15 cm por pixel. No resto do Brasil, a imagem é a da Esri."}},
+ {"@type": "Question", "name": "Minha localização fica salva?", "acceptedAnswer": {"@type": "Answer", "text": "Não. O ponto exato que você compartilha fica no seu navegador. O servidor recebe um ponto arredondado em 3 casas decimais, cerca de 110 m, e não grava coordenadas nos registros."}},
+ {"@type": "Question", "name": "Quanto custa?", "acceptedAnswer": {"@type": "Answer", "text": "Nada. O Radar Dengue é gratuito e não pede cadastro. O código está público no GitHub."}}
+]}
+</script>
 <meta name="theme-color" content="#0A0908">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -94,16 +105,6 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 </head>
 <body>
 
-<div class="stage" aria-hidden="true">
-  <canvas id="c"></canvas>
-  <div class="vignette"></div>
-  <div class="tags" id="tags"></div>
-  <div class="hud">
-    <div class="brand"><i></i>RADAR DENGUE</div>
-  </div>
-  <div class="loading" id="loading"></div>
-</div>
-
 <!-- Straight to the app, for whoever does not want the story: fixed over the scene for the whole scroll -->
 <a class="topdemo" href="../demo/index.html?from=historia"><i></i>Abrir o Radar Dengue <span aria-hidden="true">→</span></a>
 
@@ -114,11 +115,13 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     <div class="card bare">
       <p class="eyebrow">Dengue,</p>
       <h1>Ela nasceu aqui.</h1>
-      <p class="lede">Compartilhe a sua localização e veja, de cima, os lugares onde o mosquito pode nascer nos 500&nbsp;m ao seu redor. Para quem mora ali e para o agente de saúde.</p>
+      <p class="lede">O Radar Dengue é um app web gratuito que olha de cima os 500&nbsp;m em volta de você. De lá se veem as piscinas e <span class="nw">caixas-d'água</span> que os muros escondem da rua. Quem mora ali vê os lugares para checar; o agente de saúde recebe uma rota a pé por eles.</p>
       <div class="actions hero-actions">
         <a class="btn primary" href="../demo/index.html?start=locate&amp;from=historia">Ver os meus 500&nbsp;m</a>
         <a class="btn ghost" href="../demo/index.html?start=example&amp;as=agent&amp;from=historia">Sou agente de saúde</a>
       </div>
+      <!-- The bundled example's counts (demo/shared/data.js, within 500 m); tests/test_landing_page.py keeps them in step -->
+      <p class="proof"><a href="#exemplo">Exemplo real em Venda Nova, BH: <b>104 lugares para checar</b></a> (imagem Esri de 25 dez 2025).</p>
       <p class="hint"><span class="go">Role para ver <i>↓</i></span><span class="wait" role="status">Carregando a cena<span id="waitN"></span></span></p>
       <div class="wait-bar" aria-hidden="true"><i id="waitBar"></i></div>
       <p class="wait-slow">Está demorando? <a href="../demo/index.html?from=historia">Abra a demo direto</a> →</p>
@@ -192,16 +195,18 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     <div class="card">
       <p class="eyebrow">Lugares para checar</p>
       <h2>A sua casa importa. O quintal do vizinho também.</h2>
-      <p>Vistos de cima, os 500 m em volta de uma casa podem ter piscinas, caixas-d'água abertas, lonas, lagoas, borracharias e ferros-velhos.</p>
+      <p>Vistos de cima, os 500 m em volta de uma casa podem ter piscinas, caixas-d'água abertas, lonas, lagoas, borracharias e ferros-velhos. Da rua, o muro esconde o quintal; de cima, ele aparece.</p>
+      <p>O Radar Dengue é um app web gratuito, em português, que procura esses lugares nos 500 m em volta de um ponto no Brasil, em imagens aéreas e mapas abertos.</p>
       <p class="src">Cena ilustrativa. O Radar Dengue usa imagens aéreas do lugar que você escolher.</p>
     </div>
   </section>
 
   <section class="step cta" id="cta">
-    <a class="ringbtn" id="ringbtn" href="../demo/index.html?start=locate&amp;from=historia">
+    <!-- The hidden separators keep the three lines apart in extracted text ("Radar Dengue: Veja os seus 500 m. ...") -->
+    <a class="ringbtn" id="ringbtn" href="../demo/index.html?start=locate&amp;from=historia" aria-label="Radar Dengue: veja os seus 500 m, usando a minha localização">
       <span class="rb-in">
-        <span class="rb-k">Radar Dengue</span>
-        <span class="rb-h">Veja os seus 500&nbsp;m</span>
+        <span class="rb-k">Radar Dengue</span><span class="sr-only">: </span>
+        <span class="rb-h">Veja os seus 500&nbsp;m</span><span class="sr-only">. </span>
         <span class="rb-s">Usar minha localização →</span>
       </span>
     </a>
@@ -211,41 +216,212 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
         <li><b>Para o agente de saúde:</b> os mesmos lugares viram uma rota a pé.</li>
         <li><b>Sobre a área:</b> se o chão esquenta mais que em volta e quanto fica em terreno baixo perto de córrego.</li>
       </ul>
-      <p class="fine">O ponto exato que você compartilha não sai do seu navegador.</p>
+      <p class="fine cta-proof">Exemplo em Venda Nova, BH: <b>104 lugares para checar</b>. Detector de piscinas: precisão <b>0,90</b> e recall <b>0,89</b>; de caixas-d'água: <b>0,76</b> e <b>0,66</b>, nas imagens de teste do UFMG BH-Pools e BH-WaterTanks (separação nossa).</p>
       <div class="actions">
         <a class="btn ghost" href="../demo/index.html?start=example&amp;from=historia">Ver um exemplo</a>
         <a class="btn ghost" href="../demo/index.html?start=example&amp;as=agent&amp;from=historia">Sou agente de saúde</a>
-        <a class="btn ghost" href="https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/d/dengue" target="_blank" rel="noopener">Sintomas: Ministério da Saúde</a>
       </div>
-      <p class="credits-line">Hack Brasil 2026 · <button type="button" id="creditsBtn" aria-controls="foot" aria-expanded="false">Créditos</button></p>
+      <p class="more-line"><a href="#exemplo">O exemplo, os detectores, perguntas e créditos <span aria-hidden="true">↓</span></a></p>
     </div>
   </section>
 </main>
 
+<!-- After the story: plain page flow over an opaque background, readable without the scene (what crawlers and
+     answer engines quote). The FAQ here and the FAQPage JSON-LD in <head> say the same; tests/test_landing_page.py
+     keeps them in step, and the first four answers in step with demo/index.html. -->
+<div class="more" id="mais">
+  <section class="block" id="exemplo" aria-labelledby="h-exemplo">
+    <p class="eyebrow">Um scan de verdade</p>
+    <h2 id="h-exemplo">Venda Nova, Belo Horizonte: 104 lugares para checar em 500&nbsp;m</h2>
+    <div class="example">
+      <a class="ex-map" href="../demo/index.html?start=example&amp;from=historia" aria-label="Abrir o exemplo de Venda Nova no app">
+        <img src="../demo/shared/aerial-entry.jpg" width="720" height="720" loading="lazy" decoding="async"
+             alt="Imagem aérea de Venda Nova, Belo Horizonte, com o círculo de 500 m e os lugares para checar marcados: piscinas, caixas-d'água e oficinas.">
+        <!-- Pins of the bundled example, from demo/shared/data.js (x, y in thousandths of the image) -->
+        <svg viewBox="0 0 1000 1000" aria-hidden="true" focusable="false">
+          <defs>
+            <circle id="pv-pool" r="15" fill="#1F8A94" stroke="#fff" stroke-width="4"/>
+            <rect id="pv-tank" x="-13" y="-13" width="26" height="26" rx="7" fill="#2b3a55" stroke="#fff" stroke-width="4"/>
+            <rect id="pv-place" x="-9" y="-9" width="18" height="18" rx="3" fill="#C9C2B6" stroke="#0A0908" stroke-width="3"/>
+          </defs>
+          <circle class="ex-ring" cx="500" cy="500" r="446.6"/>
+          <g id="pvPins">
+            <use href="#pv-place" x="531" y="210"/>
+            <use href="#pv-place" x="290" y="710"/>
+            <use href="#pv-place" x="739" y="770"/>
+            <use href="#pv-place" x="731" y="798"/>
+            <use href="#pv-place" x="620" y="876"/>
+            <use href="#pv-place" x="476" y="492"/>
+            <use href="#pv-place" x="414" y="558"/>
+            <use href="#pv-place" x="395" y="570"/>
+            <use href="#pv-place" x="637" y="644"/>
+            <use href="#pv-place" x="540" y="706"/>
+            <use href="#pv-place" x="675" y="375"/>
+            <use href="#pv-place" x="703" y="587"/>
+            <use href="#pv-place" x="746" y="487"/>
+            <use href="#pv-place" x="350" y="287"/>
+            <use href="#pv-place" x="761" y="554"/>
+            <use href="#pv-place" x="757" y="427"/>
+            <use href="#pv-place" x="522" y="229"/>
+            <use href="#pv-place" x="522" y="229"/>
+            <use href="#pv-place" x="776" y="480"/>
+            <use href="#pv-place" x="757" y="607"/>
+            <use href="#pv-place" x="757" y="607"/>
+            <use href="#pv-place" x="531" y="210"/>
+            <use href="#pv-place" x="762" y="660"/>
+            <use href="#pv-place" x="841" y="486"/>
+            <use href="#pv-place" x="794" y="681"/>
+            <use href="#pv-place" x="794" y="681"/>
+            <use href="#pv-place" x="436" y="149"/>
+            <use href="#pv-place" x="215" y="717"/>
+            <use href="#pv-place" x="829" y="668"/>
+            <use href="#pv-place" x="811" y="705"/>
+            <use href="#pv-place" x="811" y="705"/>
+            <use href="#pv-place" x="722" y="802"/>
+            <use href="#pv-place" x="272" y="192"/>
+            <use href="#pv-place" x="757" y="796"/>
+            <use href="#pv-place" x="895" y="568"/>
+            <use href="#pv-place" x="88" y="534"/>
+            <use href="#pv-place" x="82" y="555"/>
+            <use href="#pv-place" x="586" y="918"/>
+            <use href="#pv-place" x="224" y="166"/>
+            <use href="#pv-place" x="923" y="622"/>
+            <use href="#pv-place" x="628" y="75"/>
+            <use href="#pv-tank" x="562" y="380"/>
+            <use href="#pv-tank" x="346" y="593"/>
+            <use href="#pv-tank" x="694" y="451"/>
+            <use href="#pv-tank" x="711" y="467"/>
+            <use href="#pv-tank" x="331" y="367"/>
+            <use href="#pv-tank" x="642" y="336"/>
+            <use href="#pv-tank" x="720" y="465"/>
+            <use href="#pv-tank" x="298" y="606"/>
+            <use href="#pv-tank" x="301" y="620"/>
+            <use href="#pv-tank" x="250" y="485"/>
+            <use href="#pv-tank" x="291" y="343"/>
+            <use href="#pv-tank" x="292" y="334"/>
+            <use href="#pv-tank" x="241" y="422"/>
+            <use href="#pv-tank" x="231" y="444"/>
+            <use href="#pv-tank" x="565" y="774"/>
+            <use href="#pv-tank" x="260" y="659"/>
+            <use href="#pv-tank" x="477" y="802"/>
+            <use href="#pv-tank" x="420" y="203"/>
+            <use href="#pv-tank" x="751" y="699"/>
+            <use href="#pv-tank" x="286" y="740"/>
+            <use href="#pv-tank" x="678" y="210"/>
+            <use href="#pv-tank" x="754" y="751"/>
+            <use href="#pv-tank" x="756" y="749"/>
+            <use href="#pv-tank" x="458" y="139"/>
+            <use href="#pv-tank" x="865" y="474"/>
+            <use href="#pv-tank" x="572" y="139"/>
+            <use href="#pv-tank" x="485" y="114"/>
+            <use href="#pv-tank" x="721" y="182"/>
+            <use href="#pv-tank" x="311" y="849"/>
+            <use href="#pv-tank" x="842" y="709"/>
+            <use href="#pv-tank" x="342" y="116"/>
+            <use href="#pv-tank" x="673" y="110"/>
+            <use href="#pv-tank" x="926" y="551"/>
+            <use href="#pv-tank" x="927" y="552"/>
+            <use href="#pv-tank" x="181" y="208"/>
+            <use href="#pv-tank" x="706" y="120"/>
+            <use href="#pv-tank" x="700" y="112"/>
+            <use href="#pv-tank" x="937" y="461"/>
+            <use href="#pv-tank" x="76" y="374"/>
+            <use href="#pv-pool" x="445" y="527"/>
+            <use href="#pv-pool" x="368" y="538"/>
+            <use href="#pv-pool" x="449" y="632"/>
+            <use href="#pv-pool" x="375" y="308"/>
+            <use href="#pv-pool" x="585" y="723"/>
+            <use href="#pv-pool" x="278" y="608"/>
+            <use href="#pv-pool" x="616" y="278"/>
+            <use href="#pv-pool" x="476" y="785"/>
+            <use href="#pv-pool" x="558" y="781"/>
+            <use href="#pv-pool" x="494" y="208"/>
+            <use href="#pv-pool" x="800" y="448"/>
+            <use href="#pv-pool" x="210" y="692"/>
+            <use href="#pv-pool" x="768" y="266"/>
+            <use href="#pv-pool" x="813" y="300"/>
+            <use href="#pv-pool" x="871" y="504"/>
+            <use href="#pv-pool" x="499" y="872"/>
+            <use href="#pv-pool" x="120" y="383"/>
+            <use href="#pv-pool" x="508" y="899"/>
+            <use href="#pv-pool" x="189" y="250"/>
+            <use href="#pv-pool" x="367" y="108"/>
+            <use href="#pv-pool" x="856" y="284"/>
+            <use href="#pv-pool" x="166" y="234"/>
+            <use href="#pv-pool" x="906" y="637"/>
+            <use href="#pv-pool" x="471" y="931"/>
+          </g>
+        </svg>
+      </a>
+      <div class="ex-text">
+        <ul class="ex-legend">
+          <li><i class="k-pool"></i><b>24</b> piscinas</li>
+          <li><i class="k-tank"></i><b>39</b> caixas-d'água</li>
+          <li><i class="k-place"></i><b>41</b> oficinas, borracharias e ferros-velhos</li>
+        </ul>
+        <p>Piscinas e caixas-d'água na imagem Esri World Imagery de 25 dez 2025, achadas pelos detectores; oficinas, borracharias e ferros-velhos dos cadastros de empresas. Cada um é um lugar para checar, não um criadouro confirmado.</p>
+        <p>Nas imagens de teste do conjunto UFMG BH-Pools e BH-WaterTanks (uma separação nossa, não a da UFMG), o detector de piscinas teve precisão 0,90 e recall 0,89, e o de caixas-d'água, precisão 0,76 e recall 0,66 (<a href="https://github.com/matheus-f-scatolin/radar-dengue/blob/main/scanner/detector/README.md" target="_blank" rel="noopener">scanner/detector</a>).</p>
+        <div class="actions">
+          <a class="btn primary" href="../demo/index.html?start=example&amp;from=historia">Abrir este exemplo</a>
+          <a class="btn ghost" href="../demo/index.html?start=locate&amp;from=historia">Ver os meus 500&nbsp;m</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="como-funciona" aria-labelledby="h-como">
+    <p class="eyebrow">Como funciona</p>
+    <h2 id="h-como">Três passos</h2>
+    <ol class="how">
+      <li><b>1</b><h3>Você escolhe um ponto</h3><p>A sua localização, um endereço ou um ponto no mapa, em qualquer lugar do Brasil.</p></li>
+      <li><b>2</b><h3>Olhamos de cima os 500&nbsp;m em volta</h3><p>Cerca de 78 hectares (π × 0,5 km × 0,5 km), em imagens aéreas e de satélite, mapas abertos e cadastros de empresas.</p></li>
+      <li><b>3</b><h3>Você checa os lugares, do mais perto</h3><p>O agente de saúde segue os mesmos lugares numa rota a pé pelas ruas.</p></li>
+    </ol>
+  </section>
+
+  <section class="block" id="perguntas" aria-labelledby="h-faq">
+    <p class="eyebrow">Perguntas</p>
+    <h2 id="h-faq">Perguntas frequentes</h2>
+    <div class="faq">
+      <h3>O que o Radar Dengue encontra?</h3>
+      <p>Piscinas e caixas-d'água vistas na imagem aérea, achadas por dois detectores RF-DETR treinados por nós; lagos vistos no Sentinel-2; borracharias, ferros-velhos, oficinas e obras do OpenStreetMap e dos cadastros de empresas. Cada um é um lugar para checar. Mostra também as unidades de saúde por perto. Nas imagens de teste do conjunto UFMG BH-Pools e BH-WaterTanks (uma separação nossa, não a da UFMG), o detector de piscinas teve precisão 0,90 e recall 0,89, e o de caixas-d'água, precisão 0,76 e recall 0,66.</p>
+      <h3>Qual a diferença entre morador e agente de saúde?</h3>
+      <p>O morador vê os lugares a partir do mais perto de casa e decide, um por um, o que já checou. O agente de saúde recebe os mesmos lugares em ordem de rota a pé pelas ruas, com uma lista de visitas para seguir na microárea.</p>
+      <h3>Que dados e imagens ele usa?</h3>
+      <p>Imagens: Esri World Imagery. Mapa de ruas e endereços: Google Maps, com o OpenStreetMap quando o Google não responde. Lugares: OpenStreetMap, o cadastro municipal de atividades econômicas (PBH) e Overture Maps Places. Calor do chão: temperatura da superfície, Landsat 8/9. Terreno baixo: Copernicus DEM (altura acima do córrego) e ESA WorldCover (área construída). Lagos: Sentinel-2. Rota a pé: OSRM.</p>
+      <h3>Onde entram as ortofotos de alta resolução?</h3>
+      <p>Num ponto dentro de São Paulo ou do Rio de Janeiro, o scan lê as ortofotos abertas das prefeituras em vez da Esri: Ortofoto 2020, Prefeitura de São Paulo (GeoSampa, CC BY-SA 4.0), com 40 cm por pixel, e Mosaico 2024, Instituto Pereira Passos (Prefeitura do Rio, CC BY 4.0), com 15 cm por pixel. No resto do Brasil, a imagem é a da Esri.</p>
+      <h3>Minha localização fica salva?</h3>
+      <p>Não. O ponto exato que você compartilha fica no seu navegador. O servidor recebe um ponto arredondado em 3 casas decimais, cerca de 110 m, e não grava coordenadas nos registros.</p>
+      <h3>Quanto custa?</h3>
+      <p>Nada. O Radar Dengue é gratuito e não pede cadastro. O código está público no GitHub.</p>
+    </div>
+  </section>
+</div>
+
 <footer class="foot" id="foot">
   <div class="foot-in">
-    <button type="button" class="foot-close" id="footClose" aria-label="Fechar os créditos">×</button>
     <div class="brand"><i></i>RADAR DENGUE</div>
-    <p>Hack Brasil 2026 · Saúde &amp; bem-estar. Nada aqui é um modelo de risco nem uma previsão para a sua rua.</p>
-    <p class="src" id="footSrc">Mosquito: modelo <a href="https://sketchfab.com/3d-models/aedes-aegypti-adult-female-ct-scan-23e2e8fc30ea43599dd1711f541394bf" target="_blank" rel="noopener">“Aedes aegypti - Adult female - CT Scan”</a>, de <a href="https://sketchfab.com/etainproject" target="_blank" rel="noopener">etainproject</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>; adaptado (marcas brancas, pernas e asas separadas). Globo: Terra de NASA Visible Earth, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/" target="_blank" rel="noopener">Blue Marble</a> (domínio público); anomalia da temperatura do mar NOAA OISST v2.1 (domínio público). Cidade, caixa-d'água e larvas: modelos nossos, ilustrativos.</p>
+    <p>Inscrição no Hack Brasil 2026, trilha Saúde &amp; bem-estar. Nada aqui é um modelo de risco nem uma previsão para a sua rua.</p>
+    <p class="foot-links"><a href="../demo/index.html?from=historia">Abrir o app</a> · <a href="https://youtu.be/sy8A1FjOBZY" target="_blank" rel="noopener">Vídeo da inscrição</a> · <a href="https://github.com/matheus-f-scatolin/radar-dengue" target="_blank" rel="noopener">Código no GitHub</a> · <a href="https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/d/dengue" target="_blank" rel="noopener">Sintomas e orientação: Ministério da Saúde</a></p>
+    <h2 class="foot-h">Créditos</h2>
+    <p class="src"><b>Dados e imagens:</b> Esri World Imagery (só no protótipo); ortofotos de São Paulo (GeoSampa 2020, CC BY-SA 4.0) e do Rio (IPP 2024, CC BY 4.0); Sentinel-2, Landsat 8/9, Copernicus DEM e ESA WorldCover via Microsoft Planetary Computer; OpenStreetMap (Overpass, Nominatim, Photon, OSRM); cadastro de empresas da Prefeitura de Belo Horizonte (CC-BY); Overture Places; UFMG BH-Pools e BH-WaterTanks (imagens © Google Earth) para o treino dos detectores; InfoDengue, Open-Meteo (ERA5), NOAA Oceanic Niño Index e NOAA OISST v2.1; Ministério da Saúde.</p>
+    <p class="src" id="footSrc"><b>Cena 3D:</b> mosquito do modelo <a href="https://sketchfab.com/3d-models/aedes-aegypti-adult-female-ct-scan-23e2e8fc30ea43599dd1711f541394bf" target="_blank" rel="noopener">“Aedes aegypti - Adult female - CT Scan”</a>, de <a href="https://sketchfab.com/etainproject" target="_blank" rel="noopener">etainproject</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>; adaptado (marcas brancas, pernas e asas separadas). Globo: Terra de NASA Visible Earth, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/" target="_blank" rel="noopener">Blue Marble</a> (domínio público); anomalia da temperatura do mar NOAA OISST v2.1 (domínio público). Cidade, caixa-d'água e larvas: modelos nossos, ilustrativos.</p>
   </div>
 </footer>
 
-<script>
-// Phones: the page ends on the last card and the footer opens from its "Créditos" link as a sheet (style.css)
-(() => {
-  const foot = document.getElementById("foot"), open = document.getElementById("creditsBtn"), close = document.getElementById("footClose");
-  const set = (on) => {
-    foot.classList.toggle("open", on);
-    open.setAttribute("aria-expanded", String(on));
-    (on ? close : open).focus({ preventScroll: true });
-  };
-  open.addEventListener("click", (e) => { e.stopPropagation(); set(!foot.classList.contains("open")); });
-  close.addEventListener("click", () => set(false));
-  document.addEventListener("click", (e) => { if (foot.classList.contains("open") && !foot.contains(e.target)) set(false); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && foot.classList.contains("open")) set(false); });
-})();
-</script>
+<!-- The 3D scene sits behind everything (fixed, z-index 0); it comes last in the DOM so text extractors read the
+     page first and its floating labels last -->
+<div class="stage" aria-hidden="true">
+  <canvas id="c"></canvas>
+  <div class="vignette"></div>
+  <div class="tags" id="tags"></div>
+  <div class="hud">
+    <div class="brand"><i></i>RADAR DENGUE</div>
+  </div>
+  <div class="loading" id="loading"></div>
+</div>
+
 <script>
 // While the scene loads: after 8 s, suggest the way straight to the demo. sceneFail() is for app.js and for a
 // module graph that never arrives (the CDN down): it unlocks the page and shows the story without the scene.

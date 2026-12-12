@@ -1279,3 +1279,39 @@ those edges sat up to about 19 m off.
   threads: on macOS a fork after torch has loaded killed `git` with SIGSEGV. Otherwise "unknown". A dirty tree
   deploys as before, tagged `-dirty`. `deploy/quick.sh` builds no Docker image; `deploy/push_app.py` sets
   `RADAR_COMMIT` in the image's environment instead.
+
+## Landing: product facts below the story, and no scene on a software renderer (12 Dec 2026)
+
+The scoring harness (run `cgJpWJbx0Fe9`, live link 7.3/10) reads only `/`. The facts it missed (what the product
+is, that it is free, how it works, the bundled example, the detector evaluation, the FAQ) were on `/demo/` only.
+
+- **Below the story, in plain page flow** (`.more`, opaque, z-index above the fixed scene): a preview of the bundled
+  example, three steps, the FAQ, then the footer. The scroll-driven sections and their beats are unchanged, so the
+  camera keys in `app.js` did not move.
+- **The example preview** is `demo/shared/aerial-entry.jpg` (already committed, the allowed Esri exception) with
+  the example's 104 places within 500 m drawn as an SVG over it (`<use>` per place, x and y in thousandths of the
+  image, from `demo/shared/data.js`). No new image with Esri pixels went into git. `tests/test_landing_page.py`
+  checks the pins and every count against `data.js`.
+- **FAQ.** `<h3>` questions with short answers, mirrored in a FAQPage JSON-LD. The first four are the demo's,
+  word for word (the test compares the two JSON-LD blocks); the landing adds "Minha localização fica salva?"
+  (`api/README.md`: a point rounded to 3 decimals, about 110 m, no coordinates in the logs) and "Quanto custa?".
+  The repo has no licence file, so the answer says the code is public, not open source.
+- **Opening.** The hero line now starts with the definition ("O Radar Dengue é um app web gratuito...") and says why
+  from above (walls hide backyard pools and water tanks) and what the health agent gets (a walking route). The H1
+  stays. A proof line under the buttons gives the example's count. The last card gives the example and detector
+  numbers on wide screens; on phones that paragraph is hidden, because the card would cover the ring button again,
+  and its link leads to the same numbers in the preview just below.
+- **Footer.** Credits and data sources are visible text in the page flow on every screen. The phone sheet behind a
+  "Créditos" button (30 Nov 2026) is gone: with the new sections the page no longer ends on the last card. The
+  Ministry's dengue page moved from the last card's button row to a text link in the footer.
+- **Extracted text.** The scene's DOM (`.stage`, with the floating labels) moved to the end of `<body>`; it is
+  fixed and painted at z-index 0, so nothing changes on screen. The chart's SVG labels get a space text node
+  between them, and the ring button hidden separators plus an `aria-label`.
+- **Software WebGL.** Firecrawl's desktop scrape timed out (408). Reproduced with Playwright's headless Chromium at
+  1920×1080: WebGL there is SwiftShader, a frame of the scene took about 2 s, and the endless frame loop kept the
+  main thread busy (10 frames in about 20 s; `networkidle` only after 130 s). `app.js` now asks a throwaway context
+  off the page for the renderer name before making its own; on a software renderer (SwiftShader, llvmpipe,
+  softpipe, "Basic Render") at 820 px or wider it calls `sceneFail("")` and stops without an error, so the story
+  shows as text (`nogl`, the empty spacer screens collapsed). Measured after: `networkidle` in about 1 s, no
+  console message. Phone-sized windows keep the scene: about 0.6 s a frame there, and the judges' phone scrape
+  finished with it. `?dev` keeps the scene everywhere, for the headless screenshots.
