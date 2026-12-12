@@ -230,7 +230,10 @@ html.is-loading, html.is-loading body { overflow: hidden; }
 .how li { padding: 20px 20px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(243,239,232,.03); }
 .how li > b { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 12px; border-radius: 50%;
   border: 1.5px solid var(--heat2); color: var(--heat2); font: 600 13px/1 var(--mono); }
-.how h3, .faq h3 { font: 500 19px/1.3 var(--serif); color: var(--ink); margin: 0 0 8px; }
+.field { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.field li { padding: 20px 20px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(243,239,232,.03); }
+.field p { font-size: 14.5px; }
+.how h3, .faq h3, .field h3 { font: 500 19px/1.3 var(--serif); color: var(--ink); margin: 0 0 8px; }
 .how p { font-size: 14.5px; }
 .faq { max-width: 46em; }
 .faq h3 { margin-top: 26px; }
@@ -246,5 +249,7 @@ html.is-loading, html.is-loading body { overflow: hidden; }
   .how { grid-template-columns: 1fr; gap: 10px; }
   .how li { display: grid; grid-template-columns: 30px 1fr; column-gap: 14px; padding: 16px 16px 8px; }
   .how li > b { grid-row: span 2; margin: 0; }
+  .field { grid-template-columns: 1fr; gap: 10px; }
+  .field li { padding: 16px 16px 8px; }
   .more { padding-bottom: 44px; }
 }

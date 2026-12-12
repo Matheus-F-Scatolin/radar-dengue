@@ -55,22 +55,54 @@ def parsed():
 
 
 class PersonaText(unittest.TestCase):
-    def test_agent_text_hidden_in_the_served_html(self):
-        # The page opens as the resident: the agent's words carry `hidden`, so text extractors skip them
-        tags = [a for t, a in parsed().tags if "data-for" in a]
-        self.assertGreater(len(tags), 6)
-        for a in tags:
-            self.assertEqual("hidden" in a, a["data-for"] == "agent", a)
-            self.assertEqual(a.get("aria-hidden") == "true", a["data-for"] == "agent", a)
+    def test_served_html_carries_one_text_per_element(self):
+        # The page opens as the resident: the HTML holds the resident's words only, the agent's wait in data-agent.
+        # Two persona texts side by side made extractors read both glued ("É este o seu ponto? É este o seu ponto
+        # de partida?"), so no element carries data-for="resident" any more.
+        tags = parsed().tags
+        swapped = [a for t, a in tags if "data-agent" in a]
+        self.assertGreaterEqual(len(swapped), 7)
+        for a in swapped:
+            self.assertTrue(a["data-agent"].strip(), a)
+            self.assertNotIn("hidden", a)
+        only = [a for t, a in tags if "data-for" in a]
+        for a in only:   # elements of one persona only, such as #listBtn
+            self.assertEqual(a["data-for"], "agent", a)
+            self.assertIn("hidden", a)
+            self.assertEqual(a.get("aria-hidden"), "true", a)
+        for tag in ("h1", "h2", "button", "li"):
+            for m in re.finditer(rf"<{tag}\b[^>]*>(.*?)</{tag}>", HTML, re.S):
+                self.assertNotIn("data-for=", m.group(1), m.group(0)[:120])
 
-    def test_adjacent_persona_spans_do_not_glue(self):
-        # textContent of "<span>A</span><span>B</span>" reads "AB": a space keeps the two apart
-        self.assertNotRegex(HTML, r'data-for="\w+"[^>]*>[^<]*</span><span data-for=')
-
-    def test_app_toggles_hidden_with_the_persona(self):
+    def test_app_swaps_text_with_the_persona(self):
         self.assertIn("function syncPersonaText()", APP)
         self.assertRegex(APP, r"app\.setAttribute\('data-persona', p\);\s*syncPersonaText\(\);")
+        self.assertIn("$$('[data-agent]').forEach(personaText)", APP)
+        self.assertIn("getAttribute('data-agent')", APP)
         self.assertIn("el.setAttribute('aria-hidden', 'true')", APP)
+        self.assertNotIn('[data-for="resident"]', APP)
+
+
+class Headings(unittest.TestCase):
+    def test_no_heading_is_empty_in_the_served_html(self):
+        heads = re.findall(r"<(h[1-6])\b[^>]*>(.*?)</\1>", HTML, re.S)
+        self.assertGreater(len(heads), 5)
+        for tag, inner in heads:
+            self.assertTrue(re.sub(r"<[^>]+>", "", inner).strip(), (tag, inner))
+
+    def test_result_heading_default_is_the_example_count(self):
+        d = example()
+        side = d["image"]["side_m"]
+        kept = sum(1 for s in d["sites"] if math.hypot(s["x"] - .5, s["y"] - .5) * side <= 500)
+        m = re.search(r'id="h-result"[^>]*>([^<]+)</h2>', HTML)
+        self.assertEqual(m.group(1), f"{kept} lugares para checar")
+
+    def test_every_labelledby_points_at_an_element(self):
+        # The bottom sheet's title comes with its content (openSheet); the sheet is hidden until then
+        ids = {a["id"] for t, a in parsed().tags if "id" in a} | {"sheetTitle"}
+        for t, a in parsed().tags:
+            for ref in a.get("aria-labelledby", "").split():
+                self.assertIn(ref, ids, a)
 
 
 class ExampleCaption(unittest.TestCase):
@@ -98,11 +130,14 @@ class ExampleCaption(unittest.TestCase):
         self.assertIn(f"{d['place']['name']}, BH · {len(kept)} lugares", re.sub(r"<[^>]+>", "", button))
 
     def test_example_carries_its_build_date(self):
-        # api/build_example.py writes it; the demo shows "Exemplo salvo em <data>" while the example is open
+        # api/build_example.py writes it; while the example is open the demo names both of its dates,
+        # "Exemplo de Venda Nova, BH · varredura de <built> · imagem de <image date>"
         self.assertRegex(example().get("built", ""), r"^\d{4}-\d\d-\d\d$")
         self.assertIn('"built": datetime.date.today().isoformat()',
                       (ROOT / "api" / "build_example.py").read_text(encoding="utf-8"))
-        self.assertIn("'Exemplo salvo em '", APP)
+        self.assertIn("'varredura de ' + fmtDate(b)", APP)
+        self.assertIn("' · imagem de '", APP)
+        self.assertNotIn("salvo em", APP)
         self.assertGreaterEqual(HTML.count("data-ex-label"), 2)              # result and deck
 
     def test_detector_numbers_on_the_first_screen_match_the_questions(self):
