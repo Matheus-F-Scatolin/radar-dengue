@@ -70,12 +70,21 @@ O filme da inscrição foi renderizado por um path tracer em Metal escrito para 
 
 ## Rodar
 
+Pré-requisitos: [uv](https://docs.astral.sh/uv/) e Python 3.13 (o `uv venv` baixa o Python se ele faltar).
+
 ```bash
 uv venv --python 3.13 .venv
 uv pip install --python .venv/bin/python -r requirements.txt -r scanner/detector/requirements.txt
 bash scanner/detector/get_weights.sh   # pesos dos detectores, cerca de 255 MB (com `gh` ou `curl`)
 mkdir -p ~/.config/radar-dengue && cp .env.example ~/.config/radar-dengue/.env   # opcional: chave do Google Maps
 .venv/bin/python -I api/server.py      # http://localhost:8765/
+```
+
+Para instalar exatamente as versões testadas, troque o `uv pip install` por um dos arquivos travados:
+
+```bash
+uv pip sync --python .venv/bin/python requirements.lock   # sem os detectores
+uv pip sync --python .venv/bin/python --index-strategy unsafe-best-match scanner/detector/requirements.lock   # com eles; PyTorch só CPU no Linux
 ```
 
 Opcional, os cadastros de empresas (Overture Places e Prefeitura de Belo Horizonte), que trazem borracharias,
@@ -95,12 +104,33 @@ Testes:
 .venv/bin/python -m unittest discover -s tests -t .
 ```
 
+Variáveis de ambiente, todas opcionais. O servidor lê a chave do Google também do arquivo `.env`; as outras, só do
+ambiente (`set -a; . ~/.config/radar-dengue/.env; set +a` antes de subir o servidor).
+
+| Variável | O que faz | Padrão |
+|---|---|---|
+| `GOOGLE_MAPS_API_KEY` | Mapa de ruas, nomes de lugares e busca de endereço pelo Google (Map Tiles, Geocoding e Places API (New)) | vazia: OpenStreetMap |
+| `RADAR_ENV_FILE` | Arquivo de onde o servidor lê a chave do Google | `~/.config/radar-dengue/.env` |
+| `PORT` | Porta do servidor | `8765` |
+| `RADAR_CACHE` | Pasta dos scans prontos | `api/cache/` |
+| `RADAR_IMAGERY` | `esri` usa sempre a Esri; `auto` lê as ortofotos de São Paulo e do Rio dentro dessas cidades | `auto` |
+| `RADAR_MODAL_APP` | App da Modal que roda os detectores numa GPU | vazia: detectores nesta máquina |
+| `RADAR_MODAL_TIMEOUT` | Segundos de espera pela GPU antes de cair para a CPU | `60` |
+| `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` | Credenciais da Modal, lidas pela biblioteca `modal` | vazias |
+| `RADAR_ORIGINS` | Outros sites que podem chamar a API, separados por vírgula | vazia |
+| `RADAR_CLIENT_HOPS` | Qual entrada do `X-Forwarded-For` é o cliente, para os limites de uso | vazia: escolha automática |
+| `RADAR_COMMIT` | Commit que o `deploy/deploy.sh` grava na imagem; o `/health` o devolve em `commit` | o commit local do git, ou `unknown` |
+
+O deploy no Google Cloud (Cloud Run, Firebase Hosting e as cotas diárias da chave do Google) está em
+[deploy/README.md](deploy/README.md).
+
 Os detalhes de cada parte estão em [AGENTS.md](AGENTS.md).
 
 | Pasta | O quê |
 |---|---|
 | [`scanner/`](scanner/README.md) | O scan: detectores, mapas abertos, calor e terreno baixo |
 | [`api/`](api/README.md) | O servidor: scan com progresso ao vivo, rota a pé, busca de endereço |
+| [`deploy/`](deploy/README.md) | O deploy no Google Cloud |
 | `demo/` | O app |
 | `landing/` | A página inicial |
 | [`video/`](video/README.md) | O filme |
