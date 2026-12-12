@@ -92,6 +92,31 @@ function drawBars(seasons) {
 }
 
 /* ---------- renderer, scene, lights ---------- */
+// A software renderer (SwiftShader, llvmpipe: headless browsers, crawlers, machines without a GPU driver) takes
+// about 2 s a frame on a desktop screen, so the endless frame loop held the main thread and scrapers timed out
+// (Firecrawl 408, docs/decisions.md, 12 Dec 2026). Ask a throwaway context, off the page, which renderer this is;
+// on a software one show the story without the scene and stop this module here without an error (the await never
+// settles). The scene's own context is never made, so the browser logs no GL driver warnings either. A phone-sized
+// window keeps the scene: at low quality a software renderer draws a frame in about 0.6 s, and the judges' phone
+// scrape finished with it.
+const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+if (!dev && innerWidth >= 820) {
+  let name = "";
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    if (gl) {
+      const info = gl.getExtension("WEBGL_debug_renderer_info");
+      name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || "");
+      const lose = gl.getExtension("WEBGL_lose_context");
+      if (lose) lose.loseContext();
+    }
+  } catch (e) { /* the real renderer below reports a missing WebGL */ }
+  if (SOFTWARE_GL.test(name)) {
+    window.sceneFail("");
+    await new Promise(() => {});
+  }
+}
+
 const canvas = $("c");
 let renderer;
 try {
