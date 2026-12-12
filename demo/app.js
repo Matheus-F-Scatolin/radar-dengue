@@ -268,9 +268,10 @@
   // Load a scan (the bundled example or one from the scanner) into the page.
   // A live scan's aerial.jpg is 4096 px, 64 MB once decoded; with the map's mask (since removed) and the scan's
   // fade on top, an iPhone ran out of memory and Safari killed the tab (black screen, or the start screen after a
-  // reload). Phones and tablets take the scanner's 2048 px copy, the size of the bundled example's image.
+  // reload). Phones and tablets take the scanner's 2048 px copy. The bundled example's aerial.jpg is 2048 px
+  // already; its phone copy (api/build_example.py) is 1536 px, 0.8 MB instead of 1.4 MB.
   var SMALL_IMG = window.matchMedia('(pointer: coarse), (max-width: 959px)').matches;
-  function aerialUrl(base, src) { return SMALL_IMG && src === 'aerial.jpg' && base !== 'shared/' ? base + 'aerial-2k.jpg' : base + src; }
+  function aerialUrl(base, src) { return SMALL_IMG && src === 'aerial.jpg' ? base + 'aerial-2k.jpg' : base + src; }
   // The start screen shows the example's image dark and blurred: it gets a small copy made for that
   // (api/build_example.py), so opening the page does not fetch the 1.4 MB image. Any other screen gets the full one,
   // and a start screen that already has it keeps it. The small copy is dropped before the full one is asked for, so
@@ -794,7 +795,11 @@
     }
     return { z: zz, x: x, y: y };
   }
+  // The start screen shows only the example's dark, blurred image, which covers the whole screen: the map's
+  // tiles (about 35 Esri tiles, 800 KB on a phone) start once the person leaves it, and then stay on.
+  var mapLive = false;
   function renderTiles() {
+    if (!mapLive) { if (S.screen === 'entry') return; mapLive = true; }
     var p = F && camPlace(S.cam), m = mapSize();
     if (!p) return;
     app.setAttribute('data-base', baseNow());
