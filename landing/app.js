@@ -71,6 +71,8 @@ function drawBars(seasons) {
     for (const k in attrs) e.setAttribute(k, attrs[k]);
     if (text) e.textContent = text;
     svg.appendChild(e);
+    // a space between the labels: text extractors read the SVG's text nodes run together ("1013232009–10...")
+    if (text) svg.appendChild(document.createTextNode(" "));
     return e;
   };
   seasons.forEach((s, i) => {
