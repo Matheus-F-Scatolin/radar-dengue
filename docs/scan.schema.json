@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://radardengue.web.app/docs/scan.schema.json",
+  "title": "Radar Dengue scan payload",
+  "description": "The JSON the server answers on GET /scan when a scan is done (api/server.py build_scan) and the bundled example in demo/shared/data.js (api/build_example.py). The app (demo/app.js setData) reads it. Checked by tests/test_scan_schema.py with a small stdlib checker that supports type, required, properties, additionalProperties, items, enum, pattern, minimum, maximum and minItems.",
+  "type": "object",
+  "required": ["place", "center", "radius_m", "image", "overlays", "counts", "groups", "detector", "context", "stages", "sites", "route"],
+  "properties": {
+    "v": {"type": "integer", "description": "Data version (api/server.py DATA_V); an older cached scan runs again."},
+    "key": {"type": "string", "description": "Cache key: rounded point and radius, e.g. -19.816_-43.955_580m."},
+    "built": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Bundled example only: the day it was built."},
+    "place": {
+      "type": "object",
+      "required": ["name", "city", "state"],
+      "properties": {"name": {"type": "string"}, "city": {"type": "string"}, "state": {"type": "string"}}
+    },
+    "center": {
+      "type": "object",
+      "required": ["lat", "lon"],
+      "properties": {
+        "lat": {"type": "number", "minimum": -90, "maximum": 90},
+        "lon": {"type": "number", "minimum": -180, "maximum": 180}
+      },
+      "additionalProperties": false
+    },
+    "radius_m": {"type": "integer", "enum": [500, 580]},
+    "image": {
+      "type": "object",
+      "required": ["src", "side_m", "px", "source", "zoom", "m_per_px"],
+      "properties": {
+        "src": {"type": "string"},
+        "side_m": {"type": "number", "minimum": 0},
+        "px": {"type": "integer", "minimum": 1},
+        "date": {"type": ["string", "null"]},
+        "date_label": {"type": ["string", "null"]},
+        "source": {"type": "string"},
+        "zoom": {"type": "integer", "minimum": 1, "maximum": 22},
+        "m_per_px": {"type": "number", "minimum": 0},
+        "ortho": {"type": ["string", "null"]},
+        "tiles": {"type": ["string", "null"]},
+        "tiles_z": {"type": ["array", "null"], "items": {"type": "integer"}}
+      }
+    },
+    "overlays": {
+      "type": "object",
+      "properties": {"heat": {"type": ["string", "null"]}, "low": {"type": ["string", "null"]}}
+    },
+    "counts": {"type": "object", "description": "Places per kind."},
+    "groups": {"type": "object", "description": "Places per group (pool, tank, strategic, ...)."},
+    "strategic_by_source": {"type": "object"},
+    "credits": {"type": "array", "items": {"type": "string"}},
+    "finder": {"type": "string"},
+    "detector": {
+      "type": "object",
+      "required": ["used"],
+      "properties": {"used": {"type": "boolean"}, "note": {"type": ["string", "null"]}, "reason": {"type": "string"}}
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "heat_anom_c": {"type": ["number", "null"]},
+        "heat_percentile": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+        "low_ground_share": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "low_ground_level": {"type": ["string", "null"]},
+        "landsat_scenes": {"type": ["integer", "null"], "minimum": 0},
+        "sentinel2_date": {"type": ["string", "null"]},
+        "error": {"type": ["string", "null"]}
+      }
+    },
+    "sources": {"type": "object"},
+    "flight": {"type": "object"},
+    "stages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["key", "label"],
+        "properties": {"key": {"type": "string"}, "label": {"type": "string"}, "detail": {"type": "string"}},
+        "additionalProperties": false
+      }
+    },
+    "sites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "group", "label", "check", "fix", "priority", "dist_m", "lat", "lon", "x", "y", "crop"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,16}$"},
+          "kind": {"type": "string", "pattern": "^[a-z_]+$"},
+          "group": {"type": "string", "pattern": "^[a-z_]+$"},
+          "label": {"type": "string"},
+          "check": {"type": "string"},
+          "fix": {"type": "string"},
+          "how": {"type": "string"},
+          "src": {"type": "string"},
+          "priority": {"type": "integer"},
+          "dist_m": {"type": "integer", "minimum": 0},
+          "area_m2": {"type": ["number", "null"], "minimum": 0},
+          "source": {"type": ["string", "null"]},
+          "lat": {"type": "number", "minimum": -90, "maximum": 90},
+          "lon": {"type": "number", "minimum": -180, "maximum": 180},
+          "x": {"type": "number"},
+          "y": {"type": "number"},
+          "bearing": {"type": "number", "minimum": 0, "maximum": 360},
+          "crop": {"type": "string", "pattern": "^crops/[A-Za-z0-9_-]{1,16}\\.jpg$"},
+          "crop_m": {"type": "integer", "minimum": 0}
+        },
+        "additionalProperties": false
+      }
+    },
+    "route": {
+      "type": ["object", "null"],
+      "description": "Walking order from OSRM; null on a live scan (the page asks POST /route for its own list).",
+      "required": ["source"],
+      "properties": {
+        "source": {"type": "string"},
+        "order": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "legs": {"type": "array"},
+        "error": {"type": "string"}
+      }
+    }
+  }
+}

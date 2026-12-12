@@ -61,10 +61,16 @@ class PersonaText(unittest.TestCase):
         self.assertGreater(len(tags), 6)
         for a in tags:
             self.assertEqual("hidden" in a, a["data-for"] == "agent", a)
+            self.assertEqual(a.get("aria-hidden") == "true", a["data-for"] == "agent", a)
+
+    def test_adjacent_persona_spans_do_not_glue(self):
+        # textContent of "<span>A</span><span>B</span>" reads "AB": a space keeps the two apart
+        self.assertNotRegex(HTML, r'data-for="\w+"[^>]*>[^<]*</span><span data-for=')
 
     def test_app_toggles_hidden_with_the_persona(self):
         self.assertIn("function syncPersonaText()", APP)
         self.assertRegex(APP, r"app\.setAttribute\('data-persona', p\);\s*syncPersonaText\(\);")
+        self.assertIn("el.setAttribute('aria-hidden', 'true')", APP)
 
 
 class ExampleCaption(unittest.TestCase):
@@ -88,6 +94,58 @@ class ExampleCaption(unittest.TestCase):
         self.assertIn("Esri", note)
         llms = (ROOT / "site" / "llms.txt").read_text(encoding="utf-8")   # says the same for crawlers
         self.assertIn(f"{len(kept)} lugares para checar: {groups['pool']} piscinas", llms)
+        button = re.search(r'id="tryExample"[^>]*>(.*?)</button>', HTML, re.S).group(1)
+        self.assertIn(f"{d['place']['name']}, BH · {len(kept)} lugares", re.sub(r"<[^>]+>", "", button))
+
+    def test_example_carries_its_build_date(self):
+        # api/build_example.py writes it; the demo shows "Exemplo salvo em <data>" while the example is open
+        self.assertRegex(example().get("built", ""), r"^\d{4}-\d\d-\d\d$")
+        self.assertIn('"built": datetime.date.today().isoformat()',
+                      (ROOT / "api" / "build_example.py").read_text(encoding="utf-8"))
+        self.assertIn("'Exemplo salvo em '", APP)
+        self.assertGreaterEqual(HTML.count("data-ex-label"), 2)              # result and deck
+
+    def test_detector_numbers_on_the_first_screen_match_the_questions(self):
+        first = re.search(r'id="entryEval">(.*?)</p>', HTML, re.S).group(1)
+        self.assertEqual(HTML.count(first), 2)                                # the same words under "Perguntas"
+
+
+class StartScreen(unittest.TestCase):
+    def test_header_links_to_the_landing_page_at_root(self):
+        tags = parsed().tags
+        brand = next(a for t, a in tags if a.get("id") == "homeLink")
+        about = next(a for t, a in tags if a.get("class") == "about-link")
+        self.assertEqual(brand["href"], "/")
+        self.assertEqual(about["href"], "/")
+        self.assertNotIn("'../landing/index.html#cta'", APP)
+
+    def test_hero_comes_before_the_map_in_the_markup(self):
+        # Text extractors and screen readers read the start screen first, not the map's labels and buttons
+        self.assertLess(HTML.index('id="h-entry"'), HTML.index('id="map"'))
+        self.assertLess(HTML.index('<main class="screens">'), HTML.index('class="map" id="map"'))
+
+    def test_one_primary_action(self):
+        group = re.search(r'<div class="entry-analyse" role="group" aria-labelledby="h-analyse">(.*?)\n          </div>',
+                          HTML, re.S).group(1)
+        for i in ('id="useLoc"', 'id="addrInput"', 'id="pickMap"'):
+            self.assertIn(i, group)
+        self.assertNotIn('id="tryExample"', group)
+        self.assertIn("app web gratuito", HTML.lower())
+
+    def test_dialogs_are_not_headings(self):
+        for t in ("lowResTitle", "crashNoteTitle", "locNoteTitle"):
+            self.assertRegex(HTML, rf'<p class="lowres-title" id="{t}">')
+            self.assertIn(f'aria-labelledby="{t}"', HTML)
+
+
+class Escaping(unittest.TestCase):
+    def test_one_helper_escapes_quotes_too(self):
+        self.assertIn("function h(parts)", APP)
+        self.assertIn('"\'": \'&#39;\'', APP)
+        self.assertEqual(APP.count("function esc("), 1)
+
+    def test_no_dead_name_branch(self):
+        self.assertNotIn("s.name", APP)
 
 
 class Faq(unittest.TestCase):

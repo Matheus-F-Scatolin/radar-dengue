@@ -7,6 +7,7 @@
 #    Build only when that tag is missing: after a change to the Dockerfile, requirements.txt, weights or extracts.
 # 2. deploy/push_app.py puts the code on top as one layer, straight in Artifact Registry (about 25 MB sent).
 # 3. Cloud Run gets the new image; then a new Firebase Hosting release empties its CDN, so the change shows at once.
+# 4. deploy/smoke.sh checks the live service: /health reports this commit, the example and a cached scan load.
 set -euo pipefail
 
 PROJECT=${PROJECT:-radar-dengue-515913}
@@ -49,4 +50,5 @@ if [[ ${HOSTING:-1} != 0 ]]; then
   curl -sf -X POST "${H[@]}" "$S/releases?versionName=$V" >/dev/null
   echo "Firebase Hosting: new release, CDN emptied"
 fi
+bash deploy/smoke.sh   # reads /health, the example and one cached scan; starts no scan
 echo "done in $((SECONDS - t0)) s"

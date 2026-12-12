@@ -65,8 +65,39 @@
     spot: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
     play: '<path d="M7.5 4.8v14.4L19 12z" fill="currentColor"/>'
   };
+  /* ---------- HTML built from data ----------
+     Every template that takes text from a scan, the bundled example or an API answer is written as h`...`: each
+     ${value} in it is escaped, unless it is markup this file built itself, wrapped in raw() (h`` and icon() return
+     that already). An array is joined, a null or false leaves nothing. h`` returns a Raw, which innerHTML takes as
+     its string; do not join two of them with + into a string and interpolate that (it would be escaped again). */
+  var ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
+  function Raw(s) { this.html = s; }
+  Raw.prototype.toString = function () { return this.html; };
+  function raw(s) { return s instanceof Raw ? s : new Raw(s == null ? '' : String(s)); }
+  function htmlOf(v) {
+    if (v instanceof Raw) return v.html;
+    if (Array.isArray(v)) return v.map(htmlOf).join('');
+    return v == null || v === false ? '' : esc(v);
+  }
+  function h(parts) {
+    var out = parts[0];
+    for (var i = 1; i < parts.length; i++) out += htmlOf(arguments[i]) + parts[i];
+    return new Raw(out);
+  }
+  // A URL from data, for src, href or a CSS url(): relative to this page or https (and the local scanner when the
+  // page is opened from disk). Any other scheme, or a protocol-relative //host, gives ''.
+  function safeUrl(u) {
+    u = String(u == null ? '' : u).trim();
+    if (/^https:\/\//i.test(u) || (API && u.indexOf(API + '/') === 0)) return u;
+    return /^[a-z][a-z0-9+.-]*:/i.test(u) || /^[\/\\]{2}/.test(u) ? '' : u;
+  }
+  // The same, as a CSS url(): quotes, brackets, backslashes and spaces percent-encoded so it cannot leave the url()
+  function cssUrl(u) {
+    return 'url("' + safeUrl(u).replace(/["'()\\\s<>]/g, function (c) { return '%' + ('0' + c.charCodeAt(0).toString(16).toUpperCase()).slice(-2); }) + '")';
+  }
   function icon(n, cls) {
-    return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[n] || '') + '</svg>';
+    return h`<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${raw(ICON[n] || '')}</svg>`;
   }
   function fillIcons(root) {
     $$('.ic-slot[data-icon]', root || document).forEach(function (el) {
@@ -229,7 +260,7 @@
     }).then(function (a) {
       if (!a || !a.address || d !== D) return;
       s.addr = a.address;
-      $$('[data-addr="' + s.id + '"]').forEach(function (el) { el.hidden = false; $('.addr-txt', el).textContent = streetOf(s); });
+      $$('[data-addr="' + CSS.escape(s.id) + '"]').forEach(function (el) { el.hidden = false; $('.addr-txt', el).textContent = streetOf(s); });
     }).catch(function () { /* the street name stays */ });
   }
   function applyStreetRoute(rt) {
@@ -302,7 +333,6 @@
       var q = s.check.indexOf('?');
       if (q > -1) { o.q = s.check.slice(0, q + 1); o.why = s.check.slice(q + 1).trim(); }
       else { o.q = QUESTION[s.kind] || 'Tem água parada ali?'; o.why = s.check; }
-      if (s.name) o.why = s.name + '. ' + o.why;
       o.group = groupOf(s);
       if (o.group === 'strategic' && s.how) o.why = s.how + ' ' + o.why;
       return o;
@@ -376,6 +406,7 @@
     setRoute([]);
     resetRound();
     $('#aerial').removeAttribute('src'); setOverlay('#ovHeat', null); setOverlay('#ovLow', null);
+    syncExampleLabel();
     buildPins();
     drawRoute();
     renderGroupChips();
@@ -395,7 +426,18 @@
   }
   function placeTexts() {
     $('#resultEyebrow').textContent = placeName() + ' · 500 m em volta do seu ponto';
+    syncExampleLabel();
   }
+  // The bundled example is a stored scan, not one made now: while it is open its screens say when it was made
+  // (data.js "built", written by api/build_example.py), and its plan and reports carry that day instead of today.
+  function exampleBuilt() { return D && D === EXAMPLE && /^\d{4}-\d\d-\d\d$/.test(EXAMPLE.built || '') ? EXAMPLE.built : ''; }
+  function exampleLabel() { var b = exampleBuilt(); return b ? 'Exemplo salvo em ' + fmtDate(b) : ''; }
+  function syncExampleLabel() {
+    var t = exampleLabel();
+    $$('[data-ex-label]').forEach(function (el) { el.textContent = t; el.hidden = !t; });
+  }
+  // The day a plan or a report is about: the example's day, or today for a scan made now
+  function planDay() { var b = exampleBuilt(); return b ? 'exemplo salvo em ' + fmtDate(b) : today(); }
 
   /* ---------- Decisions ---------- */
   var DEFS = {
@@ -1149,18 +1191,18 @@
     list.forEach(function (s) { if (!c[s.kind]) order.push(s.kind); c[s.kind] = (c[s.kind] || 0) + 1; });
     packOpen = ids;
     openSheet(
-      '<h2 id="sheetTitle">' + list.length + ' lugares juntos</h2>' +
-      '<p class="muted small">' + order.map(function (k) { return nOf(k, c[k]); }).join(' · ') + '. Aproxime o mapa para ver cada um.</p>' +
-      '<ul class="pack-list">' + list.map(function (s) {
+      h`<h2 id="sheetTitle">${list.length} lugares juntos</h2>` +
+      h`<p class="muted small">${order.map(function (k) { return nOf(k, c[k]); }).join(' · ')}. Aproxime o mapa para ver cada um.</p>` +
+      h`<ul class="pack-list">${list.map(function (s) {
         var d = p.dec[s.id], leg = legs[s.id];
-        return '<li><button class="pk' + (d ? ' is-done' : '') + '" data-id="' + s.id + '">' +
-          '<span class="pk-img" style="background-image:url(' + BASE + s.crop + ')"></span>' +
-          '<span class="pk-txt"><b>' + (agent && leg ? 'Parada ' + leg.n + ' · ' : '') + s.label + '</b>' +
-          '<small>' + s.dist_m + ' m ' + dirName(s.bearing) + (s.priority === 1 ? ' · checar primeiro' : '') + '</small>' +
-          (nearOf(s) ? '<small>' + esc(nearOf(s)) + '</small>' : '') +
-          (d ? '<span class="pk-st">' + icon(def(d).icon) + def(d).done + '</span>' : '') + '</span>' +
-          icon('next', 'pk-go') + '</button></li>';
-      }).join('') + '</ul>',
+        return raw(h`<li><button class="pk${d ? ' is-done' : ''}" data-id="${s.id}">` +
+          h`<span class="pk-img" style="background-image:${cssUrl(BASE + s.crop)}"></span>` +
+          h`<span class="pk-txt"><b>${agent && leg ? 'Parada ' + leg.n + ' · ' : ''}${s.label}</b>` +
+          h`<small>${s.dist_m} m ${dirName(s.bearing)}${s.priority === 1 ? ' · checar primeiro' : ''}</small>` +
+          (nearOf(s) ? h`<small>${nearOf(s)}</small>` : '') +
+          (d ? h`<span class="pk-st">${icon(def(d).icon)}${def(d).done}</span>` : '') + '</span>' +
+          icon('next', 'pk-go') + '</button></li>');
+      })}</ul>`,
       'sheet-pack at-left'
     );
     $$('.pk', sheetBody).forEach(function (b) {
@@ -1240,14 +1282,14 @@
       var b = document.createElement('button');
       b.className = 'care k-' + u.kind;
       b.setAttribute('aria-label', CARE_KIND[u.kind] + ': ' + u.name + ', a ' + kmTxt(u.d));
-      b.innerHTML = '<span class="care-dot">' + CARE_CROSS + '</span><span class="care-lbl">' + CARE_SHORT[u.kind] + '</span>';
+      b.innerHTML = h`<span class="care-dot">${raw(CARE_CROSS)}</span><span class="care-lbl">${CARE_SHORT[u.kind] || ''}</span>`;
       b.addEventListener('click', function (e) { e.stopPropagation(); buzz(6); openCare(u); });
       pinsEl.appendChild(b);
       careEls.push(b); u.el = b;
     });
     $('#careBox').innerHTML = care.slice(0, 4).map(function (u) {
-      return '<button class="care-row" data-i="' + u.i + '"><span class="care-dot">' + CARE_CROSS + '</span>' +
-        '<span class="care-txt"><b>' + esc(u.name) + '</b><small>' + CARE_KIND[u.kind] + ' · ' + kmTxt(u.d) + ' do seu ponto</small></span>' +
+      return h`<button class="care-row" data-i="${u.i}"><span class="care-dot">${raw(CARE_CROSS)}</span>` +
+        h`<span class="care-txt"><b>${u.name}</b><small>${CARE_KIND[u.kind] || ''} · ${kmTxt(u.d)} do seu ponto</small></span>` +
         icon('next', 'pk-go') + '</button>';
     }).join('') + '<p class="care-src">Fonte: OpenStreetMap. Confirme se a unidade atende pelo SUS e o horário antes de ir.</p>';
     $$('.care-row', $('#careBox')).forEach(function (b) {
@@ -1280,14 +1322,14 @@
   function openCare(u) {
     var q = MOH.quotes[0];
     openSheet(
-      '<div class="det-head"><span class="care-dot big">' + CARE_CROSS + '</span><div><h2 id="sheetTitle">' + esc(u.name) + '</h2>' +
-        '<p class="where"><span class="where-main">' + CARE_KIND[u.kind] + '</span> · ' + kmTxt(u.d) + ' do seu ponto, em linha reta</p></div></div>' +
+      h`<div class="det-head"><span class="care-dot big">${raw(CARE_CROSS)}</span><div><h2 id="sheetTitle">${u.name}</h2>` +
+        h`<p class="where"><span class="where-main">${CARE_KIND[u.kind] || ''}</span> · ${kmTxt(u.d)} do seu ponto, em linha reta</p></div></div>` +
       '<div class="det-block"><h4>' + q.t + '</h4><blockquote class="care-q">“' + q.pt + '”</blockquote>' +
         '<p class="care-src"><a href="' + MOH.url + '" target="_blank" rel="noopener">' + MOH.label + '</a></p></div>' +
       '<div class="det-block"><h4>Fonte</h4><p>OpenStreetMap' + (u.pub ? ', que marca esta unidade como pública' : '') +
         '. O mapa não informa se ela atende pelo SUS nem se está aberta agora: confirme antes de ir.</p></div>' +
       '<div class="det-acts"><button class="act act-primary act-mine" id="careShow">' + icon('map') + 'Ver no mapa</button>' +
-        '<a class="act act-secondary" href="https://www.google.com/maps/dir/?api=1&destination=' + u.lat + ',' + u.lon + '" target="_blank" rel="noopener">' + icon('next') + 'Abrir rota</a></div>',
+        h`<a class="act act-secondary" href="https://www.google.com/maps/dir/?api=1&amp;destination=${+u.lat},${+u.lon}" target="_blank" rel="noopener">${icon('next')}Abrir rota</a></div>`,
       'sheet-care'
     );
     $('#careShow').addEventListener('click', function () {
@@ -1299,8 +1341,8 @@
   }
 
   /* ---------- Screens ---------- */
-  // Where "home" is: the landing page (the story).
-  var HOME = { href: '../landing/index.html', label: 'Voltar à página inicial' };
+  // Where "home" is: the landing page (the story), served at / (its canonical address). Opened from disk, its file.
+  var HOME = { href: location.protocol === 'file:' ? '../landing/index.html' : '/', label: 'Voltar à página inicial' };
   function homeLine() { return '<p class="home-line"><a href="' + HOME.href + '">' + HOME.label + '</a></p>'; }
   var BACK = { picker: 'entry', confirm: 'entry', scan: 'confirm', result: 'entry', deck: 'result', end: 'deck' };
   var backBtn = $('#backBtn');
@@ -1367,8 +1409,9 @@
       var on = s.id === 's-' + name;
       s.classList.toggle('is-active', on);
       s.classList.toggle('from-back', on && !!opt.back);
-      s.setAttribute('aria-hidden', String(!on));
+      // inert first: it drops the focus out of the screen being left, so aria-hidden never hides a focused button
       if (on) s.removeAttribute('inert'); else s.setAttribute('inert', '');
+      s.setAttribute('aria-hidden', String(!on));
     });
     backBtn.hidden = !BACK[name];
     app.classList.toggle('has-back', !!BACK[name]);
@@ -1593,7 +1636,6 @@
     return false;
   }
   var SUGGEST_MS = 250;
-  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   // The list opens upwards over the entry card. Keep it within the part of the screen still visible above
   // the field: on a phone the keyboard takes the bottom half, and the entry screen is fixed, so a list
   // taller than that could never be scrolled into view.
@@ -1657,9 +1699,10 @@
   function showAddr() {
     var q = addrInput.value.trim();
     addrList.innerHTML = addrRes.map(function (r, i) {
-      return '<li role="option" id="addrOpt' + i + '" aria-selected="false" class="addr-opt" data-i="' + i + '">' +
+      // markTyped escapes the text itself and adds only <b> tags
+      return h`<li role="option" id="addrOpt${i}" aria-selected="false" class="addr-opt" data-i="${i}">` +
         icon(r.kind === 'area' ? 'map' : 'pin') +
-        '<span><span class="addr-main">' + markTyped(r.main, q) + '</span><small>' + esc(r.sub || '') + '</small></span></li>';
+        h`<span><span class="addr-main">${raw(markTyped(String(r.main || ''), q))}</span><small>${r.sub || ''}</small></span></li>`;
     }).join('');
     addrList.classList.add('on'); fitAddr(); addrList.scrollTop = 0;
     addrInput.setAttribute('aria-expanded', 'true');
@@ -1835,8 +1878,8 @@
   }
   function renderStages(list) {
     $('#stages').innerHTML = list.map(function (st) {
-      return '<li class="stage" data-k="' + st.key + '"><span class="st-mark" aria-hidden="true"><i></i></span>' +
-        '<span class="st-txt"><span class="st-lbl">' + st.label + '</span><span class="st-sub">' + (st.detail || '') + '</span></span>' +
+      return h`<li class="stage" data-k="${st.key}"><span class="st-mark" aria-hidden="true"><i></i></span>` +
+        h`<span class="st-txt"><span class="st-lbl">${st.label}</span><span class="st-sub">${st.detail || ''}</span></span>` +
         '<span class="st-res"></span><span class="st-bar"><i></i></span></li>';
     }).join('');
     return $$('#stages .stage');
@@ -2286,7 +2329,7 @@
     var c = {};
     list.forEach(function (s) { c[s.kind] = (c[s.kind] || 0) + 1; });
     return KIND_ORDER.filter(function (k) { return c[k]; }).concat(Object.keys(c).filter(function (k) { return KIND_ORDER.indexOf(k) < 0; }))
-      .map(function (k) { return '<li class="kind k-' + k + '">' + icon(kindIcon(k)) + '<b>' + c[k] + '</b><span>' + plural(k, c[k]) + '</span></li>'; }).join('');
+      .map(function (k) { return h`<li class="kind k-${k}">${icon(kindIcon(k))}<b>${c[k]}</b><span>${plural(k, c[k])}</span></li>`; }).join('');
   }
   var SRC_NAME = { 'pbh-atividade-economica': 'cadastro municipal de atividades econômicas (PBH)', overture: 'Overture Maps Places', osm: 'OpenStreetMap' };
   function foundGroupsHTML() {
@@ -2296,17 +2339,17 @@
     if (seen.length) {
       var ponds = seen.some(function (s) { return s.group === 'pond'; });
       out += '<div class="fg"><h3 class="sec">Vistos de cima<span class="sec-n">' + seen.length + '</span></h3>' +
-        '<p class="fg-src">' + esc(imageLine() || 'Imagem aérea') + (ponds ? ' · lagoas do Sentinel-2' : '') + '</p>' +
+        h`<p class="fg-src">${imageLine() || 'Imagem aérea'}${ponds ? ' · lagoas do Sentinel-2' : ''}</p>` +
         '<ul class="kinds">' + kindItems(seen) + '</ul></div>';
     }
     if (listed.length) {
       var bs = {};
       listed.forEach(function (s) { bs[s.source] = (bs[s.source] || 0) + 1; });
       out += '<div class="fg"><h3 class="sec">Listados por perto<span class="sec-n">' + listed.length + '</span></h3>' +
-        '<p class="fg-src">Fontes: ' + Object.keys(bs).map(function (k) { return bs[k] + ' do ' + (SRC_NAME[k] || k); }).join(', ') + '</p>' +
+        h`<p class="fg-src">Fontes: ${Object.keys(bs).map(function (k) { return bs[k] + ' do ' + (SRC_NAME[k] || k); }).join(', ')}</p>` +
         '<ul class="kinds">' + kindItems(listed) + '</ul></div>';
     }
-    if (D.credits && D.credits.length) out += '<p class="credits">Créditos: ' + D.credits.map(esc).join(' · ') + '</p>';
+    if (D.credits && D.credits.length) out += h`<p class="credits">Créditos: ${D.credits.join(' · ')}</p>`;
     return out;
   }
   // The run on the result screen: every step the scanner took, what it read and what came out, in the order
@@ -2332,9 +2375,9 @@
       var failed = /^(Não checado|Indisponível)/.test(res);
       if (failed) fails.push(RUN_NAME[st.key] || st.label);
       var cool = st.key === 'heat' && D.context && D.context.heat_anom_c < 0.3 ? ' is-cool' : '';
-      return '<li class="stage' + cool + '" data-k="' + st.key + '" data-s="' + (failed ? 'fail' : 'done') + '"><span class="st-mark" aria-hidden="true"><i></i></span>' +
-        '<span class="st-txt"><span class="st-lbl">' + (RUN_NAME[st.key] || st.label) + '</span><span class="st-sub">' + esc(read) + '</span></span>' +
-        '<span class="st-res">' + esc(res) + '</span></li>';
+      return h`<li class="stage${cool}" data-k="${st.key}" data-s="${failed ? 'fail' : 'done'}"><span class="st-mark" aria-hidden="true"><i></i></span>` +
+        h`<span class="st-txt"><span class="st-lbl">${RUN_NAME[st.key] || st.label}</span><span class="st-sub">${read}</span></span>` +
+        h`<span class="st-res">${res}</span></li>`;
     }).join('') + '</ol><button class="text-btn run-again" id="runAgain">' + icon('play') + 'Rever a varredura</button>';
     box.innerHTML = notes() + box.innerHTML;
     $('#runAgain').addEventListener('click', function () { buzz(6); go('scan'); });
@@ -2355,7 +2398,7 @@
       var out = '';
       if (fails.length) {
         out += '<div class="note note-warn" role="status"><p><b>' + (fails.length === 1 ? 'Uma etapa não rodou.' : fails.length + ' etapas não rodaram.') + '</b> ' +
-          esc(fails.join(', ')) + (fails.length === 1 ? ': a fonte não respondeu, então a lista não inclui esses lugares.' : ': as fontes não responderam, então a lista não inclui esses lugares.') + '</p>' +
+          h`${fails.join(', ')}` + (fails.length === 1 ? ': a fonte não respondeu, então a lista não inclui esses lugares.' : ': as fontes não responderam, então a lista não inclui esses lugares.') + '</p>' +
           (D.key ? '<button class="btn btn-outline" id="rescan">Varrer de novo</button>' : '') + '</div>';
       }
       return out;
@@ -2380,15 +2423,15 @@
     var rows = '';
     if (c.dengue) {
       var g = c.dengue;
-      rows += '<li><span class="ctx-k">Dengue · ' + esc(g.city) + '</span><span class="ctx-v">' +
-        (g.level ? 'Nível ' + g.level + ' de 4' + (INFODENGUE_COR[g.level] ? ' (' + INFODENGUE_COR[g.level] + ')' : '') : 'Sem nível') +
-        (g.cases != null ? ' · ' + g.cases + (g.cases === 1 ? ' caso notificado' : ' casos notificados') + ' na semana' : '') + '</span>' +
-        '<span class="ctx-s">InfoDengue (Fiocruz e FGV), semana epidemiológica ' + esc(g.week) + '. Dado da cidade inteira, não deste bairro. <a href="https://info.dengue.mat.br/" target="_blank" rel="noopener">info.dengue.mat.br</a></span></li>';
+      rows += h`<li><span class="ctx-k">Dengue · ${g.city}</span><span class="ctx-v">` +
+        h`${g.level ? 'Nível ' + g.level + ' de 4' + (INFODENGUE_COR[g.level] ? ' (' + INFODENGUE_COR[g.level] + ')' : '') : 'Sem nível'}` +
+        h`${g.cases != null ? ' · ' + g.cases + (g.cases === 1 ? ' caso notificado' : ' casos notificados') + ' na semana' : ''}</span>` +
+        h`<span class="ctx-s">InfoDengue (Fiocruz e FGV), semana epidemiológica ${g.week}. Dado da cidade inteira, não deste bairro. <a href="https://info.dengue.mat.br/" target="_blank" rel="noopener">info.dengue.mat.br</a></span></li>`;
     }
     if (c.rain) {
-      rows += '<li><span class="ctx-k">Chuva aqui</span><span class="ctx-v">' + dec(c.rain.mm, 0) + ' mm nos últimos ' + c.rain.days + ' dias' +
-        (c.rain.wet_days != null ? ' · ' + c.rain.wet_days + (c.rain.wet_days === 1 ? ' dia com chuva' : ' dias com chuva') : '') + '</span>' +
-        '<span class="ctx-s">Open-Meteo, até ' + esc(fmtDate(c.rain.until)) + '. <a href="https://open-meteo.com/" target="_blank" rel="noopener">open-meteo.com</a></span></li>';
+      rows += h`<li><span class="ctx-k">Chuva aqui</span><span class="ctx-v">${dec(+c.rain.mm, 0)} mm nos últimos ${c.rain.days} dias` +
+        h`${c.rain.wet_days != null ? ' · ' + c.rain.wet_days + (c.rain.wet_days === 1 ? ' dia com chuva' : ' dias com chuva') : ''}</span>` +
+        h`<span class="ctx-s">Open-Meteo, até ${fmtDate(c.rain.until)}. <a href="https://open-meteo.com/" target="_blank" rel="noopener">open-meteo.com</a></span></li>`;
     }
     return rows ? '<h3 class="sec">Na cidade e no tempo</h3><ul class="ctx">' + rows + '</ul>' : '';
   }
@@ -2423,7 +2466,7 @@
       : '<span class="prio p2"><i></i>Vale olhar</span>';
     return '' +
       '<div class="card-photo">' +
-        '<img src="' + BASE + s.crop + '" alt="Vista de perto, de cima: ' + s.label.toLowerCase() + '" draggable="false">' +
+        h`<img src="${safeUrl(BASE + s.crop)}" alt="Vista de perto, de cima: ${String(s.label).toLowerCase()}" draggable="false">` +
         '<span class="target" style="--d:' + ringPct.toFixed(1) + '"></span>' +
         prio +
         (agent ? '<span class="stopno">Parada ' + leg.n + '</span>' : '') +
@@ -2432,15 +2475,19 @@
       '</div>' +
       '<div class="card-info">' +
         '<div class="card-top">' +
-          '<div class="card-kind">' + icon(kindIcon(s.kind), 'kind-ic g-' + s.group) + '<div><h3>' + s.label + '</h3><p class="where">' + where + '</p></div></div>' +
+          h`<div class="card-kind">${icon(kindIcon(s.kind), 'kind-ic g-' + s.group)}<div><h3>${s.label}</h3><p class="where">${raw(where)}</p></div></div>` +
           miniMap(s) +
         '</div>' +
-        '<p class="street" data-addr="' + s.id + '"' + (streetOf(s) ? '' : ' hidden') + '>' + icon('pin') + '<span class="addr-txt">' + esc(streetOf(s)) + '</span></p>' +
-        '<p class="q">' + s.q + '</p>' +
-        '<p class="why">' + s.why + '</p>' +
-        '<p class="fix"><b>' + (agent ? 'No local' : 'Se sim') + '</b>' + s.fix + '</p>' +
-        (s.src ? '<p class="card-src">' + esc(s.src) + '</p>' : '') +
+        streetHTML(s) +
+        h`<p class="q">${s.q}</p>` +
+        h`<p class="why">${s.why}</p>` +
+        h`<p class="fix"><b>${agent ? 'No local' : 'Se sim'}</b>${s.fix}</p>` +
+        (s.src ? h`<p class="card-src">${s.src}</p>` : '') +
       '</div>';
+  }
+  // The street line of a card or a sheet; filled in later by wantAddress (textContent) when the address comes
+  function streetHTML(s) {
+    return h`<p class="street" data-addr="${s.id}"${raw(streetOf(s) ? '' : ' hidden')}>${icon('pin')}<span class="addr-txt">${streetOf(s)}</span></p>`;
   }
   function miniMap(s) {
     var R = 25, c = 30, f = R / VIEW_R;
@@ -2808,10 +2855,10 @@
         var first = (leg.day - 1) * PER_DAY + 1, last = Math.min(nProps, leg.day * PER_DAY);
         head = '<li class="wl-day">Dia ' + leg.day + ' · imóveis ' + first + ' a ' + last + '</li>';
       }
-      return head + '<li><button class="wl' + (id === cur ? ' is-current' : '') + (d ? ' is-done' : '') + '" data-id="' + id + '">' +
+      return head + h`<li><button class="wl${id === cur ? ' is-current' : ''}${d ? ' is-done' : ''}" data-id="${id}">` +
         '<span class="wl-n">' + leg.n + '</span>' +
-        '<span class="wl-img" style="background-image:url(' + BASE + s.crop + ')"></span>' +
-        '<span class="wl-txt"><b>' + s.label + '</b><small>Imóvel ' + leg.prop + ' · ' + leg.line + ' m ' + dirName(leg.b) + (leg.prev ? ' da anterior' : ' da partida') + (nearOf(s) ? ' · ' + esc(nearOf(s)) : '') + (s.priority === 1 ? ' · checar primeiro' : '') + '</small></span>' +
+        h`<span class="wl-img" style="background-image:${cssUrl(BASE + s.crop)}"></span>` +
+        h`<span class="wl-txt"><b>${s.label}</b><small>Imóvel ${leg.prop} · ${leg.line} m ${dirName(leg.b)}${leg.prev ? ' da anterior' : ' da partida'}${nearOf(s) ? ' · ' + nearOf(s) : ''}${s.priority === 1 ? ' · checar primeiro' : ''}</small></span>` +
         '<span class="wl-st' + (d ? ' st-' + d : '') + '">' + (d ? icon(def(d, 'agent').icon) + STATUS_TXT[d] : (id === cur ? 'Próxima' : '')) + '</span>' +
         '</button></li>';
     }).join('');
@@ -2862,16 +2909,16 @@
     var ringPct = ringOf(s);
     var credit = s.group === 'strategic' ? '' : (D.credits || []).filter(function (c) { return /UFMG/.test(c); })[0];
     openSheet(
-      '<div class="det-photo"><img src="' + BASE + s.crop + '" alt="Vista de perto, de cima"><span class="target" style="--d:' + ringPct.toFixed(1) + '"></span>' + scaleHTML(s) + '</div>' +
-      '<div class="det-head">' + icon(kindIcon(s.kind), 'kind-ic g-' + s.group) + '<div><h2 id="sheetTitle">' + (agent ? 'Parada ' + leg.n + ' · ' : '') + s.label + '</h2>' +
-        '<p class="where"><span class="where-main">' + s.dist_m + ' m ' + dirName(s.bearing) + ' do seu ponto</span>' + (s.area_m2 ? ' · cerca de ' + Math.round(s.area_m2) + ' m²' : '') + '</p></div>' +
+      h`<div class="det-photo"><img src="${safeUrl(BASE + s.crop)}" alt="Vista de perto, de cima"><span class="target" style="--d:${ringPct.toFixed(1)}"></span>${raw(scaleHTML(s))}</div>` +
+      h`<div class="det-head">${icon(kindIcon(s.kind), 'kind-ic g-' + s.group)}<div><h2 id="sheetTitle">${agent ? 'Parada ' + leg.n + ' · ' : ''}${s.label}</h2>` +
+        h`<p class="where"><span class="where-main">${s.dist_m} m ${dirName(s.bearing)} do seu ponto</span>${s.area_m2 ? ' · cerca de ' + Math.round(s.area_m2) + ' m²' : ''}</p></div>` +
         (d ? '<span class="det-st">' + icon(def(d).icon) + def(d).done + '</span>' : '') + '</div>' +
-      '<div class="det-block"><h4>Checar</h4><p><b>' + s.q + '</b> ' + s.why + '</p></div>' +
-      '<div class="det-block"><h4>Fazer</h4><p>' + s.fix + '</p></div>' +
+      h`<div class="det-block"><h4>Checar</h4><p><b>${s.q}</b> ${s.why}</p></div>` +
+      h`<div class="det-block"><h4>Fazer</h4><p>${s.fix}</p></div>` +
       // a listed place already says how it is known under Checar (see the site mapping), so Fonte gives only the source
-      (s.src ? '<div class="det-block"><h4>Fonte</h4><p>' + (s.group === 'strategic' ? '' : esc(s.how || '') + ' ') + esc(s.src) + (s.source === 'detector' && credit ? '. Dados de treino do detector: ' + esc(credit) : '') + '.</p></div>' : '') +
-      '<p class="street" data-addr="' + s.id + '"' + (streetOf(s) ? '' : ' hidden') + '>' + icon('pin') + '<span class="addr-txt">' + esc(streetOf(s)) + '</span></p>' +
-      '<a class="go-maps" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=' + s.lat.toFixed(6) + ',' + s.lon.toFixed(6) + '">' + icon('route') + 'Abrir o caminho no Google Maps</a>' +
+      (s.src ? h`<div class="det-block"><h4>Fonte</h4><p>${s.group === 'strategic' ? '' : (s.how || '') + ' '}${s.src}${s.source === 'detector' && credit ? '. Dados de treino do detector: ' + credit : ''}.</p></div>` : '') +
+      streetHTML(s) +
+      h`<a class="go-maps" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=walking&amp;destination=${(+s.lat).toFixed(6)},${(+s.lon).toFixed(6)}">${icon('route')}Abrir o caminho no Google Maps</a>` +
       '<p class="coords">' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5) + (s.priority === 1 ? ' · checar primeiro' : '') + '</p>' +
       '<div class="det-acts">' + defs.map(function (x) {
         return '<button class="act act-' + x.tier + (d === x.key ? ' is-chosen' : '') + '" data-key="' + x.key + '">' + icon(x.icon) + actLabel(x) + '</button>';
@@ -2942,7 +2989,7 @@
     var untouched = sites.filter(function (s) { return !S.P.resident.dec[s.id] && inRound(s.id); }).length;
     var beyond = Math.max(0, sites.length - S.cap);
     var html = '' +
-      '<p class="eyebrow">' + esc(placeName()) + ' · seu plano</p>' +
+      h`<p class="eyebrow">${placeName()} · seu plano</p>` + exampleLine() +
       '<h2 id="h-end" class="big" tabindex="-1">' + (mine.length ? mine.length + (mine.length === 1 ? ' lugar para checar' : ' lugares para checar') : 'Seu plano') + '</h2>' +
       '<div class="sum">' +
         sumTile('house', mine.length, 'Meus') + sumTile('flag', rep.length, 'Para avisar') +
@@ -2959,16 +3006,16 @@
     if (mine.length) {
       html += '<h3 class="sec">Para você checar</h3><ul class="plist">' + mine.map(function (id) {
         var s = byId[id], done = S.mineDone[id];
-        return '<li><button class="prow' + (done ? ' is-done' : '') + '" data-mine="' + id + '" aria-pressed="' + !!done + '">' +
-          '<span class="prow-img" style="background-image:url(' + BASE + s.crop + ')"></span>' +
-          '<span class="prow-txt"><b>' + s.label + ' · ' + s.dist_m + ' m ' + dirShort(s.bearing) + '</b><small>' + s.fix + '</small></span>' +
+        return h`<li><button class="prow${done ? ' is-done' : ''}" data-mine="${id}" aria-pressed="${!!done}">` +
+          h`<span class="prow-img" style="background-image:${cssUrl(BASE + s.crop)}"></span>` +
+          h`<span class="prow-txt"><b>${s.label} · ${s.dist_m} m ${dirShort(s.bearing)}</b><small>${s.fix}</small></span>` +
           '<span class="tick">' + icon('check') + '</span></button></li>';
       }).join('') + '</ul>';
     }
     html += '<h3 class="sec">Avisar a prefeitura</h3>';
     if (rep.length) {
       html += '<div class="report-box"><div class="thumbs">' + rep.slice(0, 5).map(function (id) {
-        return '<span style="background-image:url(' + BASE + byId[id].crop + ')"></span>';
+        return h`<span style="background-image:${cssUrl(BASE + byId[id].crop)}"></span>`;
       }).join('') + (rep.length > 5 ? '<span class="more">+' + (rep.length - 5) + '</span>' : '') + '</div>' +
         '<p>' + (rep.length === 1 ? '1 lugar que não é seu.' : rep.length + ' lugares que não são seus.') +
         (S.reported ? ' Lista copiada ou compartilhada.' : '') + '</p>' +
@@ -2988,7 +3035,7 @@
     var nobody = idsWith('agent', 'nobody'), treated = idsWith('agent', 'treated');
     var untouched = c.none || 0;
     var html = '' +
-      '<p class="eyebrow">Roteiro · ' + today() + '</p>' +
+      h`<p class="eyebrow">Roteiro · ${planDay()}</p>` +
       '<h2 id="h-end" class="big" tabindex="-1">' + (sites.length - untouched) + ' de ' + sites.length + (sites.length === 1 ? ' parada feita' : ' paradas feitas') + '</h2>' +
       '<div class="sum sum-5">' +
         sumTile('eye', c.visited || 0, 'Visitados') + sumTile('treated', c.treated || 0, 'Tratados') +
@@ -3064,14 +3111,15 @@
   }
   function rowAgent(id) {
     var s = byId[id], leg = legs[id];
-    return '<li><button class="prow" data-open="' + id + '"><span class="prow-img" style="background-image:url(' + BASE + s.crop + ')"></span>' +
-      '<span class="prow-txt"><b>Parada ' + leg.n + ' · ' + s.label + '</b><small>' + (nearOf(s) ? esc(nearOf(s)) + ' · ' : '') + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5) + '</small></span>' +
+    return h`<li><button class="prow" data-open="${id}"><span class="prow-img" style="background-image:${cssUrl(BASE + s.crop)}"></span>` +
+      h`<span class="prow-txt"><b>Parada ${leg.n} · ${s.label}</b><small>${nearOf(s) ? nearOf(s) + ' · ' : ''}${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</small></span>` +
       '<span class="prow-go">' + icon('next') + '</span></button></li>';
   }
   function sumTile(ic, n, lbl) {
     return '<div class="tile' + (n ? '' : ' zero') + '">' + icon(ic) + '<b>' + n + '</b><span>' + lbl + '</span></div>';
   }
   function today() { return fmtDate(new Date()); }
+  function exampleLine() { var t = exampleLabel(); return t ? h`<p class="ex-label">${t}</p>` : ''; }
 
   function bindEnd() {
     $$('[data-mine]').forEach(function (b) {
@@ -3147,10 +3195,10 @@
     openSheet(
       '<h2 id="sheetTitle">Avisar a prefeitura</h2>' +
       '<p class="muted small">O Radar Dengue não envia avisos. Copie ou compartilhe esta lista e mande para o serviço de saúde da sua cidade.</p>' +
-      '<p class="channel">' + icon('send') + '<span>' + esc(channelLine()) + '</span></p>' +
+      h`<p class="channel">${icon('send')}<span>${channelLine()}</span></p>` +
       '<div class="form-row"><span class="form-lbl">Lugares</span><ul class="rep-list">' + rep.map(function (id) {
         var s = byId[id];
-        return '<li><span class="rep-img" style="background-image:url(' + BASE + s.crop + ')"></span><span><b>' + s.label + '</b><small>' + (nearOf(s) ? esc(nearOf(s)) + ' · ' : '') + s.dist_m + ' m ' + dirName(s.bearing) + ' · ' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5) + '</small></span></li>';
+        return h`<li><span class="rep-img" style="background-image:${cssUrl(BASE + s.crop)}"></span><span><b>${s.label}</b><small>${nearOf(s) ? nearOf(s) + ' · ' : ''}${s.dist_m} m ${dirName(s.bearing)} · ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</small></span></li>`;
       }).join('') + '</ul></div>' +
       '<label class="form-row" for="repNote"><span class="form-lbl">Observação</span><textarea id="repNote" rows="2" placeholder="ex.: a casa parece vazia"></textarea></label>' +
       sendButtons('Compartilhar a lista'),
@@ -3211,7 +3259,7 @@
   function shareText() {
     var mine = idsWith('resident', 'mine').length;
     var area = areaLine();
-    return 'Radar Dengue · perto de ' + placeFull() + '\n' +
+    return 'Radar Dengue · perto de ' + placeFull() + (exampleBuilt() ? ' · ' + planDay() : '') + '\n' +
       (sites.length ? sites.length + (sites.length === 1 ? ' lugar' : ' lugares') + ' para checar num raio de 500 m: ' + kindsLine() + '.\n'
                     : 'Nada visto de cima num raio de 500 m.\n') +
       (area ? area + '\n' : '') +
@@ -3224,14 +3272,14 @@
     openSheet(
       '<h2 id="sheetTitle">Compartilhar com vizinhos</h2>' +
       '<div class="share-card">' +
-        '<div class="sc-map" style="background-image:url(' + BASE + D.image.src + ')"><span class="sc-ring"></span>' +
+        h`<div class="sc-map" style="background-image:${cssUrl(BASE + D.image.src)}"><span class="sc-ring"></span>` +
           sites.map(function (s) { return '<i style="left:' + (s.x * 100).toFixed(1) + '%;top:' + (s.y * 100).toFixed(1) + '%"></i>'; }).join('') +
         '</div>' +
-        '<div class="sc-txt"><span class="sc-brand">Radar Dengue</span><b>' + (sites.length ? sites.length + (sites.length === 1 ? ' lugar' : ' lugares') + ' para checar perto de ' : 'Nada visto de cima perto de ') + esc(placeName()) + '</b>' +
+        h`<div class="sc-txt"><span class="sc-brand">Radar Dengue</span><b>${sites.length ? sites.length + (sites.length === 1 ? ' lugar' : ' lugares') + ' para checar perto de ' : 'Nada visto de cima perto de '}${placeName()}</b>` +
           '<span class="sc-traits">' + (heatC() != null ? '<em class="h">Chão ' + signedC(heatC()) + ' · Landsat</em>' : '') + (lowPct() != null ? '<em class="w">' + lowPct() + '% da área construída em terreno baixo · Copernicus DEM</em>' : '') + '</span>' +
           (mine ? '<span class="sc-mine">Estou checando ' + mine + '</span>' : '') + '</div>' +
       '</div>' +
-      '<pre class="share-msg">' + txt.replace(/</g, '&lt;') + '</pre>' +
+      h`<pre class="share-msg">${txt}</pre>` +
       sendButtons('Compartilhar'),
       'sheet-share'
     );
@@ -3246,7 +3294,7 @@
     var tk = {};
     treated.forEach(function (id) { var k = byId[id].kind; tk[k] = (tk[k] || 0) + 1; });
     var tparts = Object.keys(tk).map(function (k) { return tk[k] + ' ' + plural(k, tk[k]); });
-    return 'Roteiro · microárea ' + placeName() + ' · ' + today() + '\n' +
+    return 'Roteiro · microárea ' + placeName() + ' · ' + planDay() + '\n' +
       'Visitados: ' + (c.visited || 0) + ', tratados: ' + (c.treated || 0) + ', não é criadouro: ' + (c.notsite || 0) + ', casa fechada: ' + (c.nobody || 0) + '. Não alcançados: ' + (c.none || 0) + '.\n' +
       (nobody.length ? (nobody.length > 1 ? 'Visitas de retorno: paradas ' : 'Visita de retorno: parada ') + nobody.join(', ') + '.\n' : '') +
       (tparts.length ? 'Tratados: ' + tparts.join(', ') + '.\n' : '') +
@@ -3257,7 +3305,7 @@
     openSheet(
       '<h2 id="sheetTitle">Enviar ao supervisor</h2>' +
       '<p class="muted small">O roteiro de hoje, pronto para copiar ou compartilhar. O Radar Dengue não envia nada.</p>' +
-      '<pre class="share-msg">' + txt.replace(/</g, '&lt;') + '</pre>' +
+      h`<pre class="share-msg">${txt}</pre>` +
       sendButtons('Compartilhar'),
       'sheet-share'
     );
@@ -3266,7 +3314,14 @@
 
   /* ---------- Persona ---------- */
   // The other persona's words are hidden from screen readers and text extractors too, not only from sight
-  function syncPersonaText() { $$('[data-for]').forEach(function (el) { el.hidden = el.getAttribute('data-for') !== S.persona; }); }
+  // (aria-hidden as well as hidden: some extractors read hidden text but skip aria-hidden)
+  function syncPersonaText() {
+    $$('[data-for]').forEach(function (el) {
+      var off = el.getAttribute('data-for') !== S.persona;
+      el.hidden = off;
+      if (off) el.setAttribute('aria-hidden', 'true'); else el.removeAttribute('aria-hidden');
+    });
+  }
   $$('.persona button, .seg-entry button').forEach(function (b) {
     b.addEventListener('click', function () { setPersona(b.getAttribute('data-persona')); });
   });
@@ -3491,7 +3546,7 @@
     void el.offsetWidth;
     el.classList.add('open');
     setTimeout(function () { $(focus).focus({ preventScroll: true }); }, 60);
-    say($('h2', el).textContent + '. ' + $('p', el).textContent);
+    say($('.lowres-title', el).textContent + '. ' + $('.lowres-title + p', el).textContent);
   }
   function closeNote(el) { el.classList.remove('open'); el.hidden = true; }
 
@@ -3509,7 +3564,7 @@
   // from. Kept for the tab, because the query is dropped just below and a reload must not forget it.
   var from = q.get('from');
   try { if (from) sessionStorage.setItem('rd-from', from); else from = sessionStorage.getItem('rd-from'); } catch (e) { /* private mode */ }
-  if (from === 'historia') HOME.href = '../landing/index.html#cta';
+  if (from === 'historia') HOME.href += '#cta';
   $('#homeLink').href = HOME.href;
   $('#homeLink').setAttribute('aria-label', 'Radar Dengue, ' + HOME.label.toLowerCase());
   // The base entry: no query (a reload does not start again) and no hash (a scan is not resumed from it)

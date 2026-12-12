@@ -1323,3 +1323,46 @@ The owner removed "Melhor no computador", the notice a phone saw once per tab be
 `/demo/` (8nxDQvnkYn81) read the notice, and its text in the page's HTML, as the product admitting it does not
 work on a phone. The phone now starts like a computer. The notice after a crash stays: without it a reload
 resumes the scan that crashed the page, in a loop. The real fix, a smaller aerial image on a phone, is not done.
+
+## Second judge round: abuse limits, client key, escaping, the example's date (12 Dec 2026)
+
+Acting on scoring runs mRWzFLn5qw5R (repository) and 8nxDQvnkYn81 (the live `/demo/`).
+
+- **Limits on every endpoint that reaches a third party.** A new `/care` lookup and a `POST /route` cache miss
+  now take token buckets (20 and 30 a minute per client, 120 and 200 in all), and at most 8 care lookups run at
+  once. Cached answers and polls never count, so the page's own polling is unaffected. Route points must be finite
+  and in range.
+- **The client key.** `client_of` took the CDN branch when the rightmost `X-Forwarded-For` entry was a known proxy
+  *or* when the request carried `Fastly-Client-IP`. A direct caller to the run.app address could send that header
+  with a forged `X-Forwarded-For` and pick its own key (the judge confirmed it live). The branch now triggers on
+  the rightmost entry alone; `Fastly-Client-IP` is only a value inside it. If Hosting's egress ever came from
+  outside `PROXY_NETS`, every visitor would share one key: `/health` still shows `client` and `xff`, and
+  `RADAR_CLIENT_HOPS` pins the entry.
+- **Ingress stays open, on purpose.** The judge suggested restricting Cloud Run ingress so only Firebase Hosting
+  reaches the service. Firebase Hosting's rewrite to Cloud Run needs the service public
+  (`--allow-unauthenticated`, ingress `all`), and Hosting cannot add a secret request header the server could
+  check. So the run.app address stays reachable, and the limits rely on the unforgeable key above plus the
+  limits in all. Jobs and limits also stay in memory, with one instance: no Firestore or Memorystore.
+- **The 302 on `..%2f` paths.** `/demo/..%2f..%2fapi/server.py` answered 302 to the run.app host. That redirect
+  comes from Google's front end before the request reaches the service (no trace header): Hosting decodes `%2f`,
+  and the front end resolves `..` with a redirect. It cannot be changed from the app; the redirect's target
+  answers the site's 404. Inside the app, any path with a `..` segment now answers the 404 page, and every
+  redirect the server sends is a same-host path, never an absolute URL built from `Host`.
+- **The example's date.** The bundled example is a stored scan, but after the confirm screen it looked live and
+  the end report said "Roteiro · <today>". `data.js` now carries `built` (written by `api/build_example.py`;
+  2026-11-19 was added by hand, the day it was last built, since a rebuild needs the cached Esri tiles), and the
+  result, deck and end screens and the supervisor text say "Exemplo salvo em 19 nov 2026" while it is open. A
+  label, not a caveat note. Live scans keep today's date.
+- **Escaping.** Every template in `demo/app.js` that shows scan or API data goes through one tagged helper,
+  `h```, which escapes each interpolation; URLs pass `safeUrl()`.
+- **CI.** pip-audit now fails the build on a finding (it was report only). Both lock files are clean today.
+- **Smoke check.** `deploy/smoke.sh` runs at the end of `quick.sh` and `deploy.sh`: `/health` must report HEAD's
+  commit, and the example and one cached scan must load. It never starts a scan (GeoSampa and Esri stay untouched).
+- **Contract.** `docs/scan.schema.json` describes the scan payload; a stdlib checker in
+  `tests/test_scan_schema.py` validates the bundled example against it, without adding jsonschema.
+- **Legacy colour pipeline.** Moved from `scanner/scan.py` to `scanner/legacy.py` behind `colour_sites()`, with
+  identical outputs; `scan.py` imports it lazily because the Modal image copies `scan.py` alone.
+- **Not done, on purpose:** the judge's suggested note "detecção completa só no exemplo, SP e RJ" on `/demo/`. It
+  is false: the detectors run wherever zoom-19 imagery exists; São Paulo and Rio only switch to the municipal
+  orthophotos. Splitting `api/server.py` and `demo/app.js` into modules, installing from hashed lock files, a
+  Makefile and a stricter CSP wait for the owner.

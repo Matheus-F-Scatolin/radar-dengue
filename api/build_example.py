@@ -4,9 +4,11 @@ Run:  .venv/bin/python -I api/build_example.py
 Writes demo/shared/: data.js (window.DEMO), aerial.jpg, aerial-entry.jpg, aerial-2k.jpg, heat.png, low.png, crops/.
 The example is a fixed, public test point (scanner/README.md), not anyone's shared location, so it is not rounded.
 `--copies-only` (or the older `--entry-only`) writes aerial-entry.jpg and aerial-2k.jpg from the aerial.jpg
-already there, and nothing else. After a rebuild, update the example's counts in demo/index.html
-(tests/test_demo_page.py checks them).
+already there, and nothing else. data.js carries "built", the day of the rebuild: the demo shows it as
+"Exemplo salvo em <data>" while the example is open and dates the example's plan and reports with it.
+After a rebuild, update the example's counts in demo/index.html (tests/test_demo_page.py checks them).
 """
+import datetime
 import json
 import shutil
 import sys
@@ -56,6 +58,7 @@ def main():
     t0 = time.monotonic()
     data = server.build_scan(job, out=tmp)
     data.pop("key", None)
+    data = {"built": datetime.date.today().isoformat(), **data}
     shutil.rmtree(OUT / "crops", ignore_errors=True)
     shutil.copytree(tmp / "crops", OUT / "crops")
     for f in ("aerial.jpg", "heat.png", "low.png"):
