@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Notes for coding agents working in this repository. Read these first, in order:
-1. `README.md`: what Radar Dengue is, in short (in Portuguese, written for the jury).
+1. `README.md`: what Radar Dengue is, in short (written for the jury; in English since 14 Dec 2026).
 2. `docs/narrative.md`: the story, the why-now and its sources, and what the product may and may not claim.
 3. `docs/decisions.md`: why things are the way they are (newest section last).
 
@@ -96,8 +96,13 @@ accumulation output as a `Raster` when passing it to `compute_hand`.
 
 ## Claims and copy
 
-- UI copy is in Brazilian Portuguese (owner, 19 Nov 2026), and so is `README.md`, which is short and written for the
-  jury (owner, 29 Nov 2026). Code, comments, the other docs and findings stay in English; run details go here.
+- UI copy is written in Brazilian Portuguese (owner, 19 Nov 2026). `README.md` is short and written for the jury
+  (owner, 29 Nov 2026), in English since 14 Dec 2026 (owner). Code, comments, docs and findings are in English;
+  run details go here. The film in `video/` stays in Portuguese.
+- The landing page and the demo open in English, with a PT · EN switch (owner, 14 Dec 2026). Portuguese stays
+  the source in the markup and scripts: `demo/lang.js` swaps markup by exact match against `landing/en.js` and `demo/en.js`, and scripts use
+  `T('pt', 'en')` or `tr()`. Editing Portuguese markup means editing its key in `en.js` too, or that text stays in
+  Portuguese (`RadarLang.missing()` in the console lists it). The Health Ministry quotes stay in Portuguese.
 - A detected object is "a place to check", never "a focus". Most breeding sites are invisible from above: never
   claim that no visible sites means no risk, but the demo UI carries no caveat notes (owner, 17 Nov 2026). The
   exceptions, all full-screen notices: when a spot has no zoom-19 imagery (owner, 27 Nov 2026); on a phone after the

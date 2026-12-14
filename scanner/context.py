@@ -199,7 +199,7 @@ def built(lat, lon, g):
 
 def _pct(v, ref):
     lo, mid, hi = ref
-    return "alto" if v >= hi else ("acima da média" if v >= mid else ("abaixo da média" if v >= lo else "baixo"))
+    return "high" if v >= hi else ("above average" if v >= mid else ("below average" if v >= lo else "low"))
 
 
 def context(lat, lon, radius=500, out=None, log=print):
@@ -234,7 +234,7 @@ def _context(lat, lon, radius, out, log, g, circle, f_low, low_log):
         pct = float(np.mean(np.searchsorted(ref, v) / len(ref)) * 100)
         res["heat_anom_built_c"] = round(float(np.mean(v)), 2)
         res["heat_percentile"] = round(pct)
-        res["heat_level"] = "mais quente que o entorno" if pct >= 60 else ("mais fresco que o entorno" if pct <= 40 else "na média do entorno")
+        res["heat_level"] = "warmer than its surroundings" if pct >= 60 else ("cooler than its surroundings" if pct <= 40 else "about as warm as its surroundings")
     hand, streams = f_low.result()
     for line in low_log:
         log(line)
@@ -244,7 +244,7 @@ def _context(lat, lon, radius, out, log, g, circle, f_low, low_log):
         res["low_ground_level"] = _pct(v, BH_REF["low_ground_built_share"])
         res["hand_built_median_m"] = round(float(np.median(hand[inb])), 1)
     res["bh_reference_p20_p50_p80"] = BH_REF
-    res["texto"] = texto(res)
+    res["summary"] = summary(res)
     arrays = dict(anom=anom, hand=hand, streams=streams, built=b, circle=circle, center=(cx, cy), radius_px=radius / RES)
     if out:
         Path(out).mkdir(parents=True, exist_ok=True)
@@ -252,16 +252,16 @@ def _context(lat, lon, radius, out, log, g, circle, f_low, low_log):
     return res, arrays
 
 
-def texto(r):
+def summary(r):
     lines = []
     if "heat_anom_built_c" in r:
-        lines.append(f"Calor: a área construída no raio está {r['heat_anom_built_c']:+.1f} °C em relação à área construída "
-                     f"típica num entorno de ~10 km, mais quente que {r['heat_percentile']}% dela ({r['heat_level']}). "
-                     "Em BH, bairros mais quentes tiveram mais dengue mesmo comparando bairros de mesma renda (2010-2019).")
+        lines.append(f"Heat: the built-up area in the radius is {r['heat_anom_built_c']:+.1f} °C against the typical built-up "
+                     f"area within ~10 km, warmer than {r['heat_percentile']}% of it ({r['heat_level']}). "
+                     "In BH, warmer neighbourhoods had more dengue even among neighbourhoods of the same income (2010-2019).")
     if "low_ground_built_share" in r:
-        lines.append(f"Terreno baixo: {r['low_ground_built_share']:.0%} das casas no raio estão a menos de {LOW_HAND_M} m "
-                     f"acima do córrego mais próximo ({r['low_ground_level']} para BH). Fundo de vale junta umidade e água parada "
-                     "e, em BH, teve mais dengue nas mesmas condições de renda.")
+        lines.append(f"Low ground: {r['low_ground_built_share']:.0%} of the homes in the radius are less than {LOW_HAND_M} m "
+                     f"above the nearest stream ({r['low_ground_level']} for BH). Valley floors gather damp and still water "
+                     "and, in BH, had more dengue at the same income.")
     return lines
 
 
@@ -278,8 +278,8 @@ def draw(a, r, path):
         an = a["anom"][y0:y1, x0:x1]
         lim = max(1.0, float(np.nanpercentile(np.abs(an), 98)))
         im = axs[0].imshow(an, cmap="RdBu_r", norm=TwoSlopeNorm(0, -lim, lim))
-        fig.colorbar(im, ax=axs[0], fraction=0.046, pad=0.02, label="°C vs área construída típica")
-    axs[0].set_title("Calor de superfície (Landsat)", fontsize=10, loc="left", color="#0b0b0b")
+        fig.colorbar(im, ax=axs[0], fraction=0.046, pad=0.02, label="°C vs typical built-up area")
+    axs[0].set_title("Surface heat (Landsat)", fontsize=10, loc="left", color="#0b0b0b")
     low = (a["hand"] < LOW_HAND_M) & a["built"]
     layer = np.zeros(a["hand"].shape, np.uint8)
     layer[a["built"]] = 1
@@ -287,7 +287,7 @@ def draw(a, r, path):
     layer[a["streams"]] = 3
     axs[1].imshow(layer[y0:y1, x0:x1], cmap=ListedColormap(["#fcfcfb", "#d9d8d4", "#2a78d6", "#104281"]), vmin=0, vmax=3,
                   interpolation="nearest")
-    axs[1].set_title(f"Casas a < {LOW_HAND_M} m acima do córrego (azul)", fontsize=10, loc="left", color="#0b0b0b")
+    axs[1].set_title(f"Homes < {LOW_HAND_M} m above a stream (blue)", fontsize=10, loc="left", color="#0b0b0b")
     for ax in axs:
         ax.add_patch(plt.Circle((cx - x0, cy - y0), rp, fill=False, color="#0b0b0b", lw=1.4, ls="--"))
         ax.plot(cx - x0, cy - y0, marker="+", color="#0b0b0b", ms=10)
@@ -297,12 +297,12 @@ def draw(a, r, path):
             s.set_visible(False)
     sub = []
     if "heat_anom_built_c" in r:
-        sub.append(f"calor: {r['heat_level']} ({r['heat_percentile']}º percentil)")
+        sub.append(f"heat: {r['heat_level']} ({r['heat_percentile']}th percentile)")
     if "low_ground_built_share" in r:
-        sub.append(f"terreno baixo {r['low_ground_built_share']:.0%} das casas ({r['low_ground_level']})")
-    fig.suptitle(f"Contexto do raio de {r['radius_m']} m: " + "; ".join(sub), x=0.02, ha="left", fontsize=10.5, color="#0b0b0b")
-    fig.text(0.02, 0.02, "Cinza: área construída (ESA WorldCover). Azul escuro: córregos derivados do relevo (Copernicus DEM). "
-             "Pixels de 30 m.", fontsize=7.5, color="#52514e")
+        sub.append(f"low ground {r['low_ground_built_share']:.0%} of homes ({r['low_ground_level']})")
+    fig.suptitle(f"Context of the {r['radius_m']} m radius: " + "; ".join(sub), x=0.02, ha="left", fontsize=10.5, color="#0b0b0b")
+    fig.text(0.02, 0.02, "Grey: built-up area (ESA WorldCover). Dark blue: streams derived from the terrain (Copernicus DEM). "
+             "30 m pixels.", fontsize=7.5, color="#52514e")
     fig.tight_layout(rect=(0, 0.04, 1, 0.93))
     fig.savefig(path, dpi=150)
     plt.close(fig)

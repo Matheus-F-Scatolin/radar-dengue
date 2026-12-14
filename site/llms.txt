@@ -1,52 +1,53 @@
 # Radar Dengue
 
-> Compartilhe a sua localização e veja, de cima, os lugares a checar nos 500 m ao seu redor.
+> Share your location and see, from above, the places to check within 500 m of you.
 
-Radar Dengue é um app web gratuito, em português, feito para o Hack Brasil 2026 (trilha Saúde & bem-estar). A pessoa escolhe um local no Brasil, e o app olha de cima os 500 m em volta, em imagens aéreas e mapas abertos, atrás de lugares onde o mosquito da dengue (Aedes aegypti) pode nascer.
+Radar Dengue is a free web app, in English and Portuguese, made for Hack Brasil 2026, in the Saúde & bem-estar (Health & Wellbeing) track. A person picks a spot in Brazil, and the app looks from above at the 500 m around it, in aerial imagery and open maps, for places where the dengue mosquito (Aedes aegypti) can breed.
 
-## Para quem
+## Who it is for
 
-- Morador: vê os lugares para checar perto de casa.
-- Agente de saúde: recebe os mesmos lugares como uma rota a pé pelas ruas.
+- Resident: sees the places to check near home.
+- Health agent: gets the same places as a walking route through the streets.
 
-## O que entrega
+## What it delivers
 
-- Piscinas, caixas d'água e lagos vistos em imagens aéreas e de satélite, mais borracharias, ferros-velhos e obras de mapas abertos e cadastros de empresas. Cada um é um lugar para checar.
-- Para o agente de saúde, os mesmos lugares viram uma rota a pé pelas ruas.
-- Sobre a área, dois traços que andaram junto com mais dengue em cidades brasileiras: chão construído mais quente que o entorno e casas em terreno baixo perto de um córrego.
+- Pools, water tanks and ponds seen in aerial and satellite imagery, plus tire shops, scrapyards and construction sites from open maps and business registries. Each one is a place to check.
+- For the health agent, the same places become a walking route through the streets.
+- About the area, two traits that went with more dengue in Brazilian cities: built ground hotter than its surroundings, and homes on low ground near a stream.
 
-## Como funciona
+## How it works
 
-- A pessoa compartilha um local. O ponto exato não sai do navegador: o servidor recebe um ponto arredondado e não guarda coordenadas nos registros.
-- O scan lê várias fontes ao mesmo tempo, e os lugares chegam ao app conforme cada fonte termina.
-- Piscinas e caixas d'água são achadas por detectores RF-DETR treinados pela equipe. Borracharias, ferros-velhos e obras vêm do OpenStreetMap e de cadastros de empresas.
-- Nas imagens de teste do conjunto UFMG BH-Pools e BH-WaterTanks (uma separação da equipe, não a da UFMG), o detector de piscinas teve precisão 0,90 e recall 0,89, e o de caixas d'água, precisão 0,76 e recall 0,66 (scanner/detector/README.md no GitHub).
-- A imagem aérea é a Esri World Imagery. Num ponto dentro de São Paulo ou do Rio de Janeiro, o scan lê as ortofotos abertas das prefeituras: Ortofoto 2020 da Prefeitura de São Paulo (GeoSampa, CC BY-SA 4.0, 40 cm por pixel) e Mosaico 2024 do Instituto Pereira Passos (Prefeitura do Rio, CC BY 4.0, 15 cm por pixel).
-- O exemplo pronto, em Venda Nova (Belo Horizonte), lista 104 lugares para checar: 24 piscinas e 39 caixas d'água na imagem Esri de 25 dez 2025, e 41 oficinas, borracharias e ferros-velhos dos cadastros de empresas.
-- O calor do chão vem do Landsat; o terreno baixo perto de córrego, do relevo do Copernicus DEM.
-- A rota a pé segue as ruas (OSRM).
+- The person shares a spot. The exact point never leaves the browser: the server gets a rounded point and keeps no coordinates in its logs.
+- The scan reads several sources at once, and places reach the app as each source finishes.
+- Pools and water tanks are found by RF-DETR detectors trained by the team. Tire shops, scrapyards and construction sites come from OpenStreetMap and business registries.
+- On the test images of the UFMG BH-Pools and BH-WaterTanks dataset (a split made by the team, not UFMG's), the pool detector had precision 0.90 and recall 0.89, and the water tank detector precision 0.76 and recall 0.66 (scanner/detector/README.md on GitHub).
+- The aerial imagery is Esri World Imagery. For a spot inside São Paulo or Rio de Janeiro, the scan reads the city halls' open orthophotos: São Paulo City Hall's Ortofoto 2020 (GeoSampa, CC BY-SA 4.0, 40 cm per pixel) and Instituto Pereira Passos's Mosaico 2024 (Rio City Hall, CC BY 4.0, 15 cm per pixel).
+- The bundled example, in Venda Nova (Belo Horizonte), lists 104 places to check: 24 pools and 39 water tanks in the Esri image of Dec 25, 2025, and 41 auto repair shops, tire shops and scrapyards from the business registries.
+- Surface heat comes from Landsat; low ground near a stream, from the Copernicus DEM elevation model.
+- The walking route follows the streets (OSRM).
+- Since Dec 14, 2026 the site is a static copy that shows only the bundled example; the live scan is off.
 
-## Limites
+## Limits
 
-- Cada lugar mostrado é só um lugar para checar. A imagem de cima não diz se ali há água parada ou larvas.
-- A maioria dos criadouros não se vê de cima (vasos, garrafas, lixo, o que fica sob um telhado). Não achar lugares para checar não quer dizer que não há risco.
-- O Radar Dengue não dá nota nem porcentagem de risco e não faz previsão: nenhum modelo validado sustenta isso.
-- As imagens aéreas podem ter meses ou anos; não mostram o dia de hoje.
-- Orientação de saúde: só o texto do Ministério da Saúde, citado ao pé da letra, com link.
+- Each place shown is only a place to check. The image from above does not say whether there is standing water or larvae there.
+- Most breeding sites cannot be seen from above (flower pots, bottles, trash, anything under a roof). Finding no places to check does not mean there is no risk.
+- Radar Dengue gives no risk score or percentage and makes no forecast: no validated model supports that.
+- The aerial images can be months or years old; they do not show today.
+- Health guidance: only the text of Brazil's Ministry of Health, quoted verbatim, with a link.
 
-## Fontes principais
+## Main sources
 
-- Imagens: Esri World Imagery (só no protótipo), ortofotos de São Paulo (GeoSampa 2020, CC BY-SA 4.0) e do Rio (IPP 2024, CC BY 4.0).
-- Satélite e relevo: Sentinel-2, Landsat 8/9, Copernicus DEM e ESA WorldCover, via Microsoft Planetary Computer.
-- Mapas e lugares: OpenStreetMap (Overpass, Nominatim, Photon, OSRM), cadastro de empresas da Prefeitura de Belo Horizonte (CC-BY), Overture Places.
-- Treino dos detectores: UFMG BH-Pools e BH-WaterTanks (imagens © Google Earth).
-- Dengue e clima: InfoDengue, Open-Meteo (ERA5), NOAA Oceanic Niño Index e Ministério da Saúde.
+- Imagery: Esri World Imagery (prototype only), orthophotos of São Paulo (GeoSampa 2020, CC BY-SA 4.0) and Rio (IPP 2024, CC BY 4.0).
+- Satellite and elevation: Sentinel-2, Landsat 8/9, Copernicus DEM and ESA WorldCover, via Microsoft Planetary Computer.
+- Maps and places: OpenStreetMap (Overpass, Nominatim, Photon, OSRM), Belo Horizonte City Hall business registry (CC-BY), Overture Places.
+- Detector training: UFMG BH-Pools and BH-WaterTanks (images © Google Earth).
+- Dengue and climate: InfoDengue, Open-Meteo (ERA5), NOAA Oceanic Niño Index and Brazil's Ministry of Health.
 
 ## Links
 
-- [Radar Dengue](https://radardengue.web.app/): página inicial, com a história e a entrada no app
-- [Abrir o app](https://radardengue.web.app/demo/): escolha um local e veja os lugares para checar
-- [Ver um exemplo](https://radardengue.web.app/demo/?start=example): um scan pronto, sem compartilhar a localização
-- [Vídeo](https://youtu.be/sy8A1FjOBZY): o filme da inscrição no Hack Brasil 2026
-- [Código no GitHub](https://github.com/matheus-f-scatolin/radar-dengue): scanner, servidor, app e os estudos por trás de cada afirmação
-- [Dengue, Ministério da Saúde](https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/d/dengue): sintomas e orientação oficial
+- [Radar Dengue](https://radar-dengue.vercel.app/): landing page, with the story and the way into the app
+- [Open the app](https://radar-dengue.vercel.app/demo/): pick a spot and see the places to check; since Dec 14, 2026 it shows only the bundled example
+- [See an example](https://radar-dengue.vercel.app/demo/?start=example): a finished scan, without sharing your location
+- [Video](https://youtu.be/sy8A1FjOBZY): the Hack Brasil 2026 submission film (in Portuguese)
+- [Code on GitHub](https://github.com/matheus-f-scatolin/radar-dengue): scanner, server, app and the studies behind each claim
+- [Dengue, Brazil's Ministry of Health](https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/d/dengue): symptoms and official guidance (in Portuguese)

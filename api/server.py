@@ -122,22 +122,23 @@ STRATEGIC_SRC = {
     "pbh-atividade-economica": ("Prefeitura de Belo Horizonte", "Consta no cadastro de atividades econômicas da prefeitura"),
     "overture": ("Overture Maps", "Consta no Overture Maps Places"),
 }
-DATA_V = 9           # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
+DATA_V = 10          # demo JSON version: scans cached by an older server are scanned again (3: Sentinel-2 ponds on
                      # reflectance; 4: no colour tarps without the detector, sentinel2_note, detector reason;
                      # 5: copy in Portuguese; 6: fp16 detector, which moves a few water-tank hits;
                      # 7: municipal orthophotos, 4096 px aerial, 720 px close-ups, image.tiles;
                      # 8: zoom from Esri's tilemap, blank "Map data not yet available" tiles filled from above;
-                     # 9: the mosaic covers the whole aerial square, so aerial.jpg is no longer stretched)
+                     # 9: the mosaic covers the whole aerial square, so aerial.jpg is no longer stretched;
+                     # 10: the scanner's context block in English: meta["context"], English level words)
 STAGES = ["image", "pool", "tarp", "pond", "osm", "heat", "low", "build"]
 
 
-MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+MONTHS_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 
 def fmt_date(iso):
     try:
         y, m, d = (int(x) for x in str(iso)[:10].split("-"))
-        return f"{d} {MESES[m - 1]} {y}"
+        return f"{d} {MONTHS_PT[m - 1]} {y}"
     except Exception:
         return None
 
@@ -1089,7 +1090,7 @@ def build_scan(job, out=None, route=True):
     job.out = out
     # scan.py v2 defaults: detectors on, business registers on, tarps off. The detector models stay loaded in
     # this process between scans (scan.detector_model() keeps them). scan() runs the area context beside the
-    # other sources and records a failure in meta["contexto"]["error"].
+    # other sources and records a failure in meta["context"]["error"].
     # write_files=False: none of scan()'s own files (sites.json, map.jpg, ...) is served, and on Cloud Run each
     # file written to the cache mount costs about 80 ms.
     res = scanner.scan(lat, lon, r, out=out, use_context=True, log=job.on_log,
@@ -1180,7 +1181,7 @@ def build_scan(job, out=None, route=True):
         if s["group"] == "strategic":
             by_source[s["source"]] = by_source.get(s["source"], 0) + 1
 
-    ctx = meta.get("contexto", {})
+    ctx = meta.get("context", {})
     has_heat = arrays is not None and arrays.get("anom") is not None
     if arrays is not None:
         writes.append(writer.submit(draw_overlays, out, arrays, lat, lon, r, z, ox + x0, oy + y0, 2 * half))

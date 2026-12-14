@@ -30,9 +30,9 @@ sed -i '' 's#<script src="shared/data.js"></script>#<script src="static.js"></sc
   "$OUT/demo/index.html"
 grep -q 'src="static.js"' "$OUT/demo/index.html"
 
-# The pages name their own address (canonical, og:url, sitemap); radardengue.web.app is gone
+# The pages name their own address (canonical, og:url, sitemap, and en.js so its keys still match); radardengue.web.app is gone
 HOST=${URL#https://}
-find "$OUT" -type f \( -name '*.html' -o -name '*.txt' -o -name '*.xml' \) -print0 |
+find "$OUT" -type f \( -name '*.html' -o -name '*.txt' -o -name '*.xml' -o -name 'en.js' \) -print0 |
   xargs -0 sed -i '' -e "s#https://radardengue.web.app#$URL#g" -e "s#radardengue.web.app#$HOST#g"
 
 # trailingSlash: /demo goes to /demo/, so the demo's relative URLs (shared/data.js) resolve

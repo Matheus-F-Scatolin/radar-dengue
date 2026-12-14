@@ -73,6 +73,17 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   margin-left: auto; display: flex; padding: 3px; gap: 2px; border-radius: 999px;
   background: var(--paper-2); border: 1px solid var(--line);
 }
+/* The PT · EN switch (lang.js): at the right of the top bar, before the persona switch. A phone shows it on the
+   start screen only, where the bar has room. */
+.lang { margin-left: auto; display: flex; align-items: center; padding: 2px; border-radius: 999px; border: 1px solid var(--line); }
+.lang button { min-height: 30px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--ink-3); transition: color .2s var(--ease), background-color .2s var(--ease); }
+.lang button:hover { color: var(--ink); }
+.lang button[aria-pressed="true"] { color: var(--ink); background: var(--paper-2); }
+.lang + .persona { margin-left: 8px; }
+.app[data-screen="entry"] .lang { border-color: rgba(250,248,244,.22); }
+.app[data-screen="entry"] .lang button { color: rgba(250,248,244,.55); }
+.app[data-screen="entry"] .lang button[aria-pressed="true"] { color: var(--paper); background: rgba(250,248,244,.12); }
+@media (max-width: 959px) { .app:not([data-screen="entry"]) .lang { display: none; } .lang + .persona { margin-left: auto; } }
 .persona button {
   min-height: 38px; padding: 0 13px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--ink-2);
   transition: background-color .2s var(--ease), color .2s var(--ease), transform .15s var(--ease);

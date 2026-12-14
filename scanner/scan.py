@@ -24,7 +24,7 @@ Sources, each optional except the first:
 Plus the area context (context.py): surface heat (Landsat) and houses on low ground by a stream (DEM).
 
 Writes to --out (default scanner/out/<lat>_<lon>_<radius>m/):
-  sites.json (everything, plus run metadata and "contexto"), sites.csv, sites.kml, map.jpg, gallery.jpg,
+  sites.json (everything, plus run metadata and "context"), sites.csv, sites.kml, map.jpg, gallery.jpg,
   gallery_dropped.jpg (candidates the classifier dropped), context.png
 Tiles are cached in scanner/cache/ and reused across runs.
 """
@@ -77,19 +77,19 @@ OVERPASS = ["https://overpass-api.de/api/interpreter"]
 
 # What each kind means for the person who receives the list. priority: 1 high, 2 medium, 3 low.
 KINDS = {
-    "pool":        dict(prio=1, rotulo="Piscina", checar="Está tratada? Piscina sem cloro ou abandonada vira criadouro grande."),
-    "tank":        dict(prio=1, rotulo="Caixa d'água aberta ou piscina pequena", checar="Tem tampa? Caixa d'água destampada é criadouro clássico."),
-    "water_tank":  dict(prio=2, rotulo="Caixa d'água", checar="Está tampada? A imagem não mostra se tem tampa; caixa sem tampa ou com tampa quebrada vira criadouro."),
-    "tyres":       dict(prio=1, rotulo="Borracharia", checar="Pneus guardados ao ar livre acumulam água."),
-    "scrap_yard":  dict(prio=1, rotulo="Ferro-velho / sucata", checar="Sucata ao ar livre acumula água em muitos recipientes."),
-    "recycling":   dict(prio=1, rotulo="Depósito de reciclagem ou resíduos", checar="Recipientes ou lixo guardados ao ar livre."),
-    "cemetery":    dict(prio=1, rotulo="Cemitério", checar="Vasos de flores com água nos túmulos."),
-    "landfill":    dict(prio=1, rotulo="Área de resíduos mapeada", checar="Lixo exposto acumula água."),
-    "construction": dict(prio=2, rotulo="Possível obra", checar="Lajes, tonéis e materiais expostos acumulam água; pior se a obra está parada."),
-    "brownfield":  dict(prio=2, rotulo="Terreno abandonado", checar="Entulho e lixo descartado."),
-    "car_repair":  dict(prio=2, rotulo="Oficina mecânica", checar="Pneus e peças ao ar livre."),
-    "tarp":        dict(prio=2, rotulo="Lona azul / cobertura plástica", checar="Dobras da lona prendem água da chuva. Pode ser telhado azul (confirmar)."),
-    "pond":        dict(prio=3, rotulo="Lagoa / represa", checar="Água grande e aberta raramente cria Aedes; olhar só margens paradas e entulho em volta."),
+    "pool":        dict(prio=1, label="Pool", check="Is it treated? A pool without chlorine, or abandoned, becomes a big breeding site."),
+    "tank":        dict(prio=1, label="Open water tank or small pool", check="Does it have a lid? An uncovered water tank is a classic breeding site."),
+    "water_tank":  dict(prio=2, label="Water tank", check="Is it covered? The image does not show a lid; a tank with no lid or a broken one becomes a breeding site."),
+    "tyres":       dict(prio=1, label="Tire shop", check="Tires stored outdoors collect water."),
+    "scrap_yard":  dict(prio=1, label="Scrapyard", check="Scrap left outdoors collects water in many small containers."),
+    "recycling":   dict(prio=1, label="Recycling or waste depot", check="Containers or waste stored outdoors."),
+    "cemetery":    dict(prio=1, label="Cemetery", check="Flower vases holding water on the graves."),
+    "landfill":    dict(prio=1, label="Mapped waste area", check="Exposed waste collects water."),
+    "construction": dict(prio=2, label="Possible construction site", check="Slabs, drums and exposed materials collect water; worse if the work has stopped."),
+    "brownfield":  dict(prio=2, label="Abandoned lot", check="Rubble and dumped waste."),
+    "car_repair":  dict(prio=2, label="Auto repair shop", check="Tires and parts kept outdoors."),
+    "tarp":        dict(prio=2, label="Blue tarp or plastic cover", check="Folds in a tarp trap rainwater. It may be a blue roof (confirm)."),
+    "pond":        dict(prio=3, label="Pond or reservoir", check="Large open water rarely breeds Aedes; look only at still edges and rubble around it."),
 }
 
 
@@ -454,7 +454,7 @@ def __getattr__(name):
 DETECTOR_RUNS = [HERE / "detector" / "runs" / "pools028", HERE / "detector" / "runs" / "tanks028"]
 DETECTOR_THRESHOLD = 0.4  # as in the five-city detector eval (detector/README.md); not tuned
 DETECTOR_CREDIT = "Imagens © Google Earth (dados de treino) · UFMG BH-Pools/BH-WaterTanks"
-MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+MONTHS_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 DETECTOR_SAME_M = 3  # a colour hit this close to a detector hit is the same object
 _DETECTOR = None
 _DETECTOR_LOCK = threading.Lock()  # the API's start-up warm-up and a scan may ask at once: load once, the other waits
@@ -962,7 +962,7 @@ def write_kml(sites, path, title):
     for p, c in col.items():
         k.append(f'<Style id="p{p}"><IconStyle><color>{c}</color><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>')
     for o in sites:
-        desc = f"{o['rotulo']} | {o['dist_m']} m | {o['checar']}".replace("&", "e").replace("<", "")
+        desc = f"{o['label']} | {o['dist_m']} m | {o['check']}".replace("&", "and").replace("<", "")
         k.append(f"<Placemark><name>{o['id']}</name><description>{desc}</description><styleUrl>#p{o['priority']}</styleUrl>"
                  f"<Point><coordinates>{o['lon']},{o['lat']},0</coordinates></Point></Placemark>")
     k.append("</Document></kml>")
@@ -1199,7 +1199,7 @@ def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_d
             ext = {f.name.split("-")[0]: f.name for f in sorted((CACHE / "places").glob("*.csv.gz"))}
             if by.get("pbh-atividade-economica"):  # CC-BY requires the attribution (places/README.md)
                 d = ext.get("pbh", "")[4:12]
-                when = f", {MESES[int(d[4:6]) - 1]} {d[:4]}" if d.isdigit() else ""
+                when = f", {MONTHS_PT[int(d[4:6]) - 1]} {d[:4]}" if d.isdigit() else ""
                 meta["credits"].append(f"Prefeitura de Belo Horizonte, Atividade Econômica{when} (CC-BY)")
             if by.get("overture"):
                 rel = ext.get("overture", "")[len("overture-"):-len("-br.csv.gz")]
@@ -1212,7 +1212,7 @@ def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_d
         o["dist_m"] = int(round(dist_m(lat, lon, o["lat"], o["lon"])))
     strategic = [o for o in strategic if o["dist_m"] <= radius]
     for o in strategic:
-        o.update(priority=KINDS[o["kind"]]["prio"], rotulo=KINDS[o["kind"]]["rotulo"], checar=KINDS[o["kind"]]["checar"],
+        o.update(priority=KINDS[o["kind"]]["prio"], label=KINDS[o["kind"]]["label"], check=KINDS[o["kind"]]["check"],
                  google_maps=f"https://www.google.com/maps?q={o['lat']},{o['lon']}&t=k")
         o.pop("name", None)  # never a business name (places.py never reads them; OSM names can be people's)
     strategic.sort(key=lambda o: (o["priority"], o["dist_m"]))
@@ -1223,7 +1223,7 @@ def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_d
         o["dist_m"] = int(round(dist_m(lat, lon, o["lat"], o["lon"])))
     sites = [o for o in sites if o["dist_m"] <= radius]
     for o in sites:
-        o.update(priority=KINDS[o["kind"]]["prio"], rotulo=KINDS[o["kind"]]["rotulo"], checar=KINDS[o["kind"]]["checar"],
+        o.update(priority=KINDS[o["kind"]]["prio"], label=KINDS[o["kind"]]["label"], check=KINDS[o["kind"]]["check"],
                  source=o.get("source") or ("osm" if "osm" in o else ("sentinel-2" if o["kind"] == "pond" else (meta["imagery"].get("source") or "esri") + "-imagery")),
                  google_maps=f"https://www.google.com/maps?q={o['lat']},{o['lon']}&t=k")
         for k in ("px", "py"):
@@ -1239,11 +1239,11 @@ def _scan(lat, lon, radius, zoom, out, jobs, ctx_log, log, use_classifier, use_d
     context_arrays = None
     if jobs["context"] is not None:
         try:
-            meta["contexto"], context_arrays = jobs["context"].result()
-            texto = meta["contexto"]["texto"]
+            meta["context"], context_arrays = jobs["context"].result()
+            summary = meta["context"]["summary"]
         except Exception as ex:
-            meta["contexto"], texto = dict(error=repr(ex)[:300]), [f"context failed: {ex!r}"]
-        for line in ctx_log + texto:
+            meta["context"], summary = dict(error=repr(ex)[:300]), [f"context failed: {ex!r}"]
+        for line in ctx_log + summary:
             log(line)
     if write_files:
         _write_outputs(out, meta, sites, strategic, dropped, im, ox, oy, z, mpp, lat, lon, radius)
@@ -1255,13 +1255,13 @@ def _write_outputs(out, meta, sites, strategic, dropped, im, ox, oy, z, mpp, lat
     """The CLI's files: sites.json, csv, kml, map.jpg, gallery.jpg and gallery_dropped.jpg."""
     (out / "sites.json").write_text(json.dumps(dict(meta=meta, sites=sites, strategic=strategic), ensure_ascii=False,
                                                indent=1), encoding="utf-8")
-    cols = ["id", "priority", "kind", "rotulo", "dist_m", "lat", "lon", "area_m2", "name", "checar", "source", "score",
+    cols = ["id", "priority", "kind", "label", "dist_m", "lat", "lon", "area_m2", "name", "check", "source", "score",
             "google_maps", "osm"]
     with open(out / "sites.csv", "w", newline="", encoding="utf-8") as f:
         wr = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         wr.writeheader()
         wr.writerows(sites)
-    write_kml(sites, out / "sites.kml", f"Lugares para checar {lat:.5f}, {lon:.5f} ({radius} m)")
+    write_kml(sites, out / "sites.kml", f"Places to check {lat:.5f}, {lon:.5f} ({radius} m)")
     draw_map(im, ox, oy, z, lat, lon, radius, mpp, sites, out / "map.jpg")
     draw_gallery(im, ox, oy, z, mpp, sites, out / "gallery.jpg")
     if dropped:  # what the classifier threw away, for checking it

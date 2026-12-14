@@ -105,8 +105,12 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 </head>
 <body>
 
-<!-- Straight to the app, for whoever does not want the story: fixed over the scene for the whole scroll -->
-<a class="topdemo" href="../demo/index.html?from=historia"><i></i>Abrir o Radar Dengue <span aria-hidden="true">→</span></a>
+<!-- Straight to the app, for whoever does not want the story, and the PT · EN switch: fixed over the scene for the
+     whole scroll (demo/lang.js) -->
+<div class="topright">
+  <nav class="lang" aria-label="Idioma"><a href="?lang=pt" data-lang-set="pt" lang="pt-BR">PT</a><a href="?lang=en" data-lang-set="en" lang="en">EN</a></nav>
+  <a class="topdemo" href="../demo/index.html?from=historia"><i></i>Abrir o Radar Dengue <span aria-hidden="true">→</span></a>
+</div>
 
 <!-- One section per beat. The camera in app.js is keyed to T = screens scrolled; a card in a 100vh section is
      centred on screen at T = the section's index. Keep the section heights in sync with KEYS and BEATS in app.js. -->
@@ -431,6 +435,8 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   <div class="loading" id="loading"></div>
 </div>
 
+<script src="../demo/lang.js"></script>
+<script src="en.js"></script>
 <script>
 // While the scene loads: after 8 s, suggest the way straight to the demo. sceneFail() is for app.js and for a
 // module graph that never arrives (the CDN down): it unlocks the page and shows the story without the scene.
@@ -444,6 +450,6 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   setTimeout(() => { if (html.classList.contains("is-loading")) html.classList.add("slow"); }, 8000);
 })();
 </script>
-<script type="module" src="app.js" onerror="sceneFail('não foi possível carregar a cena')"></script>
+<script type="module" src="app.js" onerror="sceneFail(window.RadarLang ? RadarLang.T('não foi possível carregar a cena', 'the scene could not be loaded') : 'não foi possível carregar a cena')"></script>
 </body>
 </html>

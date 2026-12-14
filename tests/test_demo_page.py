@@ -115,7 +115,7 @@ class ExampleCaption(unittest.TestCase):
                          else s["kind"] for s in kept)
         self.assertEqual(len(kept), sum(groups.values()))
         llms = (ROOT / "site" / "llms.txt").read_text(encoding="utf-8")   # says the same for crawlers
-        self.assertIn(f"{len(kept)} lugares para checar: {groups['pool']} piscinas", llms)
+        self.assertIn(f"{len(kept)} places to check: {groups['pool']} pools", llms)
         button = re.search(r'id="tryExample"[^>]*>(.*?)</button>', HTML, re.S).group(1)
         self.assertIn(f"{d['place']['name']}, BH · {len(kept)} lugares", re.sub(r"<[^>]+>", "", button))
 
