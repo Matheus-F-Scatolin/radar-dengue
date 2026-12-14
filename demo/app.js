@@ -5,6 +5,9 @@
   // The bundled Venda Nova scan (api/build_example.py) is the example; any other point is scanned by api/server.py.
   var EXAMPLE = window.DEMO;
   var API = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
+  // A static copy with no scanner behind it (deploy/vercel/build.sh sets window.RADAR_STATIC): only the example
+  // opens, with its street route and health units read from shared/; a new spot gets the liveNote notice instead.
+  var STATIC = !!window.RADAR_STATIC;
   var ESRI_TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
   // Street map: the OpenStreetMap standard tiles (no key; fine for a prototype under the OSMF tile policy, a product
   // needs its own or a paid tile provider). Street names over the image: Esri's transportation reference layer.
@@ -278,11 +281,11 @@
   var routeReq = 0;
   function requestStreetRoute() {
     var my = ++routeReq, d = D, ids = sites.map(function (s) { return s.id; });
-    fetch(API + '/route', {
+    (STATIC ? fetch('shared/route.json') : fetch(API + '/route', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       // starts at the rounded scan centre: the exact spot is never sent
       body: JSON.stringify({ start: [d.center.lat, d.center.lon], stops: sites.map(function (s) { return [s.lat, s.lon]; }) })
-    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rt) {
+    })).then(function (r) { return r.ok ? r.json() : null; }).then(function (rt) {
       if (rt && rt.order) { rt.ids = ids; d.route = rt; }   // rt.ids: reused as is when this scan loads again
       if (my !== routeReq || d !== D) return;
       var applied = applyStreetRoute(rt);
@@ -794,7 +797,7 @@
   var GOOGLE = false;
   function streetTpl() { return GOOGLE ? API + '/gmap/roadmap/{z}/{x}/{y}' : STREET_TILE; }
   function labelTpl() { return GOOGLE ? API + '/gmap/labels/{z}/{x}/{y}' : LABEL_TILE; }
-  fetch(API + '/health').then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
+  if (!STATIC) fetch(API + '/health').then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
     if (!h || !h.google) return;
     GOOGLE = true;
     LAYERS[1].max = 21; LAYERS[3].max = 21;
@@ -1254,7 +1257,7 @@
   function loadCare() {
     clearCare();
     if (!D || !D.center || !window.fetch) return;
-    var my = careReq, c = D.center, url = API + '/care?lat=' + c.lat.toFixed(3) + '&lon=' + c.lon.toFixed(3);
+    var my = careReq, c = D.center, url = STATIC ? 'shared/care.json' : API + '/care?lat=' + c.lat.toFixed(3) + '&lon=' + c.lon.toFixed(3);
     $('#careSec').hidden = false;
     $('#careBox').innerHTML = '<p class="muted small">Procurando unidades de saúde por perto…</p>';
     // The server answers 202 while it asks OpenStreetMap in the background (it can take a minute): ask again every
@@ -1490,6 +1493,7 @@
   /* ---------- Entry: choose a spot ---------- */
   // The exact spot stays in the browser. Only a point rounded to ~110 m goes to the scanner.
   function chooseSpot(ll, via, isExample) {
+    if (STATIC && !isExample) { openLiveNote(); return; }
     SPOT = { lat: ll.lat, lon: ll.lon, example: !!isExample };
     if (isExample) setData(EXAMPLE, 'shared/');
     else {
@@ -1541,6 +1545,7 @@
   }
   useLoc.addEventListener('click', function () {
     if (useLoc.classList.contains('is-busy')) return;
+    if (STATIC) { openLiveNote(); return; }
     if (!navigator.geolocation) { toast('A localização não está disponível aqui. Digite um endereço.'); return; }
     buzz(8);
     useLoc.classList.add('is-busy');
@@ -3598,6 +3603,11 @@
   else if (keptPersona === 'agent' || keptPersona === 'resident') setPersona(keptPersona);
   // A ?start= link (from the landing page) wins over a saved scan and keeps it saved; without one, the saved
   // scan opens on its own screen
+  var liveNote = $('#liveNote');
+  function openLiveNote() { openNote(liveNote, '#liveNoteDemo'); }
+  if (STATIC) addrInput.addEventListener('focus', function () { addrInput.blur(); openLiveNote(); });
+  $('#liveNoteGo').addEventListener('click', function () { buzz(8); closeNote(liveNote); });
+  $('#liveNoteDemo').addEventListener('click', function () { buzz(8); closeNote(liveNote); useExample(); });
   function bootStart() {
     if (q.get('start') === 'locate') useLoc.click();
     else if (q.get('start') === 'example') useExample();

@@ -113,17 +113,7 @@ class ExampleCaption(unittest.TestCase):
         kept = [s for s in d["sites"] if math.hypot(s["x"] - .5, s["y"] - .5) * side <= 500]
         groups = Counter("strategic" if s["kind"] in POINT_KINDS else "tank" if s["kind"] in ("water_tank", "tank")
                          else s["kind"] for s in kept)
-        m = re.search(r'id="exampleNote">(.*?)</p>', HTML, re.S)
-        self.assertIsNotNone(m)
-        note = re.sub(r"<[^>]+>", "", m.group(1))
-        self.assertIn(f"{len(kept)} lugares para checar", note)
-        self.assertIn(f"{groups['pool']} piscinas", note)
-        self.assertIn(f"{groups['tank']} caixas-d'água", note)
-        self.assertIn(f"{groups['strategic']} oficinas", note)
         self.assertEqual(len(kept), sum(groups.values()))
-        self.assertIn(d["place"]["name"], note)
-        self.assertIn(d["image"]["date_label"], note)
-        self.assertIn("Esri", note)
         llms = (ROOT / "site" / "llms.txt").read_text(encoding="utf-8")   # says the same for crawlers
         self.assertIn(f"{len(kept)} lugares para checar: {groups['pool']} piscinas", llms)
         button = re.search(r'id="tryExample"[^>]*>(.*?)</button>', HTML, re.S).group(1)
@@ -139,10 +129,6 @@ class ExampleCaption(unittest.TestCase):
         self.assertIn("' · imagem de '", APP)
         self.assertNotIn("salvo em", APP)
         self.assertGreaterEqual(HTML.count("data-ex-label"), 2)              # result and deck
-
-    def test_detector_numbers_on_the_first_screen_match_the_questions(self):
-        first = re.search(r'id="entryEval">(.*?)</p>', HTML, re.S).group(1)
-        self.assertEqual(HTML.count(first), 2)                                # the same words under "Perguntas"
 
 
 class StartScreen(unittest.TestCase):

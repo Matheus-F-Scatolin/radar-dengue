@@ -870,12 +870,9 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 .seg-entry button:active { transform: scale(.97); }
 .seg-entry button[aria-checked="true"] { background: var(--paper); color: var(--ink); }
 .entry-title { font: 600 28px/1.12 var(--display); letter-spacing: -.025em; margin: 0 0 10px; color: var(--paper); text-wrap: balance; }
-.entry-sub { margin: 0 0 8px; color: var(--on-frame-2); font-size: 15px; text-wrap: pretty; }
-.entry-why { margin: 0 0 20px; color: var(--on-frame-2); font-size: 12px; line-height: 1.4; text-wrap: pretty; }
+.entry-sub { margin: 0 0 20px; color: var(--on-frame-2); font-size: 15px; text-wrap: pretty; }
 .entry a { color: inherit; text-decoration: underline; text-decoration-color: rgba(250, 248, 244, .35); text-underline-offset: 2px; }
 .entry a:hover { color: var(--paper); text-decoration-color: currentColor; }
-.entry-example { margin: 0; font-size: 12px; line-height: 1.4; color: var(--on-frame-2); text-align: center; text-wrap: balance; }
-.entry-example b { font-weight: 600; color: var(--on-frame); }
 /* Como funciona: three short steps in one row under the buttons */
 .entry-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0 0; padding: 12px 0 0; border-top: 1px solid rgba(250, 248, 244, .12); }
 .entry-how li { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 1.3; color: var(--on-frame-2); }
@@ -908,21 +905,19 @@ h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none
 .btn-ghost:active, .btn-light:active { transform: scale(.97); }
 /* The one primary action (analyse a spot, three ways) in a box; the example sits apart below it, as a link-like
    secondary action with its counts and the detectors' test numbers */
-.entry-kicker { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--water-on-dark); }
 .entry-analyse { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: rgba(250, 248, 244, .05); border: 1px solid rgba(250, 248, 244, .12); }
 .entry-group-lbl { margin: 0 0 2px; font-size: 13px; font-weight: 600; color: var(--on-frame); }
 .entry-quick { display: grid; gap: 4px; justify-items: center; margin-top: 2px; }
 .entry .entry-example-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--on-frame); font-size: 14px; text-decoration: underline; text-decoration-color: rgba(250, 248, 244, .35); text-underline-offset: 3px; }
 .entry .entry-example-btn:hover { background: rgba(250, 248, 244, .08); text-decoration-color: currentColor; }
 .entry-example-btn .ic { width: 18px; height: 18px; flex: none; }
-.entry-eval { margin: 0; font-size: 11px; line-height: 1.4; color: var(--on-frame-2); text-align: center; text-wrap: pretty; }
 
 .entry .addr { position: relative; }
 /* Phones: while the address field has focus, it moves to the top and the results open below it (app.js) */
 @media (max-width: 959px) {
   .screen.entry.searching .entry-fold { justify-content: flex-start; }
   .screen.entry.searching .entry-analyse { padding: 0; border: 0; background: none; }
-  .screen.entry.searching :is(.entry-radar, .seg-entry, .entry-kicker, .entry-title, .entry-sub, .entry-why, .entry-group-lbl, #useLoc, #pickMap, .entry-quick,
+  .screen.entry.searching :is(.entry-radar, .seg-entry, .entry-title, .entry-sub, .entry-group-lbl, #useLoc, #pickMap, .entry-quick,
     .entry-how, .entry-attrib, .entry-more-link, .entry-more) { display: none; }
   .screen.entry.searching .addr-list { position: static; margin-top: 8px; }
 }
