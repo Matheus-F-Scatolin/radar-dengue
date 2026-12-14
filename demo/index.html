@@ -81,12 +81,10 @@
           <button role="radio" aria-checked="true" data-persona="resident">Moro aqui</button>
           <button role="radio" aria-checked="false" data-persona="agent">Sou agente de saúde</button>
         </div>
-        <p class="entry-kicker">App web gratuito</p>
         <!-- Persona text: the served HTML carries the resident's words only (the default persona); the agent's
              words wait in data-agent, and app.js (syncPersonaText) swaps textContent when the persona changes -->
         <h1 id="h-entry" class="entry-title" tabindex="-1" data-agent="Planeje suas visitas vendo de cima.">O que perto da sua casa pode virar criadouro do mosquito?</h1>
         <p class="entry-sub" data-agent="Sem saber onde olhar, a visita vira porta em porta. Compartilhe um ponto de partida: listamos os lugares para checar num raio de 500 m e montamos uma rota a pé.">Compartilhe uma localização. Olhamos de cima os 500 m em volta e apontamos piscinas, caixas-d'água, trechos mais quentes e terreno baixo que vale checar.</p>
-        <p class="entry-why">Por que 500 m: no Rio, 90% das fêmeas do <i>Aedes aegypti</i> voaram até 500 m (<a href="https://doi.org/10.1590/S0034-89102009000100002" target="_blank" rel="noopener">Maciel-de-Freitas e Lourenço-de-Oliveira, 2009</a>).</p>
 
         <div class="entry-actions">
           <!-- The one primary action: analyse a spot, three ways to give it -->
@@ -104,13 +102,10 @@
             <button class="btn btn-ghost" id="pickMap"><span class="ic-slot" data-icon="map"></span>Escolher no mapa</button>
           </div>
 
-          <!-- A quick look instead: the bundled example. Counts of the bundled example (demo/shared/data.js, within
-               500 m); tests/test_demo_page.py keeps them in step -->
+          <!-- A quick look instead: the bundled example. Its count (demo/shared/data.js, within 500 m) is kept in
+               step by tests/test_demo_page.py -->
           <div class="entry-quick">
-            <button class="text-btn entry-example-btn" id="tryExample" aria-describedby="exampleNote"><span class="ic-slot" data-icon="play"></span>Ver um exemplo (Venda Nova, BH · 104 lugares)</button>
-            <p class="entry-example" id="exampleNote">Venda Nova, BH: <b>104 lugares para checar</b>, com 24 piscinas e 39 caixas-d'água (imagem Esri de 25 dez 2025) e 41 oficinas, borracharias e ferros-velhos.</p>
-            <!-- The detectors' test numbers, worded as in "Perguntas" below (#sobre); keep the two in step -->
-            <p class="entry-eval" id="entryEval">Nas imagens de teste do conjunto UFMG BH-Pools e BH-WaterTanks (uma separação nossa, não a da UFMG), o detector de piscinas teve precisão 0,90 e recall 0,89, e o de caixas-d'água, precisão 0,76 e recall 0,66 (<a href="https://github.com/matheus-f-scatolin/radar-dengue/blob/main/scanner/detector/README.md" target="_blank" rel="noopener">scanner/detector</a>).</p>
+            <button class="text-btn entry-example-btn" id="tryExample"><span class="ic-slot" data-icon="play"></span>Ver um exemplo (Venda Nova, BH · 104 lugares)</button>
           </div>
         </div>
         <ol class="entry-how" aria-label="Como funciona">
@@ -383,6 +378,18 @@
       <div class="row-btns">
         <button class="btn btn-outline grow" id="crashNoteGo">Voltar ao início</button>
         <button class="btn btn-primary grow" id="crashNoteDemo">Ver o exemplo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- A static copy with no scanner (window.RADAR_STATIC): a new spot cannot be scanned, the example still opens -->
+  <div class="lowres" id="liveNote" hidden>
+    <div class="lowres-card" role="alertdialog" aria-modal="true" aria-labelledby="liveNoteTitle" aria-describedby="liveNoteMsg">
+      <p class="lowres-title" id="liveNoteTitle">A varredura ao vivo está desligada</p>
+      <p id="liveNoteMsg">O Hack Brasil terminou e desligamos os servidores que fazem a varredura de um lugar novo. O exemplo, em Venda Nova (Belo Horizonte), mostra o resultado completo.</p>
+      <div class="row-btns">
+        <button class="btn btn-outline grow" id="liveNoteGo">Voltar</button>
+        <button class="btn btn-primary grow" id="liveNoteDemo">Ver o exemplo</button>
       </div>
     </div>
   </div>

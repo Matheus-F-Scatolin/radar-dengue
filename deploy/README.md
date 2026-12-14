@@ -16,6 +16,19 @@ The script enables the APIs, creates what is missing (Artifact Registry repo `ra
 `radar-dengue-515913-scan-cache`, service account `radar-dengue-run`), builds the image on Cloud Build and
 deploys. It prints the service URL at the end. It takes 6 to 8 minutes: the whole image is built from scratch.
 
+## Now: a static copy on Vercel (since 14 Dec 2026)
+
+After the hackathon every Google Cloud resource above was deleted and the project's billing unlinked, so
+radardengue.web.app is gone. A static copy runs on Vercel's free Hobby plan at <https://radar-dengue.vercel.app/>:
+the landing page and the demo with only the bundled Venda Nova example, its street route and health units read from
+`demo/shared/route.json` and `demo/shared/care.json` (saved from a local `api/server.py`). A new spot (location,
+address, a tap on the map) opens a notice that the live scan is off. `deploy/vercel/build.sh` builds it in `dist/`;
+the rest of this file describes the old Cloud Run setup, kept to bring it back.
+
+```bash
+bash deploy/vercel/build.sh && (cd dist && npx vercel deploy --prod --yes)
+```
+
 ## Quick deploy, for code-only changes
 
 ```bash
