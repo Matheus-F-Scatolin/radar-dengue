@@ -6,8 +6,8 @@
 
 Hack Brasil 2026 · trilha Saúde & bem-estar
 
-[Abrir o Radar Dengue](https://radardengue.web.app/) ·
-[Ver um exemplo](https://radardengue.web.app/demo/?start=example) ·
+[Abrir o Radar Dengue](https://radar-dengue.vercel.app/) ·
+[Ver um exemplo](https://radar-dengue.vercel.app/demo/?start=example) ·
 [Assistir ao vídeo](https://youtu.be/sy8A1FjOBZY)
 
 ## Por que agora
@@ -122,7 +122,8 @@ ambiente (`set -a; . ~/.config/radar-dengue/.env; set +a` antes de subir o servi
 | `RADAR_COMMIT` | Commit que o `deploy/deploy.sh` grava na imagem; o `/health` o devolve em `commit` | o commit local do git, ou `unknown` |
 | `RADAR_CSP_REPORT_ONLY` | `1` envia a política de segurança (CSP) só como relatório, sem bloquear; serve para testar uma política mais estrita | vazia: CSP aplicada |
 
-O deploy no Google Cloud (Cloud Run, Firebase Hosting e as cotas diárias da chave do Google) está em
+Desde 14 dez 2026 o site é uma cópia estática na Vercel, com o exemplo de Venda Nova (`deploy/vercel/build.sh`).
+O deploy completo no Google Cloud (Cloud Run, Firebase Hosting e as cotas diárias da chave do Google) está em
 [deploy/README.md](deploy/README.md).
 
 Os detalhes de cada parte estão em [AGENTS.md](AGENTS.md).
