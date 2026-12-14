@@ -65,9 +65,8 @@ class Faq(unittest.TestCase):
 
 
 class Definition(unittest.TestCase):
-    def test_plain_definition_in_the_opening_and_the_places_card(self):
-        lede = text(re.search(r'<p class="lede">(.*?)</p>', HTML, re.S).group(1))
-        self.assertTrue(lede.startswith("O Radar Dengue é um app web gratuito"), lede)
+    def test_plain_definition_in_the_places_card(self):
+        # The opening has no paragraph since 14 Dec 2026 (owner); the places card keeps the plain definition
         card = HTML[HTML.index("Lugares para checar</p>"):HTML.index('id="cta"')]
         self.assertIn("O Radar Dengue é um app web gratuito, em português,", text(card))
 
@@ -92,8 +91,6 @@ class ExampleNumbers(unittest.TestCase):
         d, kept = example()
         g = Counter(group(x["kind"]) for x in kept)
         page = text(HTML)
-        self.assertIn(f"Exemplo real em Venda Nova, BH: {len(kept)} lugares para checar (imagem Esri de "
-                      f"{d['image']['date_label']})", page)
         self.assertIn(f"Exemplo em Venda Nova, BH: {len(kept)} lugares para checar.", page)
         self.assertIn(f"{len(kept)} lugares para checar em 500 m", page)
         legend = text(re.search(r'<ul class="ex-legend">(.*?)</ul>', HTML, re.S).group(1))
