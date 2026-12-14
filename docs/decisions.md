@@ -1396,3 +1396,25 @@ Kept in step with the slide deck as updated on 12 Dec 2026.
   the next milestone, and the conversations with endemic-disease specialists, people linked to the Health
   Ministry and health agents, who asked not to be named. No names, no usage metrics, no field results beyond
   that. The section's eyebrow, heading and card titles are ours.
+
+## English, behind a PT · EN switch (14 Dec 2026)
+
+- **Letters, not flags.** A flag names a country, not a language, and Brazilian Portuguese is not Portugal's.
+  The switch reads "PT · EN" in the style of each page: at the right of the landing page's top button (under it on
+  a phone) and in the demo's top bar (on a phone, the start screen only, where the bar has room).
+- **Which language.** `?lang=pt|en` in the address, else the last choice (localStorage, shared by the two pages),
+  else English, the default (owner, 14 Dec 2026). Switching reloads the page, so no script re-renders text in
+  place.
+- **Portuguese stays the source.** The markup is not duplicated: `demo/lang.js` swaps an element's innerHTML,
+  a text node or an attribute when it matches a key in `landing/en.js` or `demo/en.js`. Scripts pick text with
+  `T('pt', 'en')`; text from the API and the bundled example goes through `tr()`, the same table. Translations are
+  written by hand, not machine translation at load.
+- **The Health Ministry's guidance is not translated.** It is quoted verbatim, so in English it stays in
+  Portuguese, marked `lang="pt-BR"`, under one line saying it is the official guidance quoted in Portuguese.
+
+- **Docs and code in English too** (owner, 14 Dec 2026). `README.md` and `site/llms.txt` are now English; the
+  README's El Niño chart is `three-measures.png`, and `chart.py` still draws the Portuguese one. The scanner's
+  Portuguese names went: `KINDS` uses `label`/`check` with English text (also the CSV columns and the KML), the
+  context block is `meta["context"]` with an English `summary` and level words, and `MESES` is `MONTHS_PT`, whose
+  values the page still translates. `DATA_V` is 10, so older cached scans run again. Left in Portuguese: the film,
+  quotes from Portuguese sources, the Ministry's guidance and the meta tags that crawlers read before any script.

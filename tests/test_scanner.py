@@ -239,7 +239,7 @@ class KindMapping(unittest.TestCase):
         for kind in ("pool", "tank", "water_tank", "tarp", "pond") + tuple(set(legacy.CLASS_TO_KIND.values())):
             k = scan.KINDS[kind]
             self.assertIn(k["prio"], (1, 2, 3))
-            self.assertTrue(k["rotulo"] and k["checar"])
+            self.assertTrue(k["label"] and k["check"])
 
     def test_classifier_labels_map_to_kinds(self):
         labels = {(100, 100): "water_tank", (300, 100): "background", (100, 300): "pool", (300, 300): "tarp"}
@@ -486,21 +486,21 @@ class AreaContext(unittest.TestCase):
         n, total = c.sum(), c.size
         self.assertEqual(res["heat_anom_built_c"], 2.0)
         self.assertEqual(res["heat_percentile"], round((total - n) / total * 100))
-        self.assertEqual(res["heat_level"], "mais quente que o entorno")
+        self.assertEqual(res["heat_level"], "warmer than its surroundings")
         share = float(np.mean(arrays["hand"][c] < context.LOW_HAND_M))
         self.assertAlmostEqual(share, 0.5, delta=0.03)
         self.assertEqual(res["low_ground_built_share"], round(share, 3))
-        self.assertEqual(res["low_ground_level"], "alto")
-        self.assertEqual(len(res["texto"]), 2)
+        self.assertEqual(res["low_ground_level"], "high")
+        self.assertEqual(len(res["summary"]), 2)
         self.assertEqual(logs, ["dem: HAND computed"])
 
     def test_cool_circle_off_low_ground(self):
         res, _, _ = self.run_context(lambda g: np.ones((g[3], g[2]), bool),
                                      lambda g: np.where(np.arange(g[2])[None, :] < g[4][0] - 30, 3.0, -1.0).repeat(g[3], 0),
                                      lambda g: np.full((g[3], g[2]), 20.0))
-        self.assertEqual(res["heat_level"], "mais fresco que o entorno")
+        self.assertEqual(res["heat_level"], "cooler than its surroundings")
         self.assertEqual(res["low_ground_built_share"], 0.0)
-        self.assertEqual(res["low_ground_level"], "baixo")
+        self.assertEqual(res["low_ground_level"], "low")
 
     def test_nothing_built_in_the_circle(self):
         res, _, _ = self.run_context(lambda g: np.zeros((g[3], g[2]), bool), lambda g: np.zeros((g[3], g[2])),
@@ -508,12 +508,12 @@ class AreaContext(unittest.TestCase):
         self.assertEqual(res["built_cells"], 0)
         for k in ("heat_anom_built_c", "low_ground_built_share"):
             self.assertNotIn(k, res)
-        self.assertEqual(res["texto"], [])
+        self.assertEqual(res["summary"], [])
 
     def test_bh_reference_levels(self):
         lo, mid, hi = context.BH_REF["low_ground_built_share"]
         self.assertEqual([context._pct(v, (lo, mid, hi)) for v in (0.0, lo, mid, hi, 1.0)],
-                         ["baixo", "abaixo da média", "acima da média", "alto", "alto"])
+                         ["low", "below average", "above average", "high", "high"])
 
 
 if __name__ == "__main__":

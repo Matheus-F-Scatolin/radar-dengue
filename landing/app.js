@@ -28,6 +28,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const $ = (id) => document.getElementById(id);
 const DATA = window.TAMPA || null;
 const dev = new URLSearchParams(location.search).has("dev") ? { ready: false, T: null, time: null, drop: null } : null;
+const T = window.RadarLang ? window.RadarLang.T : (pt) => pt;   // T(pt, en): the page language (demo/lang.js)
 
 /* ---------- the opening waits for the scene (index.html, style.css) ---------- */
 // Real progress only: five parts, each counted when it has arrived. The engine (three.js and its addons) is
@@ -38,7 +39,7 @@ const wait = (() => {
   if (dev) html.classList.add("nofade");
   const show = () => {
     const done = keys.filter((k) => part[k] >= 1).length, sum = keys.reduce((a, k) => a + part[k], 0);
-    $("waitN").textContent = done + " de " + keys.length;
+    $("waitN").textContent = done + T(" de ", " of ") + keys.length;
     $("waitBar").style.transform = "scaleX(" + (sum / keys.length).toFixed(3) + ")";
   };
   show();
@@ -53,15 +54,19 @@ const wait = (() => {
 const settle = (k, p) => p.finally(() => wait.set(k, 1));
 
 /* ---------- copy from data ---------- */
-const nf = (v, d = 1) => v.toFixed(d).replace(".", ",");
-const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const nf = (v, d = 1) => T(v.toFixed(d).replace(".", ","), v.toFixed(d));
+const MONTHS = T(["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
+  ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]);
 if (DATA) {
   const s = DATA.sst, d1 = new Date(s.from + "T12:00:00Z"), d2 = new Date(s.to + "T12:00:00Z");
   const same = d1.getUTCMonth() === d2.getUTCMonth();
-  $("ninoWhen").textContent = "Pacífico equatorial, " + d1.getUTCDate() + (same ? "" : " de " + MONTHS[d1.getUTCMonth()]) +
-    " a " + d2.getUTCDate() + " de " + MONTHS[d2.getUTCMonth()] + " de " + d2.getUTCFullYear();
+  $("ninoWhen").textContent = T("Pacífico equatorial, " + d1.getUTCDate() + (same ? "" : " de " + MONTHS[d1.getUTCMonth()]) +
+    " a " + d2.getUTCDate() + " de " + MONTHS[d2.getUTCMonth()] + " de " + d2.getUTCFullYear(),
+    "Equatorial Pacific, " + MONTHS[d1.getUTCMonth()] + " " + d1.getUTCDate() + " to " +
+    (same ? "" : MONTHS[d2.getUTCMonth()] + " ") + d2.getUTCDate() + ", " + d2.getUTCFullYear());
   $("ninoBig").textContent = (s.nino34 < 0 ? "−" : "") + nf(Math.abs(s.nino34)) + " °C";
-  if (s.nino34 < 0) $("ninoBig").parentNode.innerHTML = "O mar está <em>" + nf(-s.nino34) + " °C</em> mais frio que o normal.";
+  if (s.nino34 < 0) $("ninoBig").parentNode.innerHTML = T("O mar está <em>" + nf(-s.nino34) + " °C</em> mais frio que o normal.",
+    "The sea is <em>" + nf(-s.nino34) + " °C</em> colder than normal.");
   drawBars(DATA.seasons);
 }
 function drawBars(seasons) {
@@ -83,14 +88,14 @@ function drawBars(seasons) {
   el("line", { x1: 0, x2: 340, y1: BH + 0.5, y2: BH + 0.5, stroke: "rgba(243,239,232,.18)" });
   el("text", { class: "yr", x: 0, y: BH + 14 }, seasons[0].season.replace("-", "–"));
   el("text", { class: "yr", x: 340, y: BH + 14, "text-anchor": "end" }, seasons[n - 1].season.replace("-", "–"));
-  el("text", { class: "yr", x: 170, y: BH + 14, "text-anchor": "middle" }, "▮ El Niño forte");
+  el("text", { class: "yr", x: 170, y: BH + 14, "text-anchor": "middle" }, T("▮ El Niño forte", "▮ Strong El Niño"));
   const strong = seasons.filter((s) => s.band === "strong").map((s) => s.capitals_bad);
   const other = seasons.filter((s) => s.band !== "strong").map((s) => s.capitals_bad).sort((a, b) => a - b);
   const m = other.length % 2 ? other[(other.length - 1) / 2] : (other[other.length / 2 - 1] + other[other.length / 2]) / 2;
-  const and = (a) => a.slice(0, -1).join(", ") + " e " + a[a.length - 1];
+  const and = (a) => a.slice(0, -1).join(", ") + T(" e ", a.length > 2 ? ", and " : " and ") + a[a.length - 1];
   $("strongCounts").textContent = and(strong);
   $("strongSeasons").textContent = and(seasons.filter((s) => s.band === "strong").map((s) => s.season.replace("-", "–")));
-  $("otherMedian").textContent = String(m).replace(".", ",");
+  $("otherMedian").textContent = T(String(m).replace(".", ","), String(m));
 }
 
 /* ---------- renderer, scene, lights ---------- */
@@ -124,7 +129,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 } catch (e) {
-  window.sceneFail("sem WebGL neste navegador");
+  window.sceneFail(T("sem WebGL neste navegador", "no WebGL in this browser"));
   throw e;
 }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -466,9 +471,9 @@ function placeTag(e, p, alpha, dx = 0, dy = 0) {
   e.style.opacity = alpha.toFixed(3);
   e._a = alpha;
 }
-const tagSpecies = makeTag("Aedes aegypti <b>fêmea</b>", "species");
+const tagSpecies = makeTag(T("Aedes aegypti <b>fêmea</b>", "<b>female</b> Aedes aegypti"), "species");
 const tagRing = makeTag("500 m", "ring");
-const tagLarva = makeTag("larvas de <i>Aedes</i>", "species");
+const tagLarva = makeTag(T("larvas de <i>Aedes</i>", "<i>Aedes</i> larvae"), "species");
 const tagNino = makeTag("Niño 3.4", "nino");
 let larvaPin = null;
 function placeTagPx(e, x, y, alpha) {               // a label at a screen point, above and right of it
@@ -546,7 +551,9 @@ function bodyMaterial() {
   return m;
 }
 
-const PLACE_LABEL = { pool: "piscina", tank: "caixa-d'água aberta", tarp: "lona", pond: "lagoa", listed: "borracharia ou ferro-velho" };
+const PLACE_LABEL = T({ pool: "piscina", tank: "caixa-d'água aberta", tarp: "lona", pond: "lagoa", listed: "borracharia ou ferro-velho" },
+  { pool: "pool", tank: "open water tank", tarp: "tarp", pond: "pond", listed: "tire shop or scrapyard" });
+const SITE_LABEL_EN = { "ferro-velho": "scrapyard", "borracharia": "tire shop" };   // labels city.js gives some sites
 
 Promise.all([
   load("tampa.glb", "tampa"), load("mosquito.glb", "mosquito"),
@@ -627,7 +634,7 @@ Promise.all([
           sites.find((x) => x.kind === kind);
         if (s) picked.push(s);
       }
-      placeTags = picked.map((s) => ({ s, e: makeTag(s.label || PLACE_LABEL[s.kind] || s.kind, "place" + (s.kind === "pool" || s.kind === "tank" ? " k-" + s.kind : "") + (s.pos.x < -60 ? " left" : "")) }));
+      placeTags = picked.map((s) => ({ s, e: makeTag((s.label && T(s.label, SITE_LABEL_EN[s.label] || s.label)) || PLACE_LABEL[s.kind] || s.kind, "place" + (s.kind === "pool" || s.kind === "tank" ? " k-" + s.kind : "") + (s.pos.x < -60 ? " left" : "")) }));
       cityCurve = new THREE.CatmullRomCurve3(city.flightPath, false, "catmullrom", 0.5);
       const pts = cityCurve.getSpacedPoints(600);
       // the line starts on the tank's rim: her short flight above the tank first, then the city path
@@ -683,7 +690,7 @@ Promise.all([
   requestAnimationFrame(() => requestAnimationFrame(wait.reveal));   // runs after the first frame has drawn
   if (dev) Promise.resolve(earth && earth.ready).catch(() => {}).then(() => { dev.ready = true; });
 }).catch((e) => {
-  window.sceneFail("não foi possível carregar a cena");
+  window.sceneFail(T("não foi possível carregar a cena", "the scene could not be loaded"));
   console.error(e);
 });
 

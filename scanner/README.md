@@ -230,8 +230,8 @@ another source: the prefeitura's own register of pontos estratégicos, or a plac
 ## Area context (`context.py`)
 
 Runs at the end of every scan unless `--no-context`; also runs alone:
-`.venv/bin/python scanner/context.py LAT LON --radius 500`. Writes `context.png` and a `contexto` block in
-`sites.json`, with a two-line plain-Portuguese summary in `contexto.texto`.
+`.venv/bin/python scanner/context.py LAT LON --radius 500`. Writes `context.png` and a `context` block in
+`sites.json`, with a two-line plain-English summary in `context.summary`.
 
 | Layer | Source | Reading |
 |---|---|---|

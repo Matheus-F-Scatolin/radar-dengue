@@ -133,8 +133,14 @@ blockquote { margin: 4px 0 6px; font: italic 400 21px/1.35 var(--serif); color: 
 .tag.k-pool::after { background-image: url(icon-pool.svg); }
 .tag.k-tank::after { background-image: url(icon-tank.svg); }
 
-/* ---------- the way straight to the app, top right over the scene ---------- */
-.topdemo { position: fixed; top: 10px; right: clamp(12px, 3vw, 36px); z-index: 4; display: inline-flex; align-items: center; gap: 10px;
+/* ---------- the way straight to the app and the PT · EN switch, top right over the scene ---------- */
+.topright { position: fixed; top: 10px; right: clamp(12px, 3vw, 36px); z-index: 4; display: flex; align-items: center; gap: 8px; }
+.lang { display: inline-flex; align-items: center; min-height: 40px; padding: 0 5px; border-radius: 999px;
+  background: rgba(14,12,10,.55); border: 1px solid rgba(250,248,244,.18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.lang a { font: 600 11.5px/1 var(--mono); letter-spacing: .16em; color: rgba(250,248,244,.5); text-decoration: none; padding: 9px 8px; border-radius: 999px; transition: color .2s, background .2s; }
+.lang a:hover { color: var(--ink); }
+.lang a[aria-current] { color: var(--ink); background: rgba(250,248,244,.1); }
+.topdemo { display: inline-flex; align-items: center; gap: 10px;
   min-height: 40px; padding: 0 16px 0 14px; border-radius: 999px; text-decoration: none;
   font: 600 11.5px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ink);
   background: rgba(14,12,10,.55); border: 1px solid rgba(255,138,61,.55);
@@ -142,7 +148,12 @@ blockquote { margin: 4px 0 6px; font: italic 400 21px/1.35 var(--serif); color: 
 .topdemo i { width: 8px; height: 8px; border-radius: 50%; background: var(--heat); box-shadow: 0 0 0 3px rgba(232,80,31,.25); }
 .topdemo span { color: var(--heat2); }
 .topdemo:hover { background: rgba(232,80,31,.16); border-color: var(--heat2); box-shadow: 0 0 22px rgba(255,138,61,.25); }
-@media (max-width: 820px) { .topdemo { top: max(8px, env(safe-area-inset-top)); min-height: 36px; padding: 0 12px; font-size: 10.5px; letter-spacing: .12em; } }
+@media (max-width: 820px) {
+  /* a phone: the switch goes under the button, which would otherwise cover the brand */
+  .topright { top: max(8px, env(safe-area-inset-top)); flex-direction: column-reverse; align-items: flex-end; }
+  .lang { min-height: 32px; padding: 0 3px; }
+  .lang a { font-size: 10.5px; letter-spacing: .12em; padding: 8px 7px; }
+  .topdemo { min-height: 36px; padding: 0 12px; font-size: 10.5px; letter-spacing: .12em; } }
 
 /* ---------- the opening waits for the scene (index.html adds .is-loading, app.js removes it) ---------- */
 html.is-loading, html.is-loading body { overflow: hidden; }

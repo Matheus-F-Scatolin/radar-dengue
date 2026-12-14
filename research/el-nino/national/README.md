@@ -1,8 +1,8 @@
 # Dengue in Brazil by year, three measures (2008-2025)
 
-The chart in the main README's "Por que agora". `chart.py` draws `three-measures-pt.png` from `national.csv`.
+The chart in the main README's "Why now". `chart.py` draws `three-measures.png` and its Portuguese twin `three-measures-pt.png` from `national.csv`.
 
-![Dengue in Brazil per year, 2008-2025](three-measures-pt.png)
+![Dengue in Brazil per year, 2008-2025](three-measures.png)
 
 **What it shows.** 2024, after the strong 2023-24 El Niño, is the highest year since 2008 in notified cases
 (10.3 million), SUS hospital admissions (167 thousand) and confirmed deaths (6,322). 2010, after the strong 2009-10

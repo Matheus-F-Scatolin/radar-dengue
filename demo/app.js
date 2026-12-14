@@ -2,6 +2,28 @@
 (function () {
   'use strict';
 
+  // The page language (demo/lang.js): T('pt', 'en') picks the text this file writes; tr(s) looks up text that
+  // comes from the scanner or the bundled example in the demo/en.js table. Fixed for the page load.
+  var LANG = window.RadarLang || { en: false, T: function (pt) { return pt; }, tr: function (s) { return s; } };
+  var T = LANG.T, tr = LANG.tr, EN = LANG.en;
+  // Data text with a date, a decimal or a count in it ("Esri World Imagery, 25 dez 2025", "10 passagens do
+  // Landsat"): the table first, else the known patterns are rewritten here, else it stays as it came.
+  var MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var MES_I = { jan: 0, fev: 1, mar: 2, abr: 3, mai: 4, jun: 5, jul: 6, ago: 7, set: 8, out: 9, nov: 10, dez: 11 };
+  function trd(s) {
+    if (!EN || s == null) return s;
+    var v = tr(s);
+    if (v !== s) return v;
+    return String(s)
+      .replace(/\b(\d{1,2}) (jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\.? (\d{4})\b/g, function (m, d, mo, y) { return MONTHS_EN[MES_I[mo]] + ' ' + d + ', ' + y; })
+      .replace(/\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\.? (\d{4})\b/g, function (m, mo, y) { return MONTHS_EN[MES_I[mo]] + ' ' + y; })
+      .replace(/(\d),(\d)/g, '$1.$2')
+      .replace(/ (c?m) por pixel\b/g, ' $1 per pixel')
+      .replace(/^Obra parada \(mapeada em (\d{4})\)$/, 'Stalled construction site (mapped in $1)')
+      .replace(/^Possível obra \(mapeada em (\d{4})\)$/, 'Possible construction site (mapped in $1)')
+      .replace(/^(\d+) passage(m|ns) do Landsat$/, function (m, n) { return n + ' Landsat pass' + (n === '1' ? '' : 'es'); });
+  }
+
   // The bundled Venda Nova scan (api/build_example.py) is the example; any other point is scanned by api/server.py.
   var EXAMPLE = window.DEMO;
   var API = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
@@ -109,16 +131,22 @@
   }
 
   /* ---------- Data prep ---------- */
-  var DIRS = ['ao norte', 'a nordeste', 'a leste', 'a sudeste', 'ao sul', 'a sudoeste', 'a oeste', 'a noroeste'];
-  var DIRS_S = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
+  var DIRS = EN ? ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']
+    : ['ao norte', 'a nordeste', 'a leste', 'a sudeste', 'ao sul', 'a sudoeste', 'a oeste', 'a noroeste'];
+  var DIRS_S = EN ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] : ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
   function dirName(b) { return DIRS[Math.round(((b % 360) + 360) % 360 / 45) % 8]; }
   function dirShort(b) { return DIRS_S[Math.round(((b % 360) + 360) % 360 / 45) % 8]; }
   function bearing(dx, dy) { return (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360; }
   function walkMin(m) { return Math.max(1, Math.round(m / 75)); }
 
-  var QUESTION = { tarp: 'Tem água de chuva parada nas dobras?' };
+  var QUESTION = { tarp: T('Tem água de chuva parada nas dobras?', 'Is rainwater standing in the folds?') };
   var KIND_ICON = { pool: 'pool', tank: 'tank', water_tank: 'tank', tarp: 'tarp', pond: 'pond' };
-  var KIND_PLURAL = {
+  var KIND_PLURAL = EN ? {
+    pool: ['pool', 'pools'], tank: ['water tank or small pool', 'water tanks or small pools'], water_tank: ['water tank', 'water tanks'],
+    tarp: ['tarp or plastic cover', 'tarps or plastic covers'], pond: ['pond', 'ponds'], tyres: ['tire shop', 'tire shops'], scrap_yard: ['scrapyard', 'scrapyards'],
+    recycling: ['recycling or waste depot', 'recycling or waste depots'], cemetery: ['cemetery', 'cemeteries'], landfill: ['mapped waste area', 'mapped waste areas'],
+    construction: ['possible construction site', 'possible construction sites'], brownfield: ['vacant lot', 'vacant lots'], car_repair: ['auto repair shop', 'auto repair shops']
+  } : {
     pool: ['piscina', 'piscinas'], tank: ["caixa-d'água ou piscina pequena", "caixas-d'água ou piscinas pequenas"], water_tank: ["caixa-d'água", "caixas-d'água"],
     tarp: ['lona ou cobertura plástica', 'lonas ou coberturas plásticas'], pond: ['lagoa', 'lagoas'], tyres: ['borracharia', 'borracharias'], scrap_yard: ['ferro-velho', 'ferros-velhos'],
     recycling: ['depósito de reciclagem ou resíduos', 'depósitos de reciclagem ou resíduos'], cemetery: ['cemitério', 'cemitérios'], landfill: ['área de resíduos mapeada', 'áreas de resíduos mapeadas'],
@@ -129,8 +157,8 @@
   function kindIcon(k) { return KIND_ICON[k] || 'spot'; }
   // Map layers and result lists: what the image shows, and the places a register lists.
   var GROUPS = [
-    { key: 'pool', label: 'Piscinas' }, { key: 'tank', label: "Caixas-d'água" }, { key: 'pond', label: 'Lagoas' },
-    { key: 'tarp', label: 'Lonas' }, { key: 'strategic', label: 'Lugares listados' }
+    { key: 'pool', label: T('Piscinas', 'Pools') }, { key: 'tank', label: T("Caixas-d'água", 'Water tanks') }, { key: 'pond', label: T('Lagoas', 'Ponds') },
+    { key: 'tarp', label: T('Lonas', 'Tarps') }, { key: 'strategic', label: T('Lugares listados', 'Listed places') }
   ];
   function groupOf(s) {
     if (s.group) return s.group;
@@ -248,7 +276,7 @@
     if (!ids || ids.length !== rt.streets.length) return;
     ids.forEach(function (id, i) { if (byId[id] && rt.streets[i]) byId[id].street = rt.streets[i].name; });
   }
-  function streetOf(s) { return s.addr ? 'Endereço aproximado: ' + s.addr : s.street ? 'Rua mais próxima: ' + s.street : ''; }
+  function streetOf(s) { return s.addr ? T('Endereço aproximado: ', 'Approximate address: ') + s.addr : s.street ? T('Rua mais próxima: ', 'Nearest street: ') + s.street : ''; }
   function nearOf(s) { return s.addr || s.street || ''; }
   // An approximate street address (street and number) for a place, asked of the scanner the first time its card
   // or sheet shows. The scanner answers only when it has a geocoding key; without one the street name stays.
@@ -333,11 +361,13 @@
       o.dist_m = Math.round(Math.hypot(o.mx, o.my));
       o.bearing = bearing(o.mx, o.my);
       o.sweep = o.bearing;                        // the sweep turns around your spot
+      // the text a person reads, in the page's language (tr: demo/en.js; the scan's own fields stay as they came)
+      o.label = trd(s.label); o.fix = trd(s.fix); o.how = trd(s.how); o.src = trd(s.src);
       var q = s.check.indexOf('?');
-      if (q > -1) { o.q = s.check.slice(0, q + 1); o.why = s.check.slice(q + 1).trim(); }
-      else { o.q = QUESTION[s.kind] || 'Tem água parada ali?'; o.why = s.check; }
+      if (q > -1) { o.q = trd(s.check.slice(0, q + 1)); o.why = trd(s.check.slice(q + 1).trim()); }
+      else { o.q = QUESTION[s.kind] || T('Tem água parada ali?', 'Is water standing there?'); o.why = trd(s.check); }
       o.group = groupOf(s);
-      if (o.group === 'strategic' && s.how) o.why = s.how + ' ' + o.why;
+      if (o.group === 'strategic' && s.how) o.why = o.how + ' ' + o.why;
       return o;
     }).filter(function (o) { return o.dist_m <= VIEW_R; });   // the scan reaches a bit past your circle
     byId = {};
@@ -360,16 +390,18 @@
     renderGroupChips();
     setAttrib();
   }
+  // The aerial image's day, as data.js or the scanner wrote it ("25 dez 2025"), or from its ISO day
+  function imgDate(im) { return im.date_label ? trd(im.date_label) : fmtDate(im.date); }
   function imageLine() {
     var im = D && D.image;
     if (!im || !im.date) return '';
-    return 'Imagem aérea ' + (im.date_label || fmtDate(im.date)) + ' · ' + (im.source || 'Esri World Imagery');
+    return T('Imagem aérea ', 'Aerial image ') + imgDate(im) + ' · ' + (im.source || 'Esri World Imagery');
   }
   function attribText() {
     var im = D && D.image;
-    if (S && baseNow() === 'street') return GOOGLE ? 'Dados do mapa © ' + new Date().getFullYear() + ' Google' : 'Mapa © colaboradores do OpenStreetMap';
-    return 'Imagens: ' + (im && im.source ? im.source + (im.date ? ', ' + (im.date_label || fmtDate(im.date)) : '') : 'Esri World Imagery') +
-      (GOOGLE ? ' · Ruas © ' + new Date().getFullYear() + ' Google' : ' · Nomes de ruas: Esri') + ' · Dados do mapa © colaboradores do OpenStreetMap';
+    if (S && baseNow() === 'street') return GOOGLE ? T('Dados do mapa © ', 'Map data © ') + new Date().getFullYear() + ' Google' : T('Mapa © colaboradores do OpenStreetMap', 'Map © OpenStreetMap contributors');
+    return T('Imagens: ', 'Imagery: ') + (im && im.source ? im.source + (im.date ? ', ' + imgDate(im) : '') : 'Esri World Imagery') +
+      (GOOGLE ? T(' · Ruas © ', ' · Streets © ') + new Date().getFullYear() + ' Google' : T(' · Nomes de ruas: Esri', ' · Street names: Esri')) + T(' · Dados do mapa © colaboradores do OpenStreetMap', ' · Map data © OpenStreetMap contributors');
   }
   // The start screen draws its own copy of the credit: the map's sits under the screen's dark gradient there
   function setAttrib() { var t = attribText(); $$('.attrib, .entry-attrib').forEach(function (e) { e.textContent = t; }); }
@@ -420,15 +452,16 @@
     S.mineDone = {}; S.reported = false; S.scanned = false; S.cap = STEP;
     Object.keys(cardEls).forEach(function (k) { cardEls[k].remove(); delete cardEls[k]; });
   }
-  function placeName() { return D && D.place && D.place.name ? D.place.name : 'Sua região'; }
+  // tr: the scanner names a spot with no place name "Esta área"
+  function placeName() { return D && D.place && D.place.name ? tr(D.place.name) : T('Sua região', 'Your area'); }
   function placeFull() {
     var p = D && D.place;
-    if (!p) return 'Sua região';
+    if (!p) return T('Sua região', 'Your area');
     var tail = [p.city, p.state].filter(Boolean).join(', ');
-    return p.name + (tail && tail.indexOf(p.name) !== 0 ? ' · ' + tail : '');
+    return tr(p.name) + (tail && tail.indexOf(p.name) !== 0 ? ' · ' + tail : '');
   }
   function placeTexts() {
-    $('#resultEyebrow').textContent = placeName() + ' · 500 m em volta do seu ponto';
+    $('#resultEyebrow').textContent = placeName() + T(' · 500 m em volta do seu ponto', ' · 500 m around your spot');
     syncExampleLabel();
   }
   // The bundled example is a stored scan, not one made now: while it is open its screens say what each of its two
@@ -439,35 +472,36 @@
   function exampleDates() {
     var b = exampleBuilt(), im = (D && D.image) || {};
     if (!b) return '';
-    var img = im.date_label || (im.date ? fmtDate(im.date) : '');
+    var img = im.date_label || im.date ? imgDate(im) : '';
+    if (EN) return 'scanned ' + fmtDate(b) + (img ? ' · image from ' + img : '');
     return 'varredura de ' + fmtDate(b) + (img ? ' · imagem de ' + img : '');
   }
   function exampleLabel() {
     var t = exampleDates(), p = (D && D.place) || {};
     if (!t) return '';
-    var city = CITY_SHORT[p.city] || p.city;
-    return 'Exemplo' + (p.name ? ' de ' + p.name + (city ? ', ' + city : '') : '') + ' · ' + t;
+    var city = EN ? p.city : CITY_SHORT[p.city] || p.city;
+    return T('Exemplo', 'Example') + (p.name ? T(' de ', ': ') + p.name + (city ? ', ' + city : '') : '') + ' · ' + t;
   }
   function syncExampleLabel() {
     var t = exampleLabel();
     $$('[data-ex-label]').forEach(function (el) { el.textContent = t; el.hidden = !t; });
   }
   // The day a plan or a report is about: the example's day, or today for a scan made now
-  function planDay() { var t = exampleDates(); return t ? 'exemplo · ' + t : today(); }
+  function planDay() { var t = exampleDates(); return t ? T('exemplo · ', 'example · ') + t : today(); }
 
   /* ---------- Decisions ---------- */
   var DEFS = {
     resident: [
-      { key: 'mine', label: 'É meu, vou checar', short: 'Meu', done: 'Para você checar', icon: 'house', dir: 'right', keys: ['ArrowRight', 'm', '1'], tier: 'primary' },
-      { key: 'report', label: 'Não é meu, vou avisar', short: 'Avisar', done: 'Para avisar', icon: 'flag', dir: 'left', keys: ['ArrowLeft', 'r', '2'], tier: 'primary' },
-      { key: 'notsite', label: 'Não é criadouro', short: 'Descartado', done: 'Não é criadouro', icon: 'slash', dir: 'up', keys: ['ArrowUp', 'n', '3'], tier: 'secondary' },
-      { key: 'skip', label: 'Pular', short: 'Pular', done: 'Pulado', icon: 'later', dir: 'down', keys: ['ArrowDown', 's', '4'], tier: 'secondary' }
+      { key: 'mine', label: T('É meu, vou checar', "It's mine, I'll check"), short: T('Meu', 'Mine'), done: T('Para você checar', 'For you to check'), icon: 'house', dir: 'right', keys: ['ArrowRight', 'm', '1'], tier: 'primary' },
+      { key: 'report', label: T('Não é meu, vou avisar', "Not mine, I'll report it"), short: T('Avisar', 'Report'), done: T('Para avisar', 'To report'), icon: 'flag', dir: 'left', keys: ['ArrowLeft', 'r', '2'], tier: 'primary' },
+      { key: 'notsite', label: T('Não é criadouro', 'Not a site'), short: T('Descartado', 'Dismissed'), done: T('Não é criadouro', 'Not a breeding site'), icon: 'slash', dir: 'up', keys: ['ArrowUp', 'n', '3'], tier: 'secondary' },
+      { key: 'skip', label: T('Pular', 'Skip'), short: T('Pular', 'Skip'), done: T('Pulado', 'Skipped'), icon: 'later', dir: 'down', keys: ['ArrowDown', 's', '4'], tier: 'secondary' }
     ],
     agent: [
-      { key: 'visited', label: 'Visitado', short: 'Visitado', done: 'Visitado', icon: 'eye', dir: 'right', keys: ['ArrowRight', 'v', '1'], tier: 'primary' },
-      { key: 'treated', label: 'Tratado', short: 'Tratado', done: 'Tratado', icon: 'treated', dir: 'down', keys: ['ArrowDown', 't', '2'], tier: 'primary' },
-      { key: 'nobody', label: 'Casa fechada', short: 'Fechada', done: 'Casa fechada', icon: 'door', dir: 'left', keys: ['ArrowLeft', 'h', '3'], tier: 'secondary' },
-      { key: 'notsite', label: 'Não é criadouro', short: 'Descartado', done: 'Não é criadouro', icon: 'slash', dir: 'up', keys: ['ArrowUp', 'n', '4'], tier: 'secondary' }
+      { key: 'visited', label: T('Visitado', 'Visited'), short: T('Visitado', 'Visited'), done: T('Visitado', 'Visited'), icon: 'eye', dir: 'right', keys: ['ArrowRight', 'v', '1'], tier: 'primary' },
+      { key: 'treated', label: T('Tratado', 'Treated'), short: T('Tratado', 'Treated'), done: T('Tratado', 'Treated'), icon: 'treated', dir: 'down', keys: ['ArrowDown', 't', '2'], tier: 'primary' },
+      { key: 'nobody', label: T('Casa fechada', 'Nobody home'), short: T('Fechada', 'Closed'), done: T('Casa fechada', 'Nobody home'), icon: 'door', dir: 'left', keys: ['ArrowLeft', 'h', '3'], tier: 'secondary' },
+      { key: 'notsite', label: T('Não é criadouro', 'Not a site'), short: T('Descartado', 'Dismissed'), done: T('Não é criadouro', 'Not a breeding site'), icon: 'slash', dir: 'up', keys: ['ArrowUp', 'n', '4'], tier: 'secondary' }
     ]
   };
   // Primary pair order on screen: the left button maps to the left swipe.
@@ -560,7 +594,7 @@
   function siteKey(s) { return s.kind + '|' + (+s.lat).toFixed(6) + '|' + (+s.lon).toFixed(6); }
   var youPin = document.createElement('div');
   youPin.className = 'you';
-  youPin.innerHTML = '<span class="you-dot"></span><span class="you-lbl">Você</span>';
+  youPin.innerHTML = '<span class="you-dot"></span><span class="you-lbl">' + T('Você', 'You') + '</span>';
   pinsEl.appendChild(youPin);
   var pickPin = $('.crosshair');
   function buildPins() {
@@ -934,7 +968,7 @@
     $$('[data-layer="' + name + '"]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(on));
       var t = $('.trait-show', b);
-      if (t) t.textContent = on ? 'No mapa · ocultar' : 'Mostrar no mapa';
+      if (t) t.textContent = on ? T('No mapa · ocultar', 'On the map · hide') : T('Mostrar no mapa', 'Show on the map');
     });
   }
   $$('[data-layer]').forEach(function (b) {
@@ -1101,7 +1135,7 @@
     S.base = b;
     var btn = $('#baseBtn');
     btn.setAttribute('aria-pressed', String(b === 'sat'));
-    $('.base-lbl', btn).textContent = b === 'street' ? 'Satélite' : 'Mapa';
+    $('.base-lbl', btn).textContent = b === 'street' ? T('Satélite', 'Satellite') : T('Mapa', 'Map');
     setAttrib();
     scheduleTiles();
   }
@@ -1183,7 +1217,7 @@
       el._ids = g[0].live ? null : ids;
       el.className = 'pack g-' + same + (g[0].live ? ' is-live' : '') + (g.length > 9 ? ' big' : '');
       el.tabIndex = g[0].live ? -1 : 0;
-      el.setAttribute('aria-label', g.length + ' lugares juntos neste ponto do mapa' + (g[0].live ? '' : ', abrir a lista'));
+      el.setAttribute('aria-label', g.length + T(' lugares juntos neste ponto do mapa', ' places together at this point on the map') + (g[0].live ? '' : T(', abrir a lista', ', open the list')));
       $('.pack-dot', el).textContent = g.length;
       el.style.transform = 'translate(' + (p.tx + x * B * p.k) + 'px,' + (p.ty + y * B * p.k) + 'px)';
       keep[key] = 1;
@@ -1207,14 +1241,14 @@
     list.forEach(function (s) { if (!c[s.kind]) order.push(s.kind); c[s.kind] = (c[s.kind] || 0) + 1; });
     packOpen = ids;
     openSheet(
-      h`<h2 id="sheetTitle">${list.length} lugares juntos</h2>` +
-      h`<p class="muted small">${order.map(function (k) { return nOf(k, c[k]); }).join(' · ')}. Aproxime o mapa para ver cada um.</p>` +
+      h`<h2 id="sheetTitle">${list.length}${T(' lugares juntos', ' places together')}</h2>` +
+      h`<p class="muted small">${order.map(function (k) { return nOf(k, c[k]); }).join(' · ')}${T('. Aproxime o mapa para ver cada um.', '. Zoom in on the map to see each one.')}</p>` +
       h`<ul class="pack-list">${list.map(function (s) {
         var d = p.dec[s.id], leg = legs[s.id];
         return raw(h`<li><button class="pk${d ? ' is-done' : ''}" data-id="${s.id}">` +
           h`<span class="pk-img" style="background-image:${cssUrl(BASE + s.crop)}"></span>` +
-          h`<span class="pk-txt"><b>${agent && leg ? 'Parada ' + leg.n + ' · ' : ''}${s.label}</b>` +
-          h`<small>${s.dist_m} m ${dirName(s.bearing)}${s.priority === 1 ? ' · checar primeiro' : ''}</small>` +
+          h`<span class="pk-txt"><b>${agent && leg ? T('Parada ', 'Stop ') + leg.n + ' · ' : ''}${s.label}</b>` +
+          h`<small>${s.dist_m} m ${dirName(s.bearing)}${s.priority === 1 ? T(' · checar primeiro', ' · check first') : ''}</small>` +
           (nearOf(s) ? h`<small>${nearOf(s)}</small>` : '') +
           (d ? h`<span class="pk-st">${icon(def(d).icon)}${def(d).done}</span>` : '') + '</span>' +
           icon('next', 'pk-go') + '</button></li>');
@@ -1233,7 +1267,7 @@
         openDetail(id);
         // the place opens in the same panel, with the way back to the list on top
         $('#sheet').classList.add('at-left');
-        sheetBody.insertAdjacentHTML('afterbegin', '<button class="pack-back">' + icon('back') + list.length + ' lugares juntos</button>');
+        sheetBody.insertAdjacentHTML('afterbegin', '<button class="pack-back">' + icon('back') + list.length + T(' lugares juntos', ' places together') + '</button>');
         $('.pack-back', sheetBody).addEventListener('click', function () { buzz(6); openPack(ids); });
       });
     });
@@ -1243,7 +1277,8 @@
   /* ---------- Where to seek care: health units near the scan, from the server's /care (OpenStreetMap) ----------
      Asked for the scan's rounded centre, as the scan itself; distances are worked out here, from the exact spot,
      which stays in the browser. The advice shown with a unit is the Health Ministry's text, verbatim (MOH). */
-  var CARE_KIND = { upa: 'UPA', ps: 'Pronto-socorro', ubs: 'Unidade básica de saúde', hospital: 'Hospital' };
+  var CARE_KIND = EN ? { upa: 'UPA (urgent care)', ps: 'Emergency room', ubs: 'Primary care clinic (UBS)', hospital: 'Hospital' }
+    : { upa: 'UPA', ps: 'Pronto-socorro', ubs: 'Unidade básica de saúde', hospital: 'Hospital' };
   var CARE_SHORT = { upa: 'UPA', ps: 'PS', ubs: 'UBS', hospital: 'H' };
   var CARE_CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 3.5h5.6v5.7h5.7v5.6h-5.7v5.7H9.2v-5.7H3.5V9.2h5.7z"/></svg>';
   var care = [], careEls = [], careReq = 0;
@@ -1259,7 +1294,7 @@
     if (!D || !D.center || !window.fetch) return;
     var my = careReq, c = D.center, url = STATIC ? 'shared/care.json' : API + '/care?lat=' + c.lat.toFixed(3) + '&lon=' + c.lon.toFixed(3);
     $('#careSec').hidden = false;
-    $('#careBox').innerHTML = '<p class="muted small">Procurando unidades de saúde por perto…</p>';
+    $('#careBox').innerHTML = '<p class="muted small">' + T('Procurando unidades de saúde por perto…', 'Looking for health facilities nearby…') + '</p>';
     // The server answers 202 while it asks OpenStreetMap in the background (it can take a minute): ask again every
     // 3 s, for up to 3 min. The public Overpass servers fail now and then (502): one fresh try, then the section stays out
     var wait = function (ms) {
@@ -1293,11 +1328,11 @@
   }
   function renderCare() {
     careEls.forEach(function (el) { el.remove(); }); careEls = [];
-    if (!care.length) { $('#careBox').innerHTML = '<p class="muted small">O OpenStreetMap não lista hospital, UPA nem unidade básica a até 3 km daqui.</p>'; return; }
+    if (!care.length) { $('#careBox').innerHTML = '<p class="muted small">' + T('O OpenStreetMap não lista hospital, UPA nem unidade básica a até 3 km daqui.', 'OpenStreetMap lists no hospital, urgent care (UPA) or primary care clinic within 3 km of here.') + '</p>'; return; }
     care.forEach(function (u) {
       var b = document.createElement('button');
       b.className = 'care k-' + u.kind;
-      b.setAttribute('aria-label', CARE_KIND[u.kind] + ': ' + u.name + ', a ' + kmTxt(u.d));
+      b.setAttribute('aria-label', CARE_KIND[u.kind] + ': ' + u.name + T(', a ', ', ') + kmTxt(u.d) + T('', ' away'));
       b.innerHTML = h`<span class="care-dot">${raw(CARE_CROSS)}</span><span class="care-lbl">${CARE_SHORT[u.kind] || ''}</span>`;
       b.addEventListener('click', function (e) { e.stopPropagation(); buzz(6); openCare(u); });
       pinsEl.appendChild(b);
@@ -1305,9 +1340,10 @@
     });
     $('#careBox').innerHTML = care.slice(0, 4).map(function (u) {
       return h`<button class="care-row" data-i="${u.i}"><span class="care-dot">${raw(CARE_CROSS)}</span>` +
-        h`<span class="care-txt"><b>${u.name}</b><small>${CARE_KIND[u.kind] || ''} · ${kmTxt(u.d)} do seu ponto</small></span>` +
+        h`<span class="care-txt"><b>${u.name}</b><small>${CARE_KIND[u.kind] || ''} · ${kmTxt(u.d)}${T(' do seu ponto', ' from your spot')}</small></span>` +
         icon('next', 'pk-go') + '</button>';
-    }).join('') + '<p class="care-src">Fonte: OpenStreetMap. Confirme se a unidade atende pelo SUS e o horário antes de ir.</p>';
+    }).join('') + '<p class="care-src">' + T('Fonte: OpenStreetMap. Confirme se a unidade atende pelo SUS e o horário antes de ir.',
+      "Source: OpenStreetMap. Check that the facility serves SUS (Brazil's public health system) patients, and its hours, before you go.") + '</p>';
     $$('.care-row', $('#careBox')).forEach(function (b) {
       b.addEventListener('click', function () {
         var u = care.filter(function (x) { return String(x.i) === b.getAttribute('data-i'); })[0];
@@ -1339,13 +1375,14 @@
     var q = MOH.quotes[0];
     openSheet(
       h`<div class="det-head"><span class="care-dot big">${raw(CARE_CROSS)}</span><div><h2 id="sheetTitle">${u.name}</h2>` +
-        h`<p class="where"><span class="where-main">${CARE_KIND[u.kind] || ''}</span> · ${kmTxt(u.d)} do seu ponto, em linha reta</p></div></div>` +
-      '<div class="det-block"><h4>' + q.t + '</h4><blockquote class="care-q">“' + q.pt + '”</blockquote>' +
+        h`<p class="where"><span class="where-main">${CARE_KIND[u.kind] || ''}</span> · ${kmTxt(u.d)}${T(' do seu ponto, em linha reta', ' from your spot, in a straight line')}</p></div></div>` +
+      '<div class="det-block"><h4>' + q.t + '</h4>' + MOH_NOTE + '<blockquote class="care-q"' + MOH_LANG + '>“' + q.pt + '”</blockquote>' +
         '<p class="care-src"><a href="' + MOH.url + '" target="_blank" rel="noopener">' + MOH.label + '</a></p></div>' +
-      '<div class="det-block"><h4>Fonte</h4><p>OpenStreetMap' + (u.pub ? ', que marca esta unidade como pública' : '') +
-        '. O mapa não informa se ela atende pelo SUS nem se está aberta agora: confirme antes de ir.</p></div>' +
-      '<div class="det-acts"><button class="act act-primary act-mine" id="careShow">' + icon('map') + 'Ver no mapa</button>' +
-        h`<a class="act act-secondary" href="https://www.google.com/maps/dir/?api=1&amp;destination=${+u.lat},${+u.lon}" target="_blank" rel="noopener">${icon('next')}Abrir rota</a></div>`,
+      '<div class="det-block"><h4>' + T('Fonte', 'Source') + '</h4><p>OpenStreetMap' + (u.pub ? T(', que marca esta unidade como pública', ', which marks this facility as public') : '') +
+        T('. O mapa não informa se ela atende pelo SUS nem se está aberta agora: confirme antes de ir.',
+          '. The map does not say whether it serves SUS (public health system) patients or whether it is open now: check before you go.') + '</p></div>' +
+      '<div class="det-acts"><button class="act act-primary act-mine" id="careShow">' + icon('map') + T('Ver no mapa', 'See on the map') + '</button>' +
+        h`<a class="act act-secondary" href="https://www.google.com/maps/dir/?api=1&amp;destination=${+u.lat},${+u.lon}" target="_blank" rel="noopener">${icon('next')}${T('Abrir rota', 'Open route')}</a></div>`,
       'sheet-care'
     );
     $('#careShow').addEventListener('click', function () {
@@ -1358,7 +1395,7 @@
 
   /* ---------- Screens ---------- */
   // Where "home" is: the landing page (the story), served at / (its canonical address). Opened from disk, its file.
-  var HOME = { href: location.protocol === 'file:' ? '../landing/index.html' : '/', label: 'Voltar à página inicial' };
+  var HOME = { href: location.protocol === 'file:' ? '../landing/index.html' : '/', label: T('Voltar à página inicial', 'Back to the home page') };
   function homeLine() { return '<p class="home-line"><a href="' + HOME.href + '">' + HOME.label + '</a></p>'; }
   var BACK = { picker: 'entry', confirm: 'entry', scan: 'confirm', result: 'entry', deck: 'result', end: 'deck' };
   var backBtn = $('#backBtn');
@@ -1471,8 +1508,8 @@
     return p;
   }
   function resumePending(p) {
-    if (p.example) chooseSpot(EXAMPLE.center, p.via || 'Exemplo', true);
-    else chooseSpot({ lat: +p.spot.lat, lon: +p.spot.lon }, p.via || 'Seu ponto');
+    if (p.example) chooseSpot(EXAMPLE.center, p.via || T('Exemplo', 'Example'), true);
+    else chooseSpot({ lat: +p.spot.lat, lon: +p.spot.lon }, p.via || T('Seu ponto', 'Your spot'));
     if (p.screen === 'scan') go('scan');
   }
 
@@ -1481,7 +1518,7 @@
     // The pin starts on the current spot; it is placed at once so it travels with the map, not from a corner.
     picker: function () { dropPick(YOU.x, YOU.y); },
     confirm: function (prev, opt) {
-      $('#confirmVia').textContent = opt.via || 'Seu ponto';
+      $('#confirmVia').textContent = opt.via || T('Seu ponto', 'Your spot');
       app.classList.remove('pin-drop'); void app.offsetWidth; app.classList.add('pin-drop');
     },
     scan: function () { startScan(); },
@@ -1512,14 +1549,14 @@
       // The scanner only works in Brazil and on land (the server refuses too): say so before the scan starts
       var c = d.center, w = p && p.where;
       if (c && (c.lat < -33.8 || c.lat > 5.3 || c.lon < -74.1 || c.lon > -34.7)) w = 'abroad';
-      var warn = w === 'abroad' ? 'Este ponto fica fora do Brasil. O Radar Dengue só faz a varredura de lugares no Brasil.'
-        : w === 'sea' ? 'Este ponto parece estar no mar ou em água aberta. Mova o marcador para a terra.' : '';
+      var warn = w === 'abroad' ? T('Este ponto fica fora do Brasil. O Radar Dengue só faz a varredura de lugares no Brasil.', 'This spot is outside Brazil. Radar Dengue only scans places in Brazil.')
+        : w === 'sea' ? T('Este ponto parece estar no mar ou em água aberta. Mova o marcador para a terra.', 'This spot seems to be at sea or on open water. Move the marker onto land.') : '';
       $('#confirmWarn').textContent = warn;
       $('#confirmWarn').hidden = !warn;
       $('#confirmGo').disabled = !!warn;
       el.innerHTML = '';
       var b = document.createElement('b');
-      b.textContent = p ? p.name : 'Buscando o lugar…';
+      b.textContent = p ? tr(p.name) : T('Buscando o lugar…', 'Finding the place…');
       el.appendChild(b);
       if (tail && tail.indexOf(p.name) !== 0) el.appendChild(document.createTextNode(' · ' + tail));
     };
@@ -1531,35 +1568,35 @@
       .then(function (p) {
         if (my !== placeReq) return;
         if (d.place) { if (p && p.where) { d.place.where = p.where; paint(); } return; }
-        d.place = p && p.name ? p : { name: 'Sua região', city: '', state: '' };
+        d.place = p && p.name ? p : { name: T('Sua região', 'Your area'), city: '', state: '' };
         paint(); placeTexts();
       })
-      .catch(function () { if (my === placeReq) { d.place = { name: 'Sua região', city: '', state: '' }; paint(); } });
+      .catch(function () { if (my === placeReq) { d.place = { name: T('Sua região', 'Your area'), city: '', state: '' }; paint(); } });
   }
 
   var useLoc = $('#useLoc'), locReq = 0;
   function resetEntry() {
     locReq++;
     useLoc.classList.remove('is-busy'); useLoc.disabled = false;
-    $('.lbl', useLoc).textContent = 'Usar minha localização';
+    $('.lbl', useLoc).textContent = T('Usar minha localização', 'Use my location');
   }
   useLoc.addEventListener('click', function () {
     if (useLoc.classList.contains('is-busy')) return;
     if (STATIC) { openLiveNote(); return; }
-    if (!navigator.geolocation) { toast('A localização não está disponível aqui. Digite um endereço.'); return; }
+    if (!navigator.geolocation) { toast(T('A localização não está disponível aqui. Digite um endereço.', 'Location is not available here. Type an address.')); return; }
     buzz(8);
     useLoc.classList.add('is-busy');
-    $('.lbl', useLoc).textContent = 'Localizando você…';
+    $('.lbl', useLoc).textContent = T('Localizando você…', 'Finding you…');
     var my = ++locReq;
     navigator.geolocation.getCurrentPosition(function (pos) {
       if (my !== locReq || S.screen !== 'entry') return;
       resetEntry();
-      chooseSpot({ lat: pos.coords.latitude, lon: pos.coords.longitude }, 'Achamos você');
+      chooseSpot({ lat: pos.coords.latitude, lon: pos.coords.longitude }, T('Achamos você', 'We found you'));
     }, function (err) {
       if (my !== locReq) return;
       resetEntry();
       if (err.code === 1) openLocNote();
-      else toast('Não foi possível localizar você. Digite um endereço ou toque no mapa.');
+      else toast(T('Não foi possível localizar você. Digite um endereço ou toque no mapa.', 'Could not find your location. Type an address or tap the map.'));
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   });
 
@@ -1568,7 +1605,8 @@
   // "denied" at once and shows no prompt. So say where to turn it on, for this kind of device. 30 Nov 2026:
   // the owner's iPhone had Safari Websites on Never and only ever got "A localização está bloqueada".
   var locNote = $('#locNote');
-  function locSteps() {
+  function locSteps() { return EN ? locStepsEn() : locStepsPt(); }
+  function locStepsPt() {
     var ua = navigator.userAgent;
     var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
     var site = 'no botão à esquerda do endereço';
@@ -1613,6 +1651,54 @@
       steps: ['Clique no ícone à esquerda do endereço e permita a <b>localização</b> para este site.',
         'No Mac, confira também <b>Ajustes do Sistema</b> › <b>Privacidade e Segurança</b> › <b>Serviços de Localização</b>, ligado para o seu navegador.',
         'Volte aqui e clique em <b>Tentar de novo</b>.'],
+      alt: ''
+    };
+  }
+  function locStepsEn() {
+    var ua = navigator.userAgent;
+    var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var site = 'the button to the left of the address';
+    if (ios) {
+      var app = /CriOS/.test(ua) ? 'Chrome' : /FxiOS/.test(ua) ? 'Firefox' : /EdgiOS/.test(ua) ? 'Edge' : '';
+      var safari = !app && /Safari\//.test(ua);   // in-app browsers (Instagram, Facebook...) have no Safari/ token
+      var where = 'Open the iPhone <b>Settings</b> › <b>Privacy &amp; Security</b> › <b>Location Services</b> and check that they are on.';
+      if (safari) return {
+        steps: [where,
+          'On the same screen, tap <b>Safari Websites</b> and pick any option other than <b>Never</b>.',
+          'Come back here and tap <b>Try again</b>. Safari will ask; tap <b>Allow</b>.'],
+        alt: 'Was it on already? Tap ' + site + ' › <b>Website Settings</b> › <b>Location</b> › <b>Ask</b>.'
+      };
+      if (app) return {
+        steps: [where,
+          'On the same screen, tap <b>' + app + '</b> and pick any option other than <b>Never</b>.',
+          'Come back here and tap <b>Try again</b>.'],
+        alt: ''
+      };
+      return {
+        steps: ['This link opened inside another app, which does not allow location.',
+          'Tap the app\'s menu (<b>⋯</b> or <b>↗</b>) and choose <b>Open in Safari</b>.',
+          'In Safari, tap <b>Use my location</b> again.'],
+        alt: '', inApp: true
+      };
+    }
+    if (/Android/.test(ua)) {
+      if (/; wv\)/.test(ua)) return {
+        steps: ['This link opened inside another app, which does not allow location.',
+          'Tap the app\'s menu (<b>⋮</b>) and choose <b>Open in browser</b> or <b>Open in Chrome</b>.',
+          'In the browser, tap <b>Use my location</b> again.'],
+        alt: '', inApp: true
+      };
+      return {
+        steps: ['Tap the icon to the left of the address › <b>Permissions</b> › <b>Location</b> and choose <b>Allow</b>.',
+          'Check that the phone\'s location is on: swipe down from the top bar and turn on <b>Location</b>.',
+          'Come back here and tap <b>Try again</b>.'],
+        alt: ''
+      };
+    }
+    return {
+      steps: ['Click the icon to the left of the address and allow <b>location</b> for this site.',
+        'On a Mac, also check <b>System Settings</b> › <b>Privacy &amp; Security</b> › <b>Location Services</b>, on for your browser.',
+        'Come back here and click <b>Try again</b>.'],
       alt: ''
     };
   }
@@ -1712,7 +1798,7 @@
   }
   function renderAddr() {
     if (addrRes.length) { showAddr(); return; }
-    if (addrInput.value.trim().length < 3) addrTip('Digite uma rua, um lugar ou um bairro');
+    if (addrInput.value.trim().length < 3) addrTip(T('Digite uma rua, um lugar ou um bairro', 'Type a street, a place or a neighborhood'));
   }
   function showAddr() {
     var q = addrInput.value.trim();
@@ -1742,7 +1828,7 @@
     if (addrAbort) { addrAbort.abort(); addrAbort = null; }
     if (q.length < 3) { addrRes = []; renderAddr(); return; }
     var run = function () {
-      if (!addrRes.length) addrTip('Buscando…', 'searching');
+      if (!addrRes.length) addrTip(T('Buscando…', 'Searching…'), 'searching');
       addrAbort = window.AbortController ? new AbortController() : null;
       fetch(API + '/suggest?q=' + encodeURIComponent(q) + addrBias() + '&s=' + addrSession, addrAbort ? { signal: addrAbort.signal } : undefined)
         .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
@@ -1750,13 +1836,13 @@
           if (my !== addrReq) return;
           addrDown = false;
           if (gotAddr(q, b.results || [])) return;
-          if (addrRes.length) showAddr(); else addrTip('Nada encontrado. Tente incluir a cidade.');
+          if (addrRes.length) showAddr(); else addrTip(T('Nada encontrado. Tente incluir a cidade.', 'Nothing found. Try adding the city.'));
         })
         .catch(function (e) {
           if (my !== addrReq || (e && e.name === 'AbortError')) return;
           addrDown = true; addrRes = []; addrQ = '';
           if (addrPickFirst) { searchAddr(); return; }
-          addrTip('Sugestões indisponíveis. Aperte Enter para buscar ou toque no mapa.');
+          addrTip(T('Sugestões indisponíveis. Aperte Enter para buscar ou toque no mapa.', 'Suggestions unavailable. Press Enter to search or tap the map.'));
         });
     };
     if (now) run(); else addrT = setTimeout(run, SUGGEST_MS);
@@ -1764,29 +1850,29 @@
   // Fallback when Photon does not answer: Nominatim, on Enter only (its policy rules out search-as-you-type).
   function searchAddr() {
     var q = addrInput.value.trim(), my = ++addrReq;
-    if (q.length < 3) { addrTip('Digite um pouco mais'); return; }
-    addrTip('Buscando…', 'searching');
+    if (q.length < 3) { addrTip(T('Digite um pouco mais', 'Type a little more')); return; }
+    addrTip(T('Buscando…', 'Searching…'), 'searching');
     fetch(API + '/geocode?q=' + encodeURIComponent(q))
       .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
       .then(function (b) {
         if (my !== addrReq) return;
         if (gotAddr(q, (b.results || []).map(function (r) { r.kind = 'address'; return r; }))) return;
-        if (addrRes.length) showAddr(); else addrTip('Nada encontrado. Tente uma rua e uma cidade.');
+        if (addrRes.length) showAddr(); else addrTip(T('Nada encontrado. Tente uma rua e uma cidade.', 'Nothing found. Try a street and a city.'));
       })
-      .catch(function () { if (my === addrReq) addrTip('A busca não está disponível. Toque no mapa.'); });
+      .catch(function () { if (my === addrReq) addrTip(T('A busca não está disponível. Toque no mapa.', 'Search is not available. Tap the map.')); });
   }
   function pickAddr(i) {
     var r = addrRes[i];
     if (!r || addrStale()) return;   // a result for older text: never jump to the wrong place
     buzz(8); closeAddr(); addrInput.blur();
-    var via = r.kind === 'place' ? r.main : 'Endereço encontrado';
+    var via = r.kind === 'place' ? r.main : T('Endereço encontrado', 'Address found');
     if (r.lat != null) { chooseSpot(r, via); return; }
     var my = ++addrPicking, s = addrSession;
     addrSession = newSession();   // the pick ends this session; the next search starts a new one
     fetch(API + '/pick?id=' + encodeURIComponent(r.id) + '&s=' + s)
       .then(function (x) { return x.ok ? x.json() : Promise.reject(x.status); })
       .then(function (p) { if (my === addrPicking) chooseSpot({ lat: p.lat, lon: p.lon }, via); })
-      .catch(function () { if (my === addrPicking) toast('Não foi possível abrir esse lugar. Tente outro resultado ou toque no mapa.'); });
+      .catch(function () { if (my === addrPicking) toast(T('Não foi possível abrir esse lugar. Tente outro resultado ou toque no mapa.', 'Could not open that place. Try another result or tap the map.')); });
   }
   function hiAddr(nx) {
     var opts = $$('.addr-opt', addrList);
@@ -1806,7 +1892,7 @@
       e.preventDefault();
       var hi = $('.addr-opt.is-hi', addrList);
       if (addrStale() || !addrRes.length) {
-        if (addrInput.value.trim().length < 3) { addrTip('Digite um pouco mais'); return; }
+        if (addrInput.value.trim().length < 3) { addrTip(T('Digite um pouco mais', 'Type a little more')); return; }
         addrPickFirst = true;            // search the text as it is now, then take the first result
         if (addrDown) searchAddr(); else suggestAddr(true);
       }
@@ -1822,7 +1908,7 @@
     if (e.key === 'Escape') { closeAddr(); addrInput.blur(); }
   });
   $('#pickMap').addEventListener('click', function () { buzz(6); go('picker'); });
-  function useExample() { chooseSpot(EXAMPLE.center, 'Exemplo', true); }
+  function useExample() { chooseSpot(EXAMPLE.center, T('Exemplo', 'Example'), true); }
   $('#tryExample').addEventListener('click', function () { buzz(8); useExample(); });
   // Below the start screen's fold: scrolled to in place, so the hash (which names the screens) is left alone
   $('.entry-more-link').addEventListener('click', function (e) {
@@ -1832,20 +1918,20 @@
   $('#pickGo').addEventListener('click', function () {
     buzz(8);
     var p = S.pick || { x: S.cam.cx, y: S.cam.cy };
-    chooseSpot(fromWorld(p.x, p.y), 'Sua escolha');
+    chooseSpot(fromWorld(p.x, p.y), T('Sua escolha', 'Your choice'));
   });
   $('#confirmMove').addEventListener('click', function () { go('picker'); });
   $('#confirmGo').addEventListener('click', function () { buzz(10); go('scan'); });
 
   /* ---------- Scan ---------- */
   var STAGES = [
-    { key: 'image', label: 'Baixando a imagem aérea' },
-    { key: 'pool', label: "Procurando piscinas e caixas-d'água" },
-    { key: 'pond', label: 'Checando lagoas na última passagem do Sentinel-2' },
-    { key: 'osm', label: 'Listando borracharias, oficinas e ferros-velhos' },
-    { key: 'heat', label: 'Medindo o calor da superfície' },
-    { key: 'low', label: 'Mapeando terreno baixo perto de córregos' },
-    { key: 'build', label: 'Preparando o mapa e as fotos' }
+    { key: 'image', label: T('Baixando a imagem aérea', 'Downloading the aerial image') },
+    { key: 'pool', label: T("Procurando piscinas e caixas-d'água", 'Looking for pools and water tanks') },
+    { key: 'pond', label: T('Checando lagoas na última passagem do Sentinel-2', 'Checking ponds in the latest Sentinel-2 pass') },
+    { key: 'osm', label: T('Listando borracharias, oficinas e ferros-velhos', 'Listing tire shops, auto repair shops and scrapyards') },
+    { key: 'heat', label: T('Medindo o calor da superfície', 'Measuring surface heat') },
+    { key: 'low', label: T('Mapeando terreno baixo perto de córregos', 'Mapping low ground near streams') },
+    { key: 'build', label: T('Preparando o mapa e as fotos', 'Preparing the map and the photos') }
   ];
   var STAGE_MS = { image: 1400, pool: 2800, tarp: 2600, pond: 900, osm: 900, heat: 1200, low: 1200 };
   var STAGE_EXP = { image: 60, pool: 90, tarp: 3, pond: 25, osm: 30, heat: 70, low: 50, build: 5 };   // seconds, cold scan
@@ -1854,35 +1940,36 @@
   function kindCounts() { var c = {}; sites.forEach(function (s) { c[s.kind] = (c[s.kind] || 0) + 1; }); return c; }
   function nOf(k, n) { return n + ' ' + plural(k, n); }
   var STAGE_RESULT = {
-    image: function () { return D.image.date ? 'Imagem de ' + fmtDate(D.image.date) : 'Pronto'; },
+    image: function () { return D.image.date ? T('Imagem de ', 'Image from ') + fmtDate(D.image.date) : T('Pronto', 'Done'); },
     pool: function (c) { c = c || kindCounts(); return nOf('pool', c.pool || 0) + ' · ' + nOf(c.tank ? 'tank' : 'water_tank', (c.tank || 0) + (c.water_tank || 0)); },
     tarp: function () { return nOf('tarp', kindCounts().tarp || 0); },
     pond: function () {
       var n = kindCounts().pond || 0;
       if (n) return nOf('pond', n);
       var src = D.sources || {};
-      return src.sentinel2_error ? 'Indisponível' : src.sentinel2_note ? 'Sem passagem limpa' : 'Nenhuma encontrada';
+      return src.sentinel2_error ? T('Indisponível', 'Unavailable') : src.sentinel2_note ? T('Sem passagem limpa', 'No clear pass') : T('Nenhuma encontrada', 'None found');
     },
     osm: function () {
       var n = groupCounts().strategic || 0;
       var src = D.sources || {};
-      if (n) return n + (n === 1 ? ' lugar listado' : ' lugares listados');
-      if (src.osm_error && src.places_error) return 'Não checado: nenhuma fonte respondeu';
-      if (src.osm_error) return 'Não checado: o OpenStreetMap não respondeu';
-      return 'Nenhum por perto';
+      if (n) return n + (n === 1 ? T(' lugar listado', ' listed place') : T(' lugares listados', ' listed places'));
+      if (src.osm_error && src.places_error) return T('Não checado: nenhuma fonte respondeu', 'Not checked: no source answered');
+      if (src.osm_error) return T('Não checado: o OpenStreetMap não respondeu', 'Not checked: OpenStreetMap did not answer');
+      return T('Nenhum por perto', 'None nearby');
     },
-    heat: function () { var h = D.context && D.context.heat_anom_c; return h == null ? 'Sem passagem limpa' : signedC(h); },
-    low: function () { var l = D.context && D.context.low_ground_share; return l == null ? 'Indisponível' : Math.round(l * 100) + '% da área construída'; },
-    build: function () { return 'Pronto'; }
+    heat: function () { var h = D.context && D.context.heat_anom_c; return h == null ? T('Sem passagem limpa', 'No clear pass') : signedC(h); },
+    low: function () { var l = D.context && D.context.low_ground_share; return l == null ? T('Indisponível', 'Unavailable') : Math.round(l * 100) + T('% da área construída', '% of the built-up area'); },
+    build: function () { return T('Pronto', 'Done'); }
   };
   function signedC(h) { return (h > 0.05 ? '+' : h < -0.05 ? '−' : '') + dec(Math.abs(h), 1) + ' °C'; }
-  // A number with a decimal comma, as written in Brazil: 1.5 -> "1,5"
-  function dec(v, n) { return v.toFixed(n).replace('.', ','); }
-  // Short date, "25 dez 2025": takes an ISO day ("2025-12-25") or a Date
+  // A number with a decimal comma, as written in Brazil: 1.5 -> "1,5" (a decimal point in English)
+  function dec(v, n) { return EN ? v.toFixed(n) : v.toFixed(n).replace('.', ','); }
+  // Short date, "25 dez 2025" ("Dec 25, 2025" in English): takes an ISO day ("2025-12-25") or a Date
   var MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   function fmtDate(iso) {
     if (/^\d{4}$/.test(String(iso))) return String(iso);   // an orthophoto survey: only the year is known
     var d = iso instanceof Date ? iso : new Date(iso + 'T12:00:00');
+    if (EN) return MONTHS_EN[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
     return d.getDate() + ' ' + MESES[d.getMonth()] + ' ' + d.getFullYear();
   }
 
@@ -1897,7 +1984,7 @@
   function renderStages(list) {
     $('#stages').innerHTML = list.map(function (st) {
       return h`<li class="stage" data-k="${st.key}"><span class="st-mark" aria-hidden="true"><i></i></span>` +
-        h`<span class="st-txt"><span class="st-lbl">${st.label}</span><span class="st-sub">${st.detail || ''}</span></span>` +
+        h`<span class="st-txt"><span class="st-lbl">${tr(st.label)}</span><span class="st-sub">${trd(st.detail) || ''}</span></span>` +
         '<span class="st-res"></span><span class="st-bar"><i></i></span></li>';
     }).join('');
     return $$('#stages .stage');
@@ -1911,7 +1998,7 @@
   }
   function setFound(n) {
     $('#foundN').textContent = n;
-    $('#foundLbl').textContent = (n === 1 ? 'lugar' : 'lugares') + ' para checar até agora';
+    $('#foundLbl').textContent = n === 1 ? T('lugar para checar até agora', 'place to check so far') : T('lugares para checar até agora', 'places to check so far');
   }
   function startScan() {
     stopScan();
@@ -1951,7 +2038,7 @@
         var state = el >= seg.b ? 'done' : el >= seg.a ? 'on' : 'todo';
         if (li.getAttribute('data-s') !== state) {
           if (state === 'done') stageDone(li, seg.key); else li.setAttribute('data-s', state);
-          if (state === 'on' && i !== lastStage) { lastStage = i; say(seg.st.label); }
+          if (state === 'on' && i !== lastStage) { lastStage = i; say(tr(seg.st.label)); }
         }
         if (state === 'on') $('.st-bar i', li).style.transform = 'scaleX(' + ((el - seg.a) / (seg.b - seg.a)).toFixed(3) + ')';
       }
@@ -1978,17 +2065,17 @@
   // A finished stage shows what it found so far (from the batches); a stage past its usual time says it is
   // still working instead of a bar that stops short. Network hiccups and 5xx answers are retried with backoff.
   var LIVE_RES = {
-    image: function () { return 'Pronto'; },
+    image: function () { return T('Pronto', 'Done'); },
     pool: function (c) { return STAGE_RESULT.pool(c); },
-    pond: function (c, src) { return src['sentinel-2'] == null ? 'Indisponível' : (c.pond ? nOf('pond', c.pond) : 'Nenhuma encontrada'); },
+    pond: function (c, src) { return src['sentinel-2'] == null ? T('Indisponível', 'Unavailable') : (c.pond ? nOf('pond', c.pond) : T('Nenhuma encontrada', 'None found')); },
     osm: function (c, src) {
-      if (src.osm == null && src.places == null) return 'Não checado';
+      if (src.osm == null && src.places == null) return T('Não checado', 'Not checked');
       var n = (src.osm || 0) + (src.places || 0);
-      return n + (n === 1 ? ' lugar listado' : ' lugares listados');
+      return n + (n === 1 ? T(' lugar listado', ' listed place') : T(' lugares listados', ' listed places'));
     }
   };
   var RETRY_MS = [2000, 4000, 8000, 15000, 15000];
-  var BUSY_MSG = 'Muitas buscas agora. Tente de novo em um minuto.';
+  var BUSY_MSG = T('Muitas buscas agora. Tente de novo em um minuto.', 'Too many scans right now. Try again in a minute.');
   function clock(sec) { sec = Math.max(0, Math.floor(sec)); return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
   function liveScan() {
     var my = scanReq, c = D.center, stageEls = renderStages(STAGES), sweep = $('#sweep'), timeEl = $('#scanTime');
@@ -1996,7 +2083,7 @@
     var srvT = 0, pollT = performance.now();
     $('#scanSkip').hidden = true;
     $('#scanCancel').hidden = false;
-    timeEl.hidden = false; timeEl.textContent = '0:00 · costuma levar uns 2 min';
+    timeEl.hidden = false; timeEl.textContent = T('0:00 · costuma levar uns 2 min', '0:00 · usually takes about 2 min');
     sweep.classList.add('on', 'spin');
     scan = { live: true, batches: [] };
     function liveCounts() {
@@ -2017,7 +2104,7 @@
         var k = STAGES[j].key;
         stageEls[j].setAttribute('data-s', 'done');
         stageEls[j].classList.remove('slow');
-        $('.st-res', stageEls[j]).textContent = LIVE_RES[k] ? LIVE_RES[k](lc.kinds, lc.src) : 'Pronto';
+        $('.st-res', stageEls[j]).textContent = LIVE_RES[k] ? LIVE_RES[k](lc.kinds, lc.src) : T('Pronto', 'Done');
       }
       cur = i; curT = performance.now() - (stageS || 0) * 1000;
       stageEls[i].setAttribute('data-s', 'on');
@@ -2031,13 +2118,13 @@
       var slow = !scan.queued && t > exp * 1.5;
       if (li.classList.contains('slow') !== slow) {
         li.classList.toggle('slow', slow);
-        $('.st-res', li).textContent = slow ? 'Ainda trabalhando…' : '';
+        $('.st-res', li).textContent = slow ? T('Ainda trabalhando…', 'Still working…') : '';
       }
       $('.st-bar i', li).style.transform = 'scaleX(' + (scan.queued ? 0 : 0.92 * (1 - Math.exp(-t / exp))).toFixed(3) + ')';
       var sec = srvT + (now - pollT) / 1000, txt;
-      if (scan.lost) txt = 'Sem contato com o scanner. Tentando de novo…';
-      else if (scan.queued) txt = 'Outra varredura está em andamento' + (scan.ahead > 1 ? ' (' + scan.ahead + ' na frente)' : '') + '. A sua começa em seguida.';
-      else txt = clock(sec) + (sec > 240 ? ' · está demorando mais que o normal' : ' · costuma levar uns 2 min');
+      if (scan.lost) txt = T('Sem contato com o scanner. Tentando de novo…', 'No contact with the scanner. Trying again…');
+      else if (scan.queued) txt = T('Outra varredura está em andamento', 'Another scan is running') + (scan.ahead > 1 ? T(' (' + scan.ahead + ' na frente)', ' (' + scan.ahead + ' ahead)') : '') + T('. A sua começa em seguida.', '. Yours starts next.');
+      else txt = clock(sec) + (sec > 240 ? T(' · está demorando mais que o normal', ' · taking longer than usual') : T(' · costuma levar uns 2 min', ' · usually takes about 2 min'));
       if (txt !== lastTxt) { timeEl.textContent = txt; lastTxt = txt; }
       sweepA = (sweepA + (now - lastT) * 0.12) % 360; lastT = now;
       sweep.style.transform = 'rotate(' + sweepA + 'deg)';
@@ -2045,7 +2132,7 @@
     }
     scan.raf = requestAnimationFrame(frame);
     function retry() {
-      if (fails >= RETRY_MS.length) { failScan('Sem contato com o scanner. Confira sua conexão e tente de novo.'); return; }
+      if (fails >= RETRY_MS.length) { failScan(T('Sem contato com o scanner. Confira sua conexão e tente de novo.', 'No contact with the scanner. Check your connection and try again.')); return; }
       scan.lost = true;
       scan.poll = setTimeout(poll, RETRY_MS[fails++]);
     }
@@ -2053,7 +2140,7 @@
       fails = 0; scan.lost = false;
       var wasQueued = scan.queued;
       scan.queued = b.status === 'queued'; scan.ahead = b.ahead || 0;
-      if (scan.queued) { $('.st-res', stageEls[0]).textContent = 'Na fila'; curT = performance.now(); return; }
+      if (scan.queued) { $('.st-res', stageEls[0]).textContent = T('Na fila', 'In line'); curT = performance.now(); return; }
       if (wasQueued) $('.st-res', stageEls[0]).textContent = '';
       srvT = b.elapsed_s || 0; pollT = performance.now();
       scan.batches = b.batches || [];
@@ -2079,9 +2166,9 @@
             if (!lowRes.hidden) { scan.lowLand = function () { if (my === scanReq) landScan(b, stageEls); }; return; }
             landScan(b, stageEls); return;
           }
-          if (b && (b.status === 'error' || b.status === 'refused')) { failScan(b.message || 'A varredura falhou. Tente de novo em um minuto.'); return; }
+          if (b && (b.status === 'error' || b.status === 'refused')) { failScan(tr(b.message) || T('A varredura falhou. Tente de novo em um minuto.', 'The scan failed. Try again in a minute.')); return; }
           // 429: too many scans at once, or from this address (api/server.py, SCAN_LIMITS)
-          if (res.st === 429) { failScan((b && b.message) || BUSY_MSG); return; }
+          if (res.st === 429) { failScan(tr(b && b.message) || BUSY_MSG); return; }
           retry();   // a 5xx or a reply that is not ours: the server may be restarting
         })
         .catch(function () { if (my === scanReq && n === pollN) retry(); });
@@ -2166,7 +2253,7 @@
     STAGES.forEach(function (st, i) {
       $('.st-bar i', stageEls[i]).style.transform = '';
       var d = (D.stages || []).filter(function (x) { return x.key === st.key; })[0];
-      if (d && d.detail) $('.st-sub', stageEls[i]).textContent = d.detail;
+      if (d && d.detail) $('.st-sub', stageEls[i]).textContent = trd(d.detail);
       stageDone(stageEls[i], st.key);
     });
     // Places a live scan already showed keep their pin (no second pop); the ones the final list drops fade out.
@@ -2231,8 +2318,8 @@
     $('#scanCancel').hidden = true;
     $('#scanTime').hidden = true;
     $('#foundN').textContent = sites.length;
-    $('#foundLbl').textContent = sites.length === 1 ? 'lugar para checar' : 'lugares para checar';
-    say(sites.length + (sites.length === 1 ? ' lugar para checar' : ' lugares para checar'));
+    $('#foundLbl').textContent = sites.length === 1 ? T('lugar para checar', 'place to check') : T('lugares para checar', 'places to check');
+    say(sites.length + (sites.length === 1 ? T(' lugar para checar', ' place to check') : T(' lugares para checar', ' places to check')));
     buzz([10, 40, 10]);
     paintPins();
     loadCare();
@@ -2245,14 +2332,18 @@
   function renderResult() {
     var agent = S.persona === 'agent', n = sites.length, c = kindCounts();
     placeTexts();
-    $('#h-result').textContent = !n ? 'Nada visto de cima' : agent ? n + (n === 1 ? ' parada no seu roteiro' : ' paradas no seu roteiro') : n + (n === 1 ? ' lugar para checar' : ' lugares para checar');
+    $('#h-result').textContent = !n ? T('Nada visto de cima', 'Nothing seen from above') : agent ? n + (n === 1 ? T(' parada no seu roteiro', ' stop on your route') : T(' paradas no seu roteiro', ' stops on your route')) : n + (n === 1 ? T(' lugar para checar', ' place to check') : T(' lugares para checar', ' places to check'));
     $('#resultLede').textContent = !n
-      ? 'Nada num raio de 500 m na imagem aérea, no Sentinel-2 ou nos cadastros.'
+      ? T('Nada num raio de 500 m na imagem aérea, no Sentinel-2 ou nos cadastros.', 'Nothing within 500 m in the aerial image, in Sentinel-2 or in the registers.')
       : agent
-        ? 'Na ordem da caminhada: ' + km(routeLen) + (routeSrc === 'street' ? ' pelas ruas' : ' em linha reta') + '. Cerca de ' + nProps + (nProps === 1 ? ' imóvel' : ' imóveis') +
-          ', ' + (nDays() === 1 ? '1 dia' : nDays() + ' dias') + ' de um agente a ' + PER_DAY + ' imóveis por dia (Diretrizes Nacionais, Ministério da Saúde, 2009).'
-        : (n > STEP ? 'Comece pelos ' + STEP + ' mais perto de você. ' : 'O mais perto primeiro. ') + 'Um cartão por vez: é seu, de outra pessoa ou nem é criadouro.';
-    setResidentText($('#resultGoLbl'), n > STEP ? 'Começar pelos ' + STEP + ' mais perto' : 'Começar pelo mais perto');
+        ? EN
+          ? 'In walking order: ' + km(routeLen) + (routeSrc === 'street' ? ' along the streets' : ' in a straight line') + '. About ' + nProps + (nProps === 1 ? ' property' : ' properties') +
+            ', ' + (nDays() === 1 ? '1 day' : nDays() + ' days') + ' for one agent at ' + PER_DAY + " properties a day (National Guidelines, Brazil's Ministry of Health, 2009)."
+          : 'Na ordem da caminhada: ' + km(routeLen) + (routeSrc === 'street' ? ' pelas ruas' : ' em linha reta') + '. Cerca de ' + nProps + (nProps === 1 ? ' imóvel' : ' imóveis') +
+            ', ' + (nDays() === 1 ? '1 dia' : nDays() + ' dias') + ' de um agente a ' + PER_DAY + ' imóveis por dia (Diretrizes Nacionais, Ministério da Saúde, 2009).'
+        : (n > STEP ? T('Comece pelos ' + STEP + ' mais perto de você. ', 'Start with the ' + STEP + ' closest to you. ') : T('O mais perto primeiro. ', 'The closest first. ')) +
+          T('Um cartão por vez: é seu, de outra pessoa ou nem é criadouro.', "One card at a time: it's yours, someone else's, or not a breeding site at all.");
+    setResidentText($('#resultGoLbl'), n > STEP ? T('Começar pelos ' + STEP + ' mais perto', 'Start with the ' + STEP + ' closest') : T('Começar pelo mais perto', 'Start with the closest'));
     $('#foundGroups').innerHTML = n ? foundGroupsHTML() : '';
     renderRun();
     wantContext();
@@ -2263,11 +2354,13 @@
     if (h != null) {
       var hot = h >= 0.3, cool = h <= -0.3;
       heatBtn.classList.toggle('is-flat', !hot);
-      $('#heatName').textContent = hot ? 'Superfície mais quente' : cool ? 'Superfície mais fresca' : 'Calor da superfície';
+      $('#heatName').textContent = hot ? T('Superfície mais quente', 'Hotter surface') : cool ? T('Superfície mais fresca', 'Cooler surface') : T('Calor da superfície', 'Surface heat');
       $('#heatVal').textContent = signedC(h);
       $('#readHeat').textContent = hot
-        ? 'O chão construído aqui é mais quente que a área construída em volta. Chão mais quente está comumente associado a mais dengue.'
-        : cool ? 'O chão construído aqui é mais fresco que a área construída em volta.' : 'O chão construído aqui tem mais ou menos o mesmo calor que a área construída em volta.';
+        ? T('O chão construído aqui é mais quente que a área construída em volta. Chão mais quente está comumente associado a mais dengue.',
+            'The built ground here is hotter than the built-up area around it. Hotter ground is commonly associated with more dengue.')
+        : cool ? T('O chão construído aqui é mais fresco que a área construída em volta.', 'The built ground here is cooler than the built-up area around it.')
+          : T('O chão construído aqui tem mais ou menos o mesmo calor que a área construída em volta.', 'The built ground here is about as hot as the built-up area around it.');
       $('#srcHeat').textContent = heatSource();
     }
     lowBtn.parentNode.hidden = lowShare == null;
@@ -2275,17 +2368,18 @@
       var low = Math.round(lowShare * 100);
       $('#lowVal').textContent = low + '%';
       $('#readLow').textContent = low < 5
-        ? 'Pouco da área construída aqui fica em terreno baixo perto de córrego.'
-        : low + '% da área construída aqui fica em terreno baixo perto de córrego. Terreno baixo perto de córrego está comumente associado a mais dengue.';
+        ? T('Pouco da área construída aqui fica em terreno baixo perto de córrego.', 'Little of the built-up area here is on low ground near a stream.')
+        : low + T('% da área construída aqui fica em terreno baixo perto de córrego. Terreno baixo perto de córrego está comumente associado a mais dengue.',
+          '% of the built-up area here is on low ground near a stream. Low ground near a stream is commonly associated with more dengue.');
       $('#srcLow').textContent = LOW_SOURCE;
     }
   }
   // Sources of the two area numbers (scanner/context.py): Landsat 8/9 thermal band over the last 540 days,
   // height above the nearest stream from Copernicus DEM, built-up cells from ESA WorldCover.
-  var LOW_SOURCE = 'Copernicus DEM (altura acima do córrego) · ESA WorldCover (área construída)';
+  var LOW_SOURCE = T('Copernicus DEM (altura acima do córrego) · ESA WorldCover (área construída)', 'Copernicus DEM (height above the stream) · ESA WorldCover (built-up area)');
   function heatSource() {
     var n = D.context && D.context.landsat_scenes;
-    return 'Temperatura da superfície, Landsat 8/9' + (n ? ', ' + n + (n === 1 ? ' passagem limpa' : ' passagens limpas') + ' nos últimos 18 meses' : '');
+    return T('Temperatura da superfície, Landsat 8/9', 'Surface temperature, Landsat 8/9') + (n ? ', ' + n + (n === 1 ? T(' passagem limpa', ' clear pass') : T(' passagens limpas', ' clear passes')) + T(' nos últimos 18 meses', ' in the last 18 months') : '');
   }
   // "Ver de onde vem": the per-city numbers behind the two area traits (research/satellite/05-other-cities.md).
   // Partial Spearman rho between the trait and dengue incidence by district or bairro, at the same literacy,
@@ -2293,49 +2387,54 @@
   // where it did not hold are drawn too.
   var EVIDENCE = {
     heat: {
-      title: 'Chão mais quente, mais dengue',
-      lede: 'Comparamos o calor do chão construído de cada bairro com os casos de dengue de várias temporadas, em cinco cidades. A comparação é entre bairros de renda, tipo de moradia e população parecidos.',
-      rows: [['Recife', 0.47, '12 de 13'], ['São Paulo', 0.43, '9 de 9'], ['BH', 0.28, '7 de 7'], ['Rio', 0.27, '8 de 10'], ['Campinas', 0.12, null, 'sem sinal claro']],
+      title: T('Chão mais quente, mais dengue', 'Hotter ground, more dengue'),
+      lede: T('Comparamos o calor do chão construído de cada bairro com os casos de dengue de várias temporadas, em cinco cidades. A comparação é entre bairros de renda, tipo de moradia e população parecidos.',
+        'We compared the heat of each neighborhood’s built ground with its dengue cases over several seasons, in five cities. The comparison is between neighborhoods with similar income, housing type and population.'),
+      rows: [['Recife', 0.47, T('12 de 13', '12 of 13')], ['São Paulo', 0.43, T('9 de 9', '9 of 9')], [T('BH', 'Belo Horizonte'), 0.28, T('7 de 7', '7 of 7')], ['Rio', 0.27, T('8 de 10', '8 of 10')], ['Campinas', 0.12, null, T('sem sinal claro', 'no clear signal')]],
       seasons: true,
-      read: 'Em quatro das cinco cidades, os bairros com chão mais quente tiveram mais dengue, quase todo ano.',
-      src: 'Calor: Landsat 8/9, um verão por cidade. Casos: dados das prefeituras e do SINAN, por bairro ou distrito. Análise nossa.'
+      read: T('Em quatro das cinco cidades, os bairros com chão mais quente tiveram mais dengue, quase todo ano.', 'In four of the five cities, neighborhoods with hotter ground had more dengue, almost every year.'),
+      src: T('Calor: Landsat 8/9, um verão por cidade. Casos: dados das prefeituras e do SINAN, por bairro ou distrito. Análise nossa.',
+        'Heat: Landsat 8/9, one summer per city. Cases: city hall data and SINAN, by neighborhood or district. Our analysis.')
     },
     low: {
-      title: 'Terreno baixo perto de córrego, mais dengue',
-      lede: 'Medimos quanto da área construída de cada bairro fica pouco acima do córrego mais próximo e comparamos com os casos de dengue, em cinco cidades. A comparação é entre bairros de renda, tipo de moradia e população parecidos.',
-      rows: [['Recife', 0.25], ['BH', 0.20], ['Rio', 0.18], ['São Paulo', 0, null, 'sem sinal'], ['Campinas', 0, null, 'sem sinal']],
-      read: 'Em três das cinco cidades, bairros com mais casas em terreno baixo tiveram mais dengue. A relação é mais fraca que a do calor.',
-      src: 'Terreno: Copernicus DEM (altura acima do córrego) e ESA WorldCover. Casos: dados das prefeituras e do SINAN, por bairro ou distrito. Análise nossa.'
+      title: T('Terreno baixo perto de córrego, mais dengue', 'Low ground near a stream, more dengue'),
+      lede: T('Medimos quanto da área construída de cada bairro fica pouco acima do córrego mais próximo e comparamos com os casos de dengue, em cinco cidades. A comparação é entre bairros de renda, tipo de moradia e população parecidos.',
+        'We measured how much of each neighborhood’s built-up area sits just above the nearest stream and compared it with dengue cases, in five cities. The comparison is between neighborhoods with similar income, housing type and population.'),
+      rows: [['Recife', 0.25], [T('BH', 'Belo Horizonte'), 0.20], ['Rio', 0.18], ['São Paulo', 0, null, T('sem sinal', 'no signal')], ['Campinas', 0, null, T('sem sinal', 'no signal')]],
+      read: T('Em três das cinco cidades, bairros com mais casas em terreno baixo tiveram mais dengue. A relação é mais fraca que a do calor.',
+        'In three of the five cities, neighborhoods with more homes on low ground had more dengue. The link is weaker than heat’s.'),
+      src: T('Terreno: Copernicus DEM (altura acima do córrego) e ESA WorldCover. Casos: dados das prefeituras e do SINAN, por bairro ou distrito. Análise nossa.',
+        'Terrain: Copernicus DEM (height above the stream) and ESA WorldCover. Cases: city hall data and SINAN, by neighborhood or district. Our analysis.')
     }
   };
   function evidenceChart(k) {
     var e = EVIDENCE[k], W = 300, rowH = 30, top = 8, lx = 74, max = 0.5, bw = W - lx - 44;
     var h = top + e.rows.length * rowH + 22;
     var out = '<svg class="ev-chart ev-' + k + '" viewBox="0 0 ' + W + ' ' + h + '" role="img" aria-label="' +
-      esc(e.rows.map(function (r) { return r[0] + ': ' + (r[3] || '+' + r[1].toFixed(2).replace('.', ',')); }).join('; ')) + '">';
+      esc(e.rows.map(function (r) { return r[0] + ': ' + (r[3] || '+' + dec(r[1], 2)); }).join('; ')) + '">';
     [0, 0.25, 0.5].forEach(function (t) {
       var x = lx + t / max * bw;
       out += '<line class="ev-grid" x1="' + x + '" x2="' + x + '" y1="' + top + '" y2="' + (h - 18) + '"/>' +
-        '<text class="ev-tick" x="' + x + '" y="' + (h - 4) + '" text-anchor="middle">' + String(t).replace('.', ',') + '</text>';
+        '<text class="ev-tick" x="' + x + '" y="' + (h - 4) + '" text-anchor="middle">' + (EN ? String(t) : String(t).replace('.', ',')) + '</text>';
     });
     e.rows.forEach(function (r, i) {
       var y = top + i * rowH, weak = !!r[3], wpx = r[1] / max * bw;
       out += '<text class="ev-city" x="' + (lx - 8) + '" y="' + (y + 19) + '" text-anchor="end">' + r[0] + '</text>';
       if (wpx) out += '<rect class="ev-bar' + (weak ? ' is-weak' : '') + '" x="' + lx + '" y="' + (y + 6) + '" width="' + wpx.toFixed(1) + '" height="18" rx="4"/>';
       out += '<text class="ev-val' + (weak ? ' is-weak' : '') + '" x="' + (lx + wpx + 6) + '" y="' + (y + 19) + '">' +
-        (weak ? r[3] : '+' + r[1].toFixed(2).replace('.', ',')) + '</text>';
+        (weak ? r[3] : '+' + dec(r[1], 2)) + '</text>';
     });
     return out + '</svg>';
   }
   function openEvidence(k) {
     var e = EVIDENCE[k];
     var seasons = e.seasons ? '<ul class="ev-seasons">' + e.rows.filter(function (r) { return r[2]; }).map(function (r) {
-      return '<li><b>' + r[2] + '</b> temporadas no mesmo sentido em ' + r[0] + '</li>';
+      return '<li><b>' + r[2] + '</b>' + T(' temporadas no mesmo sentido em ', ' seasons in the same direction in ') + r[0] + '</li>';
     }).join('') + '</ul>' : '';
-    openSheet('<p class="eyebrow">De onde vem isso</p><h2 id="sheetTitle">' + e.title + '</h2>' +
+    openSheet('<p class="eyebrow">' + T('De onde vem isso', 'Where this comes from') + '</p><h2 id="sheetTitle">' + e.title + '</h2>' +
       '<p class="ev-lede">' + e.lede + '</p>' +
-      '<h3 class="ev-h">Força da relação com os casos, por cidade</h3>' + evidenceChart(k) +
-      '<p class="ev-note">0 é nenhuma relação; 1 seria uma relação perfeita. Correlação de Spearman parcial, por bairro.</p>' +
+      '<h3 class="ev-h">' + T('Força da relação com os casos, por cidade', 'Strength of the link with cases, by city') + '</h3>' + evidenceChart(k) +
+      '<p class="ev-note">' + T('0 é nenhuma relação; 1 seria uma relação perfeita. Correlação de Spearman parcial, por bairro.', '0 is no link; 1 would be a perfect link. Partial Spearman correlation, by neighborhood.') + '</p>' +
       '<p class="ev-read">' + e.read + '</p>' + seasons +
       '<p class="ev-src">' + e.src + '</p>', 'sheet-ev');
   }
@@ -2348,36 +2447,36 @@
     return KIND_ORDER.filter(function (k) { return c[k]; }).concat(Object.keys(c).filter(function (k) { return KIND_ORDER.indexOf(k) < 0; }))
       .map(function (k) { return h`<li class="kind k-${k}">${icon(kindIcon(k))}<b>${c[k]}</b><span>${plural(k, c[k])}</span></li>`; }).join('');
   }
-  var SRC_NAME = { 'pbh-atividade-economica': 'cadastro municipal de atividades econômicas (PBH)', overture: 'Overture Maps Places', osm: 'OpenStreetMap' };
+  var SRC_NAME = { 'pbh-atividade-economica': T('cadastro municipal de atividades econômicas (PBH)', 'city register of business activities (Belo Horizonte city hall)'), overture: 'Overture Maps Places', osm: 'OpenStreetMap' };
   function foundGroupsHTML() {
     var seen = sites.filter(function (s) { return s.group !== 'strategic'; });
     var listed = sites.filter(function (s) { return s.group === 'strategic'; });
     var out = '';
     if (seen.length) {
       var ponds = seen.some(function (s) { return s.group === 'pond'; });
-      out += '<div class="fg"><h3 class="sec">Vistos de cima<span class="sec-n">' + seen.length + '</span></h3>' +
-        h`<p class="fg-src">${imageLine() || 'Imagem aérea'}${ponds ? ' · lagoas do Sentinel-2' : ''}</p>` +
+      out += '<div class="fg"><h3 class="sec">' + T('Vistos de cima', 'Seen from above') + '<span class="sec-n">' + seen.length + '</span></h3>' +
+        h`<p class="fg-src">${imageLine() || T('Imagem aérea', 'Aerial image')}${ponds ? T(' · lagoas do Sentinel-2', ' · ponds from Sentinel-2') : ''}</p>` +
         '<ul class="kinds">' + kindItems(seen) + '</ul></div>';
     }
     if (listed.length) {
       var bs = {};
       listed.forEach(function (s) { bs[s.source] = (bs[s.source] || 0) + 1; });
-      out += '<div class="fg"><h3 class="sec">Listados por perto<span class="sec-n">' + listed.length + '</span></h3>' +
-        h`<p class="fg-src">Fontes: ${Object.keys(bs).map(function (k) { return bs[k] + ' do ' + (SRC_NAME[k] || k); }).join(', ')}</p>` +
+      out += '<div class="fg"><h3 class="sec">' + T('Listados por perto', 'Listed nearby') + '<span class="sec-n">' + listed.length + '</span></h3>' +
+        h`<p class="fg-src">${T('Fontes: ', 'Sources: ')}${Object.keys(bs).map(function (k) { return bs[k] + T(' do ', ' from ') + (SRC_NAME[k] || k); }).join(', ')}</p>` +
         '<ul class="kinds">' + kindItems(listed) + '</ul></div>';
     }
-    if (D.credits && D.credits.length) out += h`<p class="credits">Créditos: ${D.credits.join(' · ')}</p>`;
+    if (D.credits && D.credits.length) out += h`<p class="credits">${T('Créditos: ', 'Credits: ')}${D.credits.map(trd).join(' · ')}</p>`;
     return out;
   }
   // The run on the result screen: every step the scanner took, what it read and what came out, in the order
   // it ran. The scan screen shows the same steps going by; this is where they stay.
   var RUN_NAME = {
-    image: 'Imagem aérea', pool: "Piscinas e caixas-d'água", tarp: 'Lonas', pond: 'Lagoas',
-    osm: 'Borracharias, oficinas e ferros-velhos', heat: 'Calor da superfície', low: 'Terreno baixo perto de córregos'
+    image: T('Imagem aérea', 'Aerial image'), pool: T("Piscinas e caixas-d'água", 'Pools and water tanks'), tarp: T('Lonas', 'Tarps'), pond: T('Lagoas', 'Ponds'),
+    osm: T('Borracharias, oficinas e ferros-velhos', 'Tire shops, auto repair shops and scrapyards'), heat: T('Calor da superfície', 'Surface heat'), low: T('Terreno baixo perto de córregos', 'Low ground near streams')
   };
   var RUN_READ = {
     image: function () { return D.image.source || 'Esri World Imagery'; },
-    pond: function (st) { return 'Sentinel-2' + (st.detail ? ', passagem de ' + st.detail : ''); },
+    pond: function (st) { return 'Sentinel-2' + (st.detail ? T(', passagem de ', ', pass of ') + trd(st.detail) : ''); },
     heat: function () { return heatSource(); },
     low: function () { return LOW_SOURCE; }
   };
@@ -2385,15 +2484,15 @@
     var box = $('#runBox');
     if (!D || D.pending) { box.innerHTML = ''; return; }
     var fails = [];
-    box.innerHTML = '<h3 class="sec">O que foi analisado</h3><ol class="stages run-list">' + (D.stages || STAGES).map(function (st) {
-      var read = RUN_READ[st.key] ? RUN_READ[st.key](st) : (st.detail || '');
-      if (st.key === 'image' && st.detail) read += ' · ' + st.detail;
+    box.innerHTML = '<h3 class="sec">' + T('O que foi analisado', 'What was analyzed') + '</h3><ol class="stages run-list">' + (D.stages || STAGES).map(function (st) {
+      var read = RUN_READ[st.key] ? RUN_READ[st.key](st) : (trd(st.detail) || '');
+      if (st.key === 'image' && st.detail) read += ' · ' + trd(st.detail);
       var res = st.key === 'image' ? '' : (STAGE_RESULT[st.key] ? STAGE_RESULT[st.key]() : '');
-      var failed = /^(Não checado|Indisponível)/.test(res);
-      if (failed) fails.push(RUN_NAME[st.key] || st.label);
+      var failed = /^(Não checado|Indisponível|Not checked|Unavailable)/.test(res);
+      if (failed) fails.push(RUN_NAME[st.key] || tr(st.label));
       var cool = st.key === 'heat' && D.context && D.context.heat_anom_c < 0.3 ? ' is-cool' : '';
       return h`<li class="stage${cool}" data-k="${st.key}" data-s="${failed ? 'fail' : 'done'}"><span class="st-mark" aria-hidden="true"><i></i></span>` +
-        h`<span class="st-txt"><span class="st-lbl">${RUN_NAME[st.key] || st.label}</span><span class="st-sub">${read}</span></span>` +
+        h`<span class="st-txt"><span class="st-lbl">${RUN_NAME[st.key] || tr(st.label)}</span><span class="st-sub">${read}</span></span>` +
         h`<span class="st-res">${res}</span></li>`;
     }).join('') + '</ol><button class="text-btn run-again" id="runAgain">' + icon('play') + 'Rever a varredura</button>';
     box.innerHTML = notes() + box.innerHTML;
@@ -2405,18 +2504,19 @@
       // fresh=1: the scanner drops its cached answer for this point and scans again
       fetch(API + '/scan?lat=' + c.lat.toFixed(ROUND) + '&lon=' + c.lon.toFixed(ROUND) + '&radius=' + SCAN_R + '&fresh=1')
         .then(function (r) {
-          if (r.status === 429) return r.json().then(function (b) { toast(b.message || BUSY_MSG); }, function () { toast(BUSY_MSG); });
+          if (r.status === 429) return r.json().then(function (b) { toast(tr(b.message) || BUSY_MSG); }, function () { toast(BUSY_MSG); });
           clearData(c); go('scan');
         })
-        .catch(function () { toast('Sem contato com o scanner. Tente de novo.'); });
+        .catch(function () { toast(T('Sem contato com o scanner. Tente de novo.', 'No contact with the scanner. Try again.')); });
     });
     // A step that did not run is an error state, said before the list. (No caveat notes: owner, 17 Nov 2026.)
     function notes() {
       var out = '';
       if (fails.length) {
-        out += '<div class="note note-warn" role="status"><p><b>' + (fails.length === 1 ? 'Uma etapa não rodou.' : fails.length + ' etapas não rodaram.') + '</b> ' +
-          h`${fails.join(', ')}` + (fails.length === 1 ? ': a fonte não respondeu, então a lista não inclui esses lugares.' : ': as fontes não responderam, então a lista não inclui esses lugares.') + '</p>' +
-          (D.key ? '<button class="btn btn-outline" id="rescan">Varrer de novo</button>' : '') + '</div>';
+        out += '<div class="note note-warn" role="status"><p><b>' + (fails.length === 1 ? T('Uma etapa não rodou.', 'One step did not run.') : fails.length + T(' etapas não rodaram.', ' steps did not run.')) + '</b> ' +
+          h`${fails.join(', ')}` + (fails.length === 1 ? T(': a fonte não respondeu, então a lista não inclui esses lugares.', ': the source did not answer, so the list does not include those places.')
+            : T(': as fontes não responderam, então a lista não inclui esses lugares.', ': the sources did not answer, so the list does not include those places.')) + '</p>' +
+          (D.key ? '<button class="btn btn-outline" id="rescan">' + T('Varrer de novo', 'Scan again') + '</button>' : '') + '</div>';
       }
       return out;
     }
@@ -2424,7 +2524,12 @@
   // Two official numbers for the city and the point, each with its source and no reading of ours on top: the
   // week's dengue alert level and reported cases (InfoDengue, Fiocruz and FGV), and the rain of the last 14 days
   // (Open-Meteo). Nothing here is a forecast.
-  var INFODENGUE_COR = { 1: 'verde', 2: 'amarelo', 3: 'laranja', 4: 'vermelho' };
+  var INFODENGUE_COR = EN ? { 1: 'green', 2: 'yellow', 3: 'orange', 4: 'red' } : { 1: 'verde', 2: 'amarelo', 3: 'laranja', 4: 'vermelho' };
+  // InfoDengue's week as the scanner writes it, "48 de 2026"
+  function epiWeek(w) {
+    var m = EN && /^(\d+) de (\d{4})$/.exec(String(w));
+    return m ? 'epidemiological week ' + m[1] + ' of ' + m[2] : EN ? 'epidemiological week ' + w : 'semana epidemiológica ' + w;
+  }
   function wantContext() {
     var box = $('#ctxBox'), d = D;
     if (!box) return;
@@ -2441,16 +2546,16 @@
     if (c.dengue) {
       var g = c.dengue;
       rows += h`<li><span class="ctx-k">Dengue · ${g.city}</span><span class="ctx-v">` +
-        h`${g.level ? 'Nível ' + g.level + ' de 4' + (INFODENGUE_COR[g.level] ? ' (' + INFODENGUE_COR[g.level] + ')' : '') : 'Sem nível'}` +
-        h`${g.cases != null ? ' · ' + g.cases + (g.cases === 1 ? ' caso notificado' : ' casos notificados') + ' na semana' : ''}</span>` +
-        h`<span class="ctx-s">InfoDengue (Fiocruz e FGV), semana epidemiológica ${g.week}. Dado da cidade inteira, não deste bairro. <a href="https://info.dengue.mat.br/" target="_blank" rel="noopener">info.dengue.mat.br</a></span></li>`;
+        h`${g.level ? T('Nível ', 'Level ') + g.level + T(' de 4', ' of 4') + (INFODENGUE_COR[g.level] ? ' (' + INFODENGUE_COR[g.level] + ')' : '') : T('Sem nível', 'No level')}` +
+        h`${g.cases != null ? ' · ' + g.cases + (g.cases === 1 ? T(' caso notificado', ' reported case') : T(' casos notificados', ' reported cases')) + T(' na semana', ' in the week') : ''}</span>` +
+        h`<span class="ctx-s">${T('InfoDengue (Fiocruz e FGV), ', 'InfoDengue (Fiocruz and FGV), ')}${epiWeek(g.week)}${T('. Dado da cidade inteira, não deste bairro. ', '. Data for the whole city, not this neighborhood. ')}<a href="https://info.dengue.mat.br/" target="_blank" rel="noopener">info.dengue.mat.br</a></span></li>`;
     }
     if (c.rain) {
-      rows += h`<li><span class="ctx-k">Chuva aqui</span><span class="ctx-v">${dec(+c.rain.mm, 0)} mm nos últimos ${c.rain.days} dias` +
-        h`${c.rain.wet_days != null ? ' · ' + c.rain.wet_days + (c.rain.wet_days === 1 ? ' dia com chuva' : ' dias com chuva') : ''}</span>` +
-        h`<span class="ctx-s">Open-Meteo, até ${fmtDate(c.rain.until)}. <a href="https://open-meteo.com/" target="_blank" rel="noopener">open-meteo.com</a></span></li>`;
+      rows += h`<li><span class="ctx-k">${T('Chuva aqui', 'Rain here')}</span><span class="ctx-v">${dec(+c.rain.mm, 0)}${T(' mm nos últimos ', ' mm in the last ')}${c.rain.days}${T(' dias', ' days')}` +
+        h`${c.rain.wet_days != null ? ' · ' + c.rain.wet_days + (c.rain.wet_days === 1 ? T(' dia com chuva', ' day with rain') : T(' dias com chuva', ' days with rain')) : ''}</span>` +
+        h`<span class="ctx-s">${T('Open-Meteo, até ', 'Open-Meteo, up to ')}${fmtDate(c.rain.until)}. <a href="https://open-meteo.com/" target="_blank" rel="noopener">open-meteo.com</a></span></li>`;
     }
-    return rows ? '<h3 class="sec">Na cidade e no tempo</h3><ul class="ctx">' + rows + '</ul>' : '';
+    return rows ? '<h3 class="sec">' + T('Na cidade e no tempo', 'In the city and the weather') + '</h3><ul class="ctx">' + rows + '</ul>' : '';
   }
   function km(m) { return dec(m / 1000, 1) + ' km'; }
   function hm(min) { var h = Math.floor(min / 60), m = min % 60; return (h ? h + ' h ' : '') + (m ? m + ' min' : ''); }
@@ -2474,19 +2579,19 @@
     var agent = S.persona === 'agent', leg = legs[s.id];
     var ringPct = ringOf(s);
     var where = agent
-      ? '<span class="where-main">' + leg.line + ' m ' + dirName(leg.b) + ' ' + (leg.prev ? 'da parada ' + (leg.n - 1) : 'do ponto de partida') + '</span>' +
-        (routeSrc === 'street' && Math.round(leg.d) > leg.line + 15 ? '<span class="where-sub">' + icon('walk') + Math.round(leg.d) + ' m a pé</span>' : '') +
-        '<span class="where-sub prop">Imóvel ' + leg.prop + (nDays() > 1 ? ' · dia ' + leg.day : '') + '</span>'
-      : '<span class="where-main">' + s.dist_m + ' m ' + dirName(s.bearing) + '</span><span class="where-sub">' + icon('walk') + walkMin(s.dist_m) + ' min a pé</span>';
+      ? '<span class="where-main">' + leg.line + ' m ' + dirName(leg.b) + ' ' + (leg.prev ? T('da parada ', 'of stop ') + (leg.n - 1) : T('do ponto de partida', 'of the starting point')) + '</span>' +
+        (routeSrc === 'street' && Math.round(leg.d) > leg.line + 15 ? '<span class="where-sub">' + icon('walk') + Math.round(leg.d) + T(' m a pé', ' m on foot') + '</span>' : '') +
+        '<span class="where-sub prop">' + T('Imóvel ', 'Property ') + leg.prop + (nDays() > 1 ? T(' · dia ', ' · day ') + leg.day : '') + '</span>'
+      : '<span class="where-main">' + s.dist_m + ' m ' + dirName(s.bearing) + '</span><span class="where-sub">' + icon('walk') + walkMin(s.dist_m) + T(' min a pé', ' min walk') + '</span>';
     var prio = s.priority === 1
-      ? '<span class="prio p1"><i></i>Checar primeiro</span>'
-      : '<span class="prio p2"><i></i>Vale olhar</span>';
+      ? '<span class="prio p1"><i></i>' + T('Checar primeiro', 'Check first') + '</span>'
+      : '<span class="prio p2"><i></i>' + T('Vale olhar', 'Worth a look') + '</span>';
     return '' +
       '<div class="card-photo">' +
-        h`<img src="${safeUrl(BASE + s.crop)}" alt="Vista de perto, de cima: ${String(s.label).toLowerCase()}" draggable="false">` +
+        h`<img src="${safeUrl(BASE + s.crop)}" alt="${T('Vista de perto, de cima: ', 'Close-up view from above: ')}${String(s.label).toLowerCase()}" draggable="false">` +
         '<span class="target" style="--d:' + ringPct.toFixed(1) + '"></span>' +
         prio +
-        (agent ? '<span class="stopno">Parada ' + leg.n + '</span>' : '') +
+        (agent ? '<span class="stopno">' + T('Parada ', 'Stop ') + leg.n + '</span>' : '') +
         scaleHTML(s) +
         '<span class="stamp st-right"></span><span class="stamp st-left"></span><span class="stamp st-up"></span><span class="stamp st-down"></span>' +
       '</div>' +
@@ -2498,7 +2603,7 @@
         streetHTML(s) +
         h`<p class="q">${s.q}</p>` +
         h`<p class="why">${s.why}</p>` +
-        h`<p class="fix"><b>${agent ? 'No local' : 'Se sim'}</b>${s.fix}</p>` +
+        h`<p class="fix"><b>${agent ? T('No local', 'On site') : T('Se sim', 'If so')}</b>${s.fix}</p>` +
         (s.src ? h`<p class="card-src">${s.src}</p>` : '') +
       '</div>';
   }
@@ -2512,7 +2617,7 @@
     var agent = S.persona === 'agent', leg = legs[s.id];
     var from = agent && leg.prev ? byId[leg.prev] : null;
     var fx = from ? c + from.mx * f : c, fy = from ? c + from.my * f : c;
-    var lbl = agent ? (from ? 'Da parada ' + (leg.n - 1) : 'Da partida') : dirShort(s.bearing);
+    var lbl = agent ? (from ? T('Da parada ', 'From stop ') + (leg.n - 1) : T('Da partida', 'From start')) : dirShort(s.bearing);
     return '<div class="mini" aria-hidden="true"><svg viewBox="0 0 60 60">' +
       '<circle class="mm-ring" cx="30" cy="30" r="' + R + '"/>' +
       '<path class="mm-n" d="M30 2.5l2.4 4.2h-4.8z"/>' +
@@ -2568,7 +2673,7 @@
   }
   function cardLabel(s) {
     var agent = S.persona === 'agent';
-    return (agent ? 'Parada ' + legs[s.id].n + '. ' : '') + s.label + ', ' + s.dist_m + ' metros ' + dirName(s.bearing) + '. ' + s.q;
+    return (agent ? T('Parada ', 'Stop ') + legs[s.id].n + '. ' : '') + s.label + ', ' + s.dist_m + T(' metros ', ' meters ') + dirName(s.bearing) + '. ' + s.q;
   }
   function topCard() {
     var id = currentId();
@@ -2610,10 +2715,10 @@
     // The current card's place in the order, not done + 1: a stop decided out of turn would shift that.
     var cur = currentId(), n = cur ? shown.indexOf(cur) + 1 : total;
     var left = pending(p).length;
-    var head = agent ? 'Parada ' + n + ' de ' + total : n + ' de ' + total;
-    var txt = done >= total ? 'Concluído: ' + total + ' de ' + total
-      : (p.pass > 1 ? (left === 1 ? 'Falta 1 pulado' : 'Faltam ' + left + ' pulados')
-        : head + (done ? ' · ' + done + (agent ? (done === 1 ? ' feita' : ' feitas') : (done === 1 ? ' feito' : ' feitos')) : ''));
+    var head = agent ? T('Parada ' + n + ' de ' + total, 'Stop ' + n + ' of ' + total) : n + T(' de ', ' of ') + total;
+    var txt = done >= total ? T('Concluído: ' + total + ' de ' + total, 'Done: ' + total + ' of ' + total)
+      : (p.pass > 1 ? (left === 1 ? T('Falta 1 pulado', '1 skipped left') : T('Faltam ' + left + ' pulados', left + ' skipped left'))
+        : head + (done ? ' · ' + done + (EN ? ' done' : agent ? (done === 1 ? ' feita' : ' feitas') : (done === 1 ? ' feito' : ' feitos')) : ''));
     var h = $('#h-deck');
     h._full = txt; h._short = done < total && p.pass <= 1 ? head : txt;
     fitDeckTitle();
@@ -2672,8 +2777,8 @@
     }
     renderDeck();
     var s = byId[id];
-    toast(d.done + ' · ' + s.label, 'Desfazer', undo);
-    say(d.done + '. ' + (currentId() ? cardLabel(byId[currentId()]) : 'Tudo pronto.'));
+    toast(d.done + ' · ' + s.label, T('Desfazer', 'Undo'), undo);
+    say(d.done + '. ' + (currentId() ? cardLabel(byId[currentId()]) : T('Tudo pronto.', 'All done.')));
     if (!pending().length) {
       setTimeout(function () { if (S.screen === 'deck' && !pending().length) go('end'); }, reduced() ? 200 : 650);
     }
@@ -2711,8 +2816,8 @@
       } else el.classList.remove('returning');
     }
     renderDeck();
-    toast('Desfeito');
-    say('Desfeito. ' + cardLabel(byId[h.id]));
+    toast(T('Desfeito', 'Undone'));
+    say(T('Desfeito. ', 'Undone. ') + cardLabel(byId[h.id]));
   }
 
   /* Drag with a little physics: follow the finger, tilt, then fling or spring back.
@@ -2843,7 +2948,7 @@
     app.classList.toggle('map-open', on);
     var b = $('#viewBtn');
     b.innerHTML = icon(on ? 'cards' : 'map');
-    b.setAttribute('aria-label', on ? 'Mostrar cartões' : 'Mostrar mapa');
+    b.setAttribute('aria-label', on ? T('Mostrar cartões', 'Show cards') : T('Mostrar mapa', 'Show map'));
     if (on) { setListOpen(false); requestAnimationFrame(function () { setCam(CAM.deck()); }); }
   }
   $('#viewBtn').addEventListener('click', function () { buzz(6); setMapOpen(!S.mapOpen); });
@@ -2855,12 +2960,13 @@
     var b = $('#listBtn');
     b.innerHTML = icon(on ? 'cards' : 'list');
     b.setAttribute('aria-pressed', String(on));
-    b.setAttribute('aria-label', on ? 'Mostrar cartões' : 'Mostrar lista de visitas');
+    b.setAttribute('aria-label', on ? T('Mostrar cartões', 'Show cards') : T('Mostrar lista de visitas', 'Show the visit list'));
     if (on) { app.classList.remove('map-open'); S.mapOpen = false; $('#viewBtn').innerHTML = icon('map'); renderWorklist(); }
   }
   $('#listBtn').addEventListener('click', function () { buzz(6); setListOpen(!S.listOpen); });
 
-  var STATUS_TXT = { visited: 'Visitado', treated: 'Tratado', nobody: 'Casa fechada', notsite: 'Não é criadouro' };
+  var STATUS_TXT = EN ? { visited: 'Visited', treated: 'Treated', nobody: 'Nobody home', notsite: 'Not a breeding site' }
+    : { visited: 'Visitado', treated: 'Tratado', nobody: 'Casa fechada', notsite: 'Não é criadouro' };
   function renderWorklist() {
     if (S.persona !== 'agent') return;
     var p = S.P.agent, cur = currentId();
@@ -2870,13 +2976,13 @@
       if (nDays() > 1 && leg.day !== lastDay) {
         lastDay = leg.day;
         var first = (leg.day - 1) * PER_DAY + 1, last = Math.min(nProps, leg.day * PER_DAY);
-        head = '<li class="wl-day">Dia ' + leg.day + ' · imóveis ' + first + ' a ' + last + '</li>';
+        head = '<li class="wl-day">' + T('Dia ' + leg.day + ' · imóveis ' + first + ' a ' + last, 'Day ' + leg.day + ' · properties ' + first + ' to ' + last) + '</li>';
       }
       return head + h`<li><button class="wl${id === cur ? ' is-current' : ''}${d ? ' is-done' : ''}" data-id="${id}">` +
         '<span class="wl-n">' + leg.n + '</span>' +
         h`<span class="wl-img" style="background-image:${cssUrl(BASE + s.crop)}"></span>` +
-        h`<span class="wl-txt"><b>${s.label}</b><small>Imóvel ${leg.prop} · ${leg.line} m ${dirName(leg.b)}${leg.prev ? ' da anterior' : ' da partida'}${nearOf(s) ? ' · ' + nearOf(s) : ''}${s.priority === 1 ? ' · checar primeiro' : ''}</small></span>` +
-        '<span class="wl-st' + (d ? ' st-' + d : '') + '">' + (d ? icon(def(d, 'agent').icon) + STATUS_TXT[d] : (id === cur ? 'Próxima' : '')) + '</span>' +
+        h`<span class="wl-txt"><b>${s.label}</b><small>${T('Imóvel ', 'Property ')}${leg.prop} · ${leg.line} m ${dirName(leg.b)}${leg.prev ? T(' da anterior', ' of the previous one') : T(' da partida', ' of the start')}${nearOf(s) ? ' · ' + nearOf(s) : ''}${s.priority === 1 ? T(' · checar primeiro', ' · check first') : ''}</small></span>` +
+        '<span class="wl-st' + (d ? ' st-' + d : '') + '">' + (d ? icon(def(d, 'agent').icon) + STATUS_TXT[d] : (id === cur ? T('Próxima', 'Next') : '')) + '</span>' +
         '</button></li>';
     }).join('');
     $$('#worklist .wl').forEach(function (b) {
@@ -2926,17 +3032,17 @@
     var ringPct = ringOf(s);
     var credit = s.group === 'strategic' ? '' : (D.credits || []).filter(function (c) { return /UFMG/.test(c); })[0];
     openSheet(
-      h`<div class="det-photo"><img src="${safeUrl(BASE + s.crop)}" alt="Vista de perto, de cima"><span class="target" style="--d:${ringPct.toFixed(1)}"></span>${raw(scaleHTML(s))}</div>` +
-      h`<div class="det-head">${icon(kindIcon(s.kind), 'kind-ic g-' + s.group)}<div><h2 id="sheetTitle">${agent ? 'Parada ' + leg.n + ' · ' : ''}${s.label}</h2>` +
-        h`<p class="where"><span class="where-main">${s.dist_m} m ${dirName(s.bearing)} do seu ponto</span>${s.area_m2 ? ' · cerca de ' + Math.round(s.area_m2) + ' m²' : ''}</p></div>` +
+      h`<div class="det-photo"><img src="${safeUrl(BASE + s.crop)}" alt="${T('Vista de perto, de cima', 'Close-up view from above')}"><span class="target" style="--d:${ringPct.toFixed(1)}"></span>${raw(scaleHTML(s))}</div>` +
+      h`<div class="det-head">${icon(kindIcon(s.kind), 'kind-ic g-' + s.group)}<div><h2 id="sheetTitle">${agent ? T('Parada ', 'Stop ') + leg.n + ' · ' : ''}${s.label}</h2>` +
+        h`<p class="where"><span class="where-main">${s.dist_m} m ${dirName(s.bearing)}${T(' do seu ponto', ' of your spot')}</span>${s.area_m2 ? T(' · cerca de ', ' · about ') + Math.round(s.area_m2) + ' m²' : ''}</p></div>` +
         (d ? '<span class="det-st">' + icon(def(d).icon) + def(d).done + '</span>' : '') + '</div>' +
-      h`<div class="det-block"><h4>Checar</h4><p><b>${s.q}</b> ${s.why}</p></div>` +
-      h`<div class="det-block"><h4>Fazer</h4><p>${s.fix}</p></div>` +
+      h`<div class="det-block"><h4>${T('Checar', 'Check')}</h4><p><b>${s.q}</b> ${s.why}</p></div>` +
+      h`<div class="det-block"><h4>${T('Fazer', 'Do')}</h4><p>${s.fix}</p></div>` +
       // a listed place already says how it is known under Checar (see the site mapping), so Fonte gives only the source
-      (s.src ? h`<div class="det-block"><h4>Fonte</h4><p>${s.group === 'strategic' ? '' : (s.how || '') + ' '}${s.src}${s.source === 'detector' && credit ? '. Dados de treino do detector: ' + credit : ''}.</p></div>` : '') +
+      (s.src ? h`<div class="det-block"><h4>${T('Fonte', 'Source')}</h4><p>${s.group === 'strategic' ? '' : (s.how || '') + ' '}${s.src}${s.source === 'detector' && credit ? T('. Dados de treino do detector: ', '. Detector training data: ') + trd(credit) : ''}.</p></div>` : '') +
       streetHTML(s) +
-      h`<a class="go-maps" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=walking&amp;destination=${(+s.lat).toFixed(6)},${(+s.lon).toFixed(6)}">${icon('route')}Abrir o caminho no Google Maps</a>` +
-      '<p class="coords">' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5) + (s.priority === 1 ? ' · checar primeiro' : '') + '</p>' +
+      h`<a class="go-maps" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=walking&amp;destination=${(+s.lat).toFixed(6)},${(+s.lon).toFixed(6)}">${icon('route')}${T('Abrir o caminho no Google Maps', 'Open the way in Google Maps')}</a>` +
+      '<p class="coords">' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5) + (s.priority === 1 ? T(' · checar primeiro', ' · check first') : '') + '</p>' +
       '<div class="det-acts">' + defs.map(function (x) {
         return '<button class="act act-' + x.tier + (d === x.key ? ' is-chosen' : '') + '" data-key="' + x.key + '">' + icon(x.icon) + actLabel(x) + '</button>';
       }).join('') + '</div>',
@@ -2959,7 +3065,7 @@
     p.dec[id] = key;
     buzz(10);
     if (S.screen === 'deck') renderDeck(); else { paintPins(); if (S.screen === 'end') renderEnd(); }
-    toast(d.done + ' · ' + byId[id].label, 'Desfazer', undo);
+    toast(d.done + ' · ' + byId[id].label, T('Desfazer', 'Undo'), undo);
   }
 
   /* ---------- End ---------- */
@@ -2967,19 +3073,22 @@
   // source page (docs/narrative.md). The titles are ours.
   var MOH = {
     url: 'https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/d/dengue',
-    label: 'Ministério da Saúde, “Dengue” (Saúde de A a Z), acesso em 10 nov 2026',
+    label: T('Ministério da Saúde, “Dengue” (Saúde de A a Z), acesso em 10 nov 2026', "Brazil's Ministry of Health, “Dengue” (Saúde de A a Z), accessed Nov 10, 2026"),
     quotes: [
-      { t: 'Quando procurar atendimento',
+      { t: T('Quando procurar atendimento', 'When to seek care'),
         pt: 'Todo indivíduo que apresentar febre (39°C a 40°C) de início repentino e apresentar pelo menos duas das seguintes manifestações - dor de cabeça, prostração, dores musculares e/ou articulares e dor atrás dos olhos – deve procurar imediatamente um serviço de saúde, a fim de obter tratamento oportuno.' },
-      { t: 'Sinais de alarme da dengue grave',
+      { t: T('Sinais de alarme da dengue grave', 'Warning signs of severe dengue'),
         pt: 'Dor na barriga intensa; Vômitos frequentes; Tontura ou sensação de desmaio; Dificuldade de respirar; Sangramento no nariz, gengivas e fezes; Cansaço e/ou irritabilidade.' },
-      { t: 'Em casa',
+      { t: T('Em casa', 'At home'),
         pt: 'Não se automedicar e procurar imediatamente o serviço de urgência em caso de sangramentos ou surgimento de pelo menos um sinal de alarme.' }
     ]
   };
+  // In English the quotes stay in Portuguese, marked as such, with one line before them that says so
+  var MOH_LANG = EN ? ' lang="pt-BR"' : '';
+  var MOH_NOTE = EN ? '<p class="muted small">Official guidance, quoted in Portuguese:</p>' : '';
   function mohHTML() {
-    return '<h3 class="sec">Do Ministério da Saúde</h3><div class="moh">' + MOH.quotes.map(function (q) {
-      return '<div class="moh-q"><b>' + q.t + '</b><blockquote>“' + q.pt + '”</blockquote></div>';
+    return '<h3 class="sec">' + T('Do Ministério da Saúde', "From Brazil's Ministry of Health") + '</h3><div class="moh">' + MOH_NOTE + MOH.quotes.map(function (q) {
+      return '<div class="moh-q"><b>' + q.t + '</b><blockquote' + MOH_LANG + '>“' + q.pt + '”</blockquote></div>';
     }).join('') + '<p class="moh-src">' +
       '<a href="' + MOH.url + '" target="_blank" rel="noopener">' + MOH.label + '</a></p></div>';
   }
@@ -3006,22 +3115,22 @@
     var untouched = sites.filter(function (s) { return !S.P.resident.dec[s.id] && inRound(s.id); }).length;
     var beyond = Math.max(0, sites.length - S.cap);
     var html = '' +
-      h`<p class="eyebrow">${placeName()} · seu plano</p>` + exampleLine() +
-      '<h2 id="h-end" class="big" tabindex="-1">' + (mine.length ? mine.length + (mine.length === 1 ? ' lugar para checar' : ' lugares para checar') : 'Seu plano') + '</h2>' +
+      h`<p class="eyebrow">${placeName()}${T(' · seu plano', ' · your plan')}</p>` + exampleLine() +
+      '<h2 id="h-end" class="big" tabindex="-1">' + (mine.length ? mine.length + (mine.length === 1 ? T(' lugar para checar', ' place to check') : T(' lugares para checar', ' places to check')) : T('Seu plano', 'Your plan')) + '</h2>' +
       '<div class="sum">' +
-        sumTile('house', mine.length, 'Meus') + sumTile('flag', rep.length, 'Para avisar') +
-        sumTile('slash', c.notsite || 0, 'Não é criadouro') + sumTile('later', (c.skip || 0) + untouched, 'Restantes') +
+        sumTile('house', mine.length, T('Meus', 'Mine')) + sumTile('flag', rep.length, T('Para avisar', 'To report')) +
+        sumTile('slash', c.notsite || 0, T('Não é criadouro', 'Not a breeding site')) + sumTile('later', (c.skip || 0) + untouched, T('Restantes', 'Left')) +
       '</div>';
     if (skipped.length || untouched) {
       var nLeft = skipped.length + untouched;
-      html += '<button class="btn btn-outline btn-block again" id="again">' + icon('cards') + (nLeft === 1 ? 'Ver o que falta' : 'Ver os ' + nLeft + ' que faltam') + '</button>';
+      html += '<button class="btn btn-outline btn-block again" id="again">' + icon('cards') + (nLeft === 1 ? T('Ver o que falta', 'See the one left') : T('Ver os ' + nLeft + ' que faltam', 'See the ' + nLeft + ' left')) + '</button>';
     }
     if (beyond) {
       var nx = Math.min(STEP, beyond);
-      html += '<button class="btn btn-outline btn-block again" id="more">' + icon('next') + 'Ver os próximos ' + nx + ' · ' + (beyond === 1 ? 'falta 1 mais longe' : 'faltam ' + beyond + ' mais longe') + '</button>';
+      html += '<button class="btn btn-outline btn-block again" id="more">' + icon('next') + T('Ver os próximos ' + nx, 'See the next ' + nx) + ' · ' + (beyond === 1 ? T('falta 1 mais longe', '1 more farther away') : T('faltam ' + beyond + ' mais longe', beyond + ' more farther away')) + '</button>';
     }
     if (mine.length) {
-      html += '<h3 class="sec">Para você checar</h3><ul class="plist">' + mine.map(function (id) {
+      html += '<h3 class="sec">' + T('Para você checar', 'For you to check') + '</h3><ul class="plist">' + mine.map(function (id) {
         var s = byId[id], done = S.mineDone[id];
         return h`<li><button class="prow${done ? ' is-done' : ''}" data-mine="${id}" aria-pressed="${!!done}">` +
           h`<span class="prow-img" style="background-image:${cssUrl(BASE + s.crop)}"></span>` +
@@ -3029,21 +3138,21 @@
           '<span class="tick">' + icon('check') + '</span></button></li>';
       }).join('') + '</ul>';
     }
-    html += '<h3 class="sec">Avisar a prefeitura</h3>';
+    html += '<h3 class="sec">' + T('Avisar a prefeitura', 'Tell city hall') + '</h3>';
     if (rep.length) {
       html += '<div class="report-box"><div class="thumbs">' + rep.slice(0, 5).map(function (id) {
         return h`<span style="background-image:${cssUrl(BASE + byId[id].crop)}"></span>`;
       }).join('') + (rep.length > 5 ? '<span class="more">+' + (rep.length - 5) + '</span>' : '') + '</div>' +
-        '<p>' + (rep.length === 1 ? '1 lugar que não é seu.' : rep.length + ' lugares que não são seus.') +
-        (S.reported ? ' Lista copiada ou compartilhada.' : '') + '</p>' +
-        '<button class="btn btn-primary" id="reportBtn">' + icon('flag') + 'Montar a lista para enviar</button></div>';
+        '<p>' + (rep.length === 1 ? T('1 lugar que não é seu.', "1 place that isn't yours.") : rep.length + T(' lugares que não são seus.', " places that aren't yours.")) +
+        (S.reported ? T(' Lista copiada ou compartilhada.', ' List copied or shared.') : '') + '</p>' +
+        '<button class="btn btn-primary" id="reportBtn">' + icon('flag') + T('Montar a lista para enviar', 'Build the list to send') + '</button></div>';
     } else {
-      html += '<p class="muted small">Nada para avisar ainda. Arraste para a esquerda um lugar que não é seu.</p>';
+      html += '<p class="muted small">' + T('Nada para avisar ainda. Arraste para a esquerda um lugar que não é seu.', "Nothing to report yet. Swipe left on a place that isn't yours.") + '</p>';
     }
     html += mohHTML();
     $('#endPad').innerHTML = html + homeLine();
-    $('#endCta').innerHTML = '<button class="btn btn-outline" id="restart">Recomeçar</button>' +
-      '<button class="btn btn-primary grow" id="shareBtn">' + icon('share') + 'Compartilhar com vizinhos</button>';
+    $('#endCta').innerHTML = '<button class="btn btn-outline" id="restart">' + T('Recomeçar', 'Start over') + '</button>' +
+      '<button class="btn btn-primary grow" id="shareBtn">' + icon('share') + T('Compartilhar com vizinhos', 'Share with neighbors') + '</button>';
     bindEnd();
   }
 
@@ -3052,25 +3161,25 @@
     var nobody = idsWith('agent', 'nobody'), treated = idsWith('agent', 'treated');
     var untouched = c.none || 0;
     var html = '' +
-      h`<p class="eyebrow">Roteiro · ${planDay()}</p>` +
-      '<h2 id="h-end" class="big" tabindex="-1">' + (sites.length - untouched) + ' de ' + sites.length + (sites.length === 1 ? ' parada feita' : ' paradas feitas') + '</h2>' +
+      h`<p class="eyebrow">${T('Roteiro · ', 'Route · ')}${planDay()}</p>` +
+      '<h2 id="h-end" class="big" tabindex="-1">' + (sites.length - untouched) + T(' de ', ' of ') + sites.length + (sites.length === 1 ? T(' parada feita', ' stop done') : T(' paradas feitas', ' stops done')) + '</h2>' +
       '<div class="sum sum-5">' +
-        sumTile('eye', c.visited || 0, 'Visitados') + sumTile('treated', c.treated || 0, 'Tratados') +
-        sumTile('door', c.nobody || 0, 'Casa fechada') + sumTile('slash', c.notsite || 0, 'Não é criadouro') +
-        sumTile('route', untouched, 'Não alcançados') +
+        sumTile('eye', c.visited || 0, T('Visitados', 'Visited')) + sumTile('treated', c.treated || 0, T('Tratados', 'Treated')) +
+        sumTile('door', c.nobody || 0, T('Casa fechada', 'Nobody home')) + sumTile('slash', c.notsite || 0, T('Não é criadouro', 'Not a breeding site')) +
+        sumTile('route', untouched, T('Não alcançados', 'Not reached')) +
       '</div>';
     html += confirmedHTML();
-    if (untouched) html += '<button class="btn btn-outline btn-block again" id="again">' + icon('route') + 'Continuar o roteiro · ' + (untouched === 1 ? 'falta 1' : 'faltam ' + untouched) + '</button>';
+    if (untouched) html += '<button class="btn btn-outline btn-block again" id="again">' + icon('route') + T('Continuar o roteiro · ', 'Continue the route · ') + (untouched === 1 ? T('falta 1', '1 left') : T('faltam ' + untouched, untouched + ' left')) + '</button>';
     if (nobody.length) {
-      html += '<h3 class="sec">Visitas de retorno</h3><ul class="plist">' + nobody.map(function (id) { return rowAgent(id); }).join('') + '</ul>';
+      html += '<h3 class="sec">' + T('Visitas de retorno', 'Return visits') + '</h3><ul class="plist">' + nobody.map(function (id) { return rowAgent(id); }).join('') + '</ul>';
     }
     if (treated.length) {
-      html += '<h3 class="sec">Tratados hoje</h3><ul class="plist">' + treated.map(function (id) { return rowAgent(id); }).join('') + '</ul>';
+      html += '<h3 class="sec">' + T('Tratados hoje', 'Treated today') + '</h3><ul class="plist">' + treated.map(function (id) { return rowAgent(id); }).join('') + '</ul>';
     }
     html += mohHTML();
     $('#endPad').innerHTML = html + homeLine();
-    $('#endCta').innerHTML = '<button class="btn btn-outline" id="restart">Recomeçar</button>' +
-      '<button class="btn btn-primary grow" id="supBtn">' + icon('send') + 'Enviar ao supervisor' + '</button>';
+    $('#endCta').innerHTML = '<button class="btn btn-outline" id="restart">' + T('Recomeçar', 'Start over') + '</button>' +
+      '<button class="btn btn-primary grow" id="supBtn">' + icon('send') + T('Enviar ao supervisor', 'Send to supervisor') + '</button>';
     bindEnd();
   }
   // Of the places an agent could look at (visited, treated, or dismissed as not a breeding site), how many
@@ -3091,18 +3200,21 @@
     if (!keys.length) return '';
     var seen = 0, ok = 0;
     keys.forEach(function (g) { seen += by[g.key].seen; ok += by[g.key].ok; });
-    return '<h3 class="sec">Confirmados no local</h3><div class="conf"><p class="conf-all"><b>' + ok + ' de ' + seen + '</b> lugares vistos eram o que a varredura indicou' +
+    return '<h3 class="sec">' + T('Confirmados no local', 'Confirmed on site') + '</h3><div class="conf"><p class="conf-all"><b>' + ok + T(' de ', ' of ') + seen + '</b>' + T(' lugares vistos eram o que a varredura indicou', ' places seen were what the scan pointed to') +
       ' (' + Math.round(ok / seen * 100) + '%).</p><ul>' + keys.map(function (g) {
         var x = by[g.key];
-        return '<li><span>' + g.label + '</span><span class="conf-bar"><i style="width:' + Math.round(x.ok / x.seen * 100) + '%"></i></span><b>' + x.ok + ' de ' + x.seen + '</b></li>';
-      }).join('') + '</ul><p class="conf-note">Só esta rodada, neste aparelho. Casas fechadas ficam de fora: ninguém viu o lugar.</p>' +
-      '<div class="row-btns"><button class="btn btn-outline" id="expCsv">Baixar CSV</button><button class="btn btn-outline" id="expGeo">Baixar GeoJSON</button></div></div>';
+        return '<li><span>' + g.label + '</span><span class="conf-bar"><i style="width:' + Math.round(x.ok / x.seen * 100) + '%"></i></span><b>' + x.ok + T(' de ', ' of ') + x.seen + '</b></li>';
+      }).join('') + '</ul><p class="conf-note">' + T('Só esta rodada, neste aparelho. Casas fechadas ficam de fora: ninguém viu o lugar.', 'Only this round, on this device. Closed houses are left out: nobody saw the place.') + '</p>' +
+      '<div class="row-btns"><button class="btn btn-outline" id="expCsv">' + T('Baixar CSV', 'Download CSV') + '</button><button class="btn btn-outline" id="expGeo">' + T('Baixar GeoJSON', 'Download GeoJSON') + '</button></div></div>';
   }
-  var OUTCOME = { visited: 'visitado', treated: 'tratado', nobody: 'casa fechada', notsite: 'não é criadouro' };
+  var OUTCOME = EN ? { visited: 'visited', treated: 'treated', nobody: 'nobody home', notsite: 'not a breeding site' }
+    : { visited: 'visitado', treated: 'tratado', nobody: 'casa fechada', notsite: 'não é criadouro' };
   function exportRows() {
     var p = S.P.agent;
     return routeOrder.map(function (id) {
       var s = byId[id], leg = legs[id];
+      if (EN) return { stop: leg.n, property: leg.prop, day: leg.day, type: s.label, result: OUTCOME[p.dec[id]] || '', approximate_address: nearOf(s),
+        lat: +s.lat.toFixed(6), lon: +s.lon.toFixed(6), source: s.src || '' };
       return { parada: leg.n, imovel: leg.prop, dia: leg.day, tipo: s.label, resultado: OUTCOME[p.dec[id]] || '', endereco_aproximado: nearOf(s),
         lat: +s.lat.toFixed(6), lon: +s.lon.toFixed(6), fonte: s.src || '' };
     });
@@ -3117,19 +3229,19 @@
   function exportCsv() {
     var rows = exportRows(), cols = Object.keys(rows[0] || {});
     var q = function (v) { v = String(v == null ? '' : v); return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    download('radar-dengue-roteiro.csv', 'text/csv;charset=utf-8', '\ufeff' + cols.join(';') + '\n' + rows.map(function (r) { return cols.map(function (c) { return q(r[c]); }).join(';'); }).join('\n'));
+    download(T('radar-dengue-roteiro.csv', 'radar-dengue-route.csv'), 'text/csv;charset=utf-8', '\ufeff' + cols.join(';') + '\n' + rows.map(function (r) { return cols.map(function (c) { return q(r[c]); }).join(';'); }).join('\n'));
   }
   function exportGeo() {
     var fc = { type: 'FeatureCollection', features: exportRows().map(function (r) {
       var props = Object.assign({}, r); delete props.lat; delete props.lon;
       return { type: 'Feature', geometry: { type: 'Point', coordinates: [r.lon, r.lat] }, properties: props };
     }) };
-    download('radar-dengue-roteiro.geojson', 'application/geo+json', JSON.stringify(fc));
+    download(T('radar-dengue-roteiro.geojson', 'radar-dengue-route.geojson'), 'application/geo+json', JSON.stringify(fc));
   }
   function rowAgent(id) {
     var s = byId[id], leg = legs[id];
     return h`<li><button class="prow" data-open="${id}"><span class="prow-img" style="background-image:${cssUrl(BASE + s.crop)}"></span>` +
-      h`<span class="prow-txt"><b>Parada ${leg.n} · ${s.label}</b><small>${nearOf(s) ? nearOf(s) + ' · ' : ''}${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</small></span>` +
+      h`<span class="prow-txt"><b>${T('Parada ', 'Stop ')}${leg.n} · ${s.label}</b><small>${nearOf(s) ? nearOf(s) + ' · ' : ''}${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</small></span>` +
       '<span class="prow-go">' + icon('next') + '</span></button></li>';
   }
   function sumTile(ic, n, lbl) {
@@ -3146,7 +3258,7 @@
         b.classList.toggle('is-done', on);
         b.setAttribute('aria-pressed', String(on));
         buzz(on ? 10 : 4);
-        if (on) toast('Checado · ' + byId[id].label);
+        if (on) toast(T('Checado · ', 'Checked · ') + byId[id].label);
       });
     });
     $$('[data-open]').forEach(function (b) {
@@ -3186,17 +3298,24 @@
   /* Report to the city: a prefilled list the person copies or shares. Radar Dengue sends nothing itself. */
   function reportText(note) {
     var rep = idsWith('resident', 'report');
-    return 'Lugares que podem acumular água parada, perto de ' + placeFull() + ' (encontrados com o Radar Dengue em imagem aérea e cadastros públicos):\n' +
+    return T('Lugares que podem acumular água parada, perto de ', 'Places that may hold standing water, near ') + placeFull() +
+      T(' (encontrados com o Radar Dengue em imagem aérea e cadastros públicos):\n', ' (found with Radar Dengue in aerial imagery and public registers):\n') +
       rep.map(function (id, i) {
         var s = byId[id];
-        return (i + 1) + '. ' + s.label + (s.addr ? ' · ' + s.addr + ' (aproximado)' : s.street ? ' · perto da ' + s.street : '') + ' · ' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5) + ' · https://www.openstreetmap.org/?mlat=' +
+        return (i + 1) + '. ' + s.label + (s.addr ? ' · ' + s.addr + T(' (aproximado)', ' (approximate)') : s.street ? T(' · perto da ', ' · near ') + s.street : '') + ' · ' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5) + ' · https://www.openstreetmap.org/?mlat=' +
           s.lat.toFixed(5) + '&mlon=' + s.lon.toFixed(5) + '#map=19/' + s.lat.toFixed(5) + '/' + s.lon.toFixed(5);
-      }).join('\n') + (note ? '\nObservação: ' + note : '');
+      }).join('\n') + (note ? T('\nObservação: ', '\nNote: ') + note : '');
   }
   // Where a resident reports a breeding site, city by city. There is no national channel and no portal that
   // takes a prefilled report, so this names the channel and the person pastes the list. From web research on
   // 23 Nov 2026 (search results, not each city's page): check a city before relying on its line.
-  var CITY_CHANNEL = {
+  var CITY_CHANNEL = EN ? {
+    'São Paulo|SP': 'In São Paulo: phone 156, the SP156 portal or the SP156 service on WhatsApp (option "Foco de dengue").',
+    'Porto Alegre|RS': 'In Porto Alegre: phone 156, the 156 website or the 156+POA app.',
+    'Belo Horizonte|MG': 'In Belo Horizonte: phone 156, the BHSIM app or the services portal. The report can be anonymous.',
+    'Vitória|ES': 'In Vitória: phone 156.',
+    'Rio de Janeiro|RJ': 'In Rio de Janeiro: Central 1746, by phone, website or app.'
+  } : {
     'São Paulo|SP': 'Em São Paulo: telefone 156, Portal SP156 ou o atendimento SP156 no WhatsApp (opção "Foco de dengue").',
     'Porto Alegre|RS': 'Em Porto Alegre: telefone 156, o site do 156 ou o aplicativo 156+POA.',
     'Belo Horizonte|MG': 'Em Belo Horizonte: telefone 156, o aplicativo BHSIM ou o portal de serviços. A denúncia pode ser anônima.',
@@ -3205,20 +3324,21 @@
   };
   function channelLine() {
     var p = D && D.place, k = p ? p.city + '|' + p.state : '';
-    return CITY_CHANNEL[k] || 'Procure o telefone 156 ou a vigilância em saúde da sua prefeitura.';
+    return CITY_CHANNEL[k] || T('Procure o telefone 156 ou a vigilância em saúde da sua prefeitura.', "Look for phone 156 or your city hall's health surveillance service.");
   }
   function openReport() {
     var rep = idsWith('resident', 'report');
     openSheet(
-      '<h2 id="sheetTitle">Avisar a prefeitura</h2>' +
-      '<p class="muted small">O Radar Dengue não envia avisos. Copie ou compartilhe esta lista e mande para o serviço de saúde da sua cidade.</p>' +
+      '<h2 id="sheetTitle">' + T('Avisar a prefeitura', 'Tell city hall') + '</h2>' +
+      '<p class="muted small">' + T('O Radar Dengue não envia avisos. Copie ou compartilhe esta lista e mande para o serviço de saúde da sua cidade.',
+        "Radar Dengue doesn't send reports. Copy or share this list and send it to your city's health service.") + '</p>' +
       h`<p class="channel">${icon('send')}<span>${channelLine()}</span></p>` +
-      '<div class="form-row"><span class="form-lbl">Lugares</span><ul class="rep-list">' + rep.map(function (id) {
+      '<div class="form-row"><span class="form-lbl">' + T('Lugares', 'Places') + '</span><ul class="rep-list">' + rep.map(function (id) {
         var s = byId[id];
         return h`<li><span class="rep-img" style="background-image:${cssUrl(BASE + s.crop)}"></span><span><b>${s.label}</b><small>${nearOf(s) ? nearOf(s) + ' · ' : ''}${s.dist_m} m ${dirName(s.bearing)} · ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</small></span></li>`;
       }).join('') + '</ul></div>' +
-      '<label class="form-row" for="repNote"><span class="form-lbl">Observação</span><textarea id="repNote" rows="2" placeholder="ex.: a casa parece vazia"></textarea></label>' +
-      sendButtons('Compartilhar a lista'),
+      '<label class="form-row" for="repNote"><span class="form-lbl">' + T('Observação', 'Note') + '</span><textarea id="repNote" rows="2" placeholder="' + T('ex.: a casa parece vazia', 'e.g. the house looks empty') + '"></textarea></label>' +
+      sendButtons(T('Compartilhar a lista', 'Share the list')),
       'sheet-form'
     );
     bindSend(function () { return reportText($('#repNote').value.trim()); }, function () { S.reported = true; });
@@ -3228,20 +3348,21 @@
   // text filled in (wa.me, the person picks the chat). Nothing is sent from here, so nothing says "Sent".
   function sendButtons(shareLbl) {
     var native = !!navigator.share;
-    return '<div class="row-btns"><button class="btn btn-outline" id="copyBtn">' + icon('copy') + '<span class="lbl">Copiar</span></button>' +
+    return '<div class="row-btns"><button class="btn btn-outline" id="copyBtn">' + icon('copy') + '<span class="lbl">' + T('Copiar', 'Copy') + '</span></button>' +
       (native ? '<button class="btn btn-primary grow" id="shareNative">' + icon('share') + '<span class="lbl">' + shareLbl + '</span></button>'
-              : '<a class="btn btn-primary grow" id="waLink" target="_blank" rel="noopener" href="#">' + icon('chat') + '<span class="lbl">Abrir no WhatsApp</span></a>') +
+              : '<a class="btn btn-primary grow" id="waLink" target="_blank" rel="noopener" href="#">' + icon('chat') + '<span class="lbl">' + T('Abrir no WhatsApp', 'Open in WhatsApp') + '</span></a>') +
       '</div>';
   }
   function bindSend(getText, onDone) {
     var copy = $('#copyBtn'), nat = $('#shareNative'), wa = $('#waLink');
     copy.addEventListener('click', function () {
       var t = getText();
-      var ok = function () { $('.lbl', copy).textContent = 'Copiado'; buzz(6); if (onDone) onDone(); };
+      var ok = function () { $('.lbl', copy).textContent = T('Copiado', 'Copied'); buzz(6); if (onDone) onDone(); };
+      var no = T('Não deu para copiar', 'Could not copy');
       try {
-        if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, function () { $('.lbl', copy).textContent = 'Não deu para copiar'; });
-        else $('.lbl', copy).textContent = 'Não deu para copiar';
-      } catch (e) { $('.lbl', copy).textContent = 'Não deu para copiar'; }
+        if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, function () { $('.lbl', copy).textContent = no; });
+        else $('.lbl', copy).textContent = no;
+      } catch (e) { $('.lbl', copy).textContent = no; }
     });
     if (nat) nat.addEventListener('click', function () {
       navigator.share({ text: getText() }).then(function () { if (onDone) onDone(); closeSheet(); if (S.screen === 'end') renderEnd(); }, function () { /* cancelled */ });
@@ -3265,10 +3386,12 @@
   }
   function areaLine() {
     var h = heatC(), l = lowPct(), parts = [], n = D.context && D.context.landsat_scenes;
-    if (h != null && Math.abs(h) >= 0.3) parts.push('o chão construído aqui é ' + dec(Math.abs(h), 1) + ' °C ' + (h > 0 ? 'mais quente' : 'mais fresco') + ' que a área construída em volta (Landsat' + (n ? ', ' + n + (n === 1 ? ' passagem' : ' passagens') : '') + ')');
-    if (l != null) parts.push(l + '% da área construída fica em terreno baixo perto de córrego (Copernicus DEM, ESA WorldCover)');
+    if (h != null && Math.abs(h) >= 0.3) parts.push(EN
+      ? 'the built ground here is ' + dec(Math.abs(h), 1) + ' °C ' + (h > 0 ? 'hotter' : 'cooler') + ' than the built-up area around it (Landsat' + (n ? ', ' + n + (n === 1 ? ' pass' : ' passes') : '') + ')'
+      : 'o chão construído aqui é ' + dec(Math.abs(h), 1) + ' °C ' + (h > 0 ? 'mais quente' : 'mais fresco') + ' que a área construída em volta (Landsat' + (n ? ', ' + n + (n === 1 ? ' passagem' : ' passagens') : '') + ')');
+    if (l != null) parts.push(l + T('% da área construída fica em terreno baixo perto de córrego (Copernicus DEM, ESA WorldCover)', '% of the built-up area is on low ground near a stream (Copernicus DEM, ESA WorldCover)'));
     if (!parts.length) return '';
-    var t = parts.join(', e ') + '.';
+    var t = parts.join(T(', e ', ', and ')) + '.';
     return t.charAt(0).toUpperCase() + t.slice(1);
   }
 
@@ -3276,28 +3399,28 @@
   function shareText() {
     var mine = idsWith('resident', 'mine').length;
     var area = areaLine();
-    return 'Radar Dengue · perto de ' + placeFull() + (exampleBuilt() ? ' · ' + planDay() : '') + '\n' +
-      (sites.length ? sites.length + (sites.length === 1 ? ' lugar' : ' lugares') + ' para checar num raio de 500 m: ' + kindsLine() + '.\n'
-                    : 'Nada visto de cima num raio de 500 m.\n') +
+    return T('Radar Dengue · perto de ', 'Radar Dengue · near ') + placeFull() + (exampleBuilt() ? ' · ' + planDay() : '') + '\n' +
+      (sites.length ? sites.length + (sites.length === 1 ? T(' lugar', ' place') : T(' lugares', ' places')) + T(' para checar num raio de 500 m: ', ' to check within 500 m: ') + kindsLine() + '.\n'
+                    : T('Nada visto de cima num raio de 500 m.\n', 'Nothing seen from above within 500 m.\n')) +
       (area ? area + '\n' : '') +
-      (mine ? 'Estou checando ' + mine + ' deles.\n' : '') +
-      'Dengue: quando procurar atendimento, segundo o Ministério da Saúde: ' + MOH.url;
+      (mine ? T('Estou checando ' + mine + ' deles.\n', "I'm checking " + mine + ' of them.\n') : '') +
+      T('Dengue: quando procurar atendimento, segundo o Ministério da Saúde: ', "Dengue: when to seek care, according to Brazil's Ministry of Health (in Portuguese): ") + MOH.url;
   }
   function openShare() {
     var mine = idsWith('resident', 'mine').length;
     var txt = shareText();
     openSheet(
-      '<h2 id="sheetTitle">Compartilhar com vizinhos</h2>' +
+      '<h2 id="sheetTitle">' + T('Compartilhar com vizinhos', 'Share with neighbors') + '</h2>' +
       '<div class="share-card">' +
         h`<div class="sc-map" style="background-image:${cssUrl(BASE + D.image.src)}"><span class="sc-ring"></span>` +
           sites.map(function (s) { return '<i style="left:' + (s.x * 100).toFixed(1) + '%;top:' + (s.y * 100).toFixed(1) + '%"></i>'; }).join('') +
         '</div>' +
-        h`<div class="sc-txt"><span class="sc-brand">Radar Dengue</span><b>${sites.length ? sites.length + (sites.length === 1 ? ' lugar' : ' lugares') + ' para checar perto de ' : 'Nada visto de cima perto de '}${placeName()}</b>` +
-          '<span class="sc-traits">' + (heatC() != null ? '<em class="h">Chão ' + signedC(heatC()) + ' · Landsat</em>' : '') + (lowPct() != null ? '<em class="w">' + lowPct() + '% da área construída em terreno baixo · Copernicus DEM</em>' : '') + '</span>' +
-          (mine ? '<span class="sc-mine">Estou checando ' + mine + '</span>' : '') + '</div>' +
+        h`<div class="sc-txt"><span class="sc-brand">Radar Dengue</span><b>${sites.length ? sites.length + (sites.length === 1 ? T(' lugar', ' place') : T(' lugares', ' places')) + T(' para checar perto de ', ' to check near ') : T('Nada visto de cima perto de ', 'Nothing seen from above near ')}${placeName()}</b>` +
+          '<span class="sc-traits">' + (heatC() != null ? '<em class="h">' + T('Chão ', 'Ground ') + signedC(heatC()) + ' · Landsat</em>' : '') + (lowPct() != null ? '<em class="w">' + lowPct() + T('% da área construída em terreno baixo · Copernicus DEM', '% of the built-up area on low ground · Copernicus DEM') + '</em>' : '') + '</span>' +
+          (mine ? '<span class="sc-mine">' + T('Estou checando ' + mine, "I'm checking " + mine) + '</span>' : '') + '</div>' +
       '</div>' +
       h`<pre class="share-msg">${txt}</pre>` +
-      sendButtons('Compartilhar'),
+      sendButtons(T('Compartilhar', 'Share')),
       'sheet-share'
     );
     bindSend(function () { return txt; });
@@ -3311,6 +3434,11 @@
     var tk = {};
     treated.forEach(function (id) { var k = byId[id].kind; tk[k] = (tk[k] || 0) + 1; });
     var tparts = Object.keys(tk).map(function (k) { return tk[k] + ' ' + plural(k, tk[k]); });
+    if (EN) return 'Route · micro-area ' + placeName() + ' · ' + planDay() + '\n' +
+      'Visited: ' + (c.visited || 0) + ', treated: ' + (c.treated || 0) + ', not a breeding site: ' + (c.notsite || 0) + ', nobody home: ' + (c.nobody || 0) + '. Not reached: ' + (c.none || 0) + '.\n' +
+      (nobody.length ? (nobody.length > 1 ? 'Return visits: stops ' : 'Return visit: stop ') + nobody.join(', ') + '.\n' : '') +
+      (tparts.length ? 'Treated: ' + tparts.join(', ') + '.\n' : '') +
+      (areaLine() ? 'Area: ' + areaLine() : '');
     return 'Roteiro · microárea ' + placeName() + ' · ' + planDay() + '\n' +
       'Visitados: ' + (c.visited || 0) + ', tratados: ' + (c.treated || 0) + ', não é criadouro: ' + (c.notsite || 0) + ', casa fechada: ' + (c.nobody || 0) + '. Não alcançados: ' + (c.none || 0) + '.\n' +
       (nobody.length ? (nobody.length > 1 ? 'Visitas de retorno: paradas ' : 'Visita de retorno: parada ') + nobody.join(', ') + '.\n' : '') +
@@ -3320,10 +3448,11 @@
   function openSupervisor() {
     var txt = supText();
     openSheet(
-      '<h2 id="sheetTitle">Enviar ao supervisor</h2>' +
-      '<p class="muted small">' + (exampleBuilt() ? 'O roteiro do exemplo' : 'O roteiro de hoje') + ', pronto para copiar ou compartilhar. O Radar Dengue não envia nada.</p>' +
+      '<h2 id="sheetTitle">' + T('Enviar ao supervisor', 'Send to supervisor') + '</h2>' +
+      '<p class="muted small">' + (exampleBuilt() ? T('O roteiro do exemplo', "The example's route") : T('O roteiro de hoje', "Today's route")) +
+        T(', pronto para copiar ou compartilhar. O Radar Dengue não envia nada.', ', ready to copy or share. Radar Dengue sends nothing.') + '</p>' +
       h`<pre class="share-msg">${txt}</pre>` +
-      sendButtons('Compartilhar'),
+      sendButtons(T('Compartilhar', 'Share')),
       'sheet-share'
     );
     bindSend(function () { return txt; });
@@ -3337,7 +3466,7 @@
   // extractors (aria-hidden as well as hidden: some extractors read hidden text but skip aria-hidden).
   function personaText(el) {
     if (el._res == null) el._res = el.textContent;
-    var t = S.persona === 'agent' ? el.getAttribute('data-agent') : el._res;
+    var t = S.persona === 'agent' ? tr(el.getAttribute('data-agent')) : el._res;   // data-agent: Portuguese, looked up in demo/en.js
     if (el.textContent !== t) el.textContent = t;
   }
   // The resident's words of a data-agent element, set from code (renderResult's start button)
@@ -3361,7 +3490,7 @@
     syncPersonaText();
     $$('.persona button, .seg-entry button').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-persona') === p)); });
     buzz(8);
-    if (S.screen !== 'entry') toast(p === 'agent' ? 'Modo agente de saúde' : 'Modo morador');
+    if (S.screen !== 'entry') toast(p === 'agent' ? T('Modo agente de saúde', 'Health agent mode') : T('Modo morador', 'Resident mode'));
     if (S.screen === 'result') renderResult();
     if (S.screen === 'deck') { setListOpen(false); renderDeck(true); }
     if (S.screen === 'end') {
@@ -3495,7 +3624,7 @@
   // coming back another day, opens it again instead of the start screen. It stays on the device: nothing new
   // is sent, the scanner still gets only the rounded point. The example never replaces a real scan.
   var SAVE_KEY = 'rd-last-scan', SAVE_FMT = 1;
-  var SCAN_V = 9;   // DATA_V in api/server.py: a scan saved under another version is ignored (the server drops it too)
+  var SCAN_V = 10;   // DATA_V in api/server.py: a scan saved under another version is ignored (the server drops it too)
   var SAVE_AT = { scan: 1, result: 1, deck: 1, end: 1 }, saveT = 0;   // scan: once it has finished (S.scanned)
   function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveScan, 250); }
   function saveScan() {
